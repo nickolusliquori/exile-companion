@@ -26,7 +26,7 @@ You import the **build guide you're following** (your goal) and **your character
 - **Loot filter:** a FilterBlade-style editor for your NeverSink filter.
 - **Extras:** an in-app browser (also pinnable over the game), a YouTube/Twitch mini player, "now playing" controls, three themes and a phone-friendly web version.
 
-- **Path of Exile 2:** a PoE 1 / PoE 2 switch in the top bar. The app switches by itself to the game you launch. In PoE 2 mode the price check, trade whispers, stash highlight, chat scanner, overlay, phone screen and Twitch use PoE 2's trade site and poe.ninja's PoE 2 prices (in exalted orbs). Build, campaign, atlas, crafting and filter pages are PoE 1 only for now.
+- **Path of Exile 2:** a PoE 1 / PoE 2 switch in the top bar. The app switches by itself to the game you launch. In PoE 2 mode the price check, trade whispers, stash highlight, chat scanner, overlay, phone screen and Twitch use PoE 2's trade site and poe.ninja's PoE 2 prices (in exalted orbs). Your PoE 2 build gets its own Build page with **Path of Building for PoE 2** numbers in the price check and a PoE 2 upgrade finder. Campaign, atlas, crafting and filter pages are PoE 1 only for now.
 
 The app **reads** your game log and, only when you press a hotkey, the clipboard. It **never** presses keys, clicks, reads game memory or touches game files. See [How it follows GGG's rules](#how-it-follows-gggs-rules).
 
@@ -187,7 +187,6 @@ Shipped so far: the loot filter editor (1.8), in-app browser (1.9), trading tool
 | Version | Feature |
 |---|---|
 | Pending GGG | **Sign in with your GGG account (OAuth)** to replace the POESESSID, and upload edited loot filters straight to your account, once GGG issues a client ID. |
-| 1.43 | **Path of Building for PoE 2:** build numbers for price-checked PoE 2 items, a PoE 2 build slot and the upgrade finder on PoE 2's trade site. |
 | After PoE 2 1.0 (Dec 11) | Check everything against the new league's data: leagues, item text, trade stats, poe.ninja and Path of Building. |
 | Next | Ideas welcome: open a feature request on GitHub or use Settings → Report a problem.|
 

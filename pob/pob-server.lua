@@ -3,7 +3,7 @@
 -- Replies are lines starting with "@@EC " (Path of Building prints its own progress lines too).
 --   {"id":1,"op":"load","xml":"<PathOfBuilding>..."}     load a build
 --   {"id":2,"op":"compare","item":"<item text>","slots":["Ring 1","Ring 2"]}   numbers now vs with the item
---   {"id":3,"op":"ping"}
+--   {"id":3,"op":"ping"}   {"op":"stats"} the build's numbers   {"op":"blank"} a new empty build as XML
 local here = arg[1] or "."
 
 -- Path of Building's files can start with a UTF-8 BOM and a "#@" line that its launcher strips: do the same.
@@ -29,7 +29,7 @@ local function num(v) v = tonumber(v); if not v or v ~= v or v == math.huge or v
 local function pick(o)
   return { dps = num(o.FullDPS ~= nil and o.FullDPS > 0 and o.FullDPS or o.CombinedDPS or o.TotalDPS), hit = num(o.TotalDPS), life = num(o.Life), es = num(o.EnergyShield), mana = num(o.Mana),
     ehp = num(o.TotalEHP), fire = num(o.FireResist), cold = num(o.ColdResist), lightning = num(o.LightningResist), chaos = num(o.ChaosResist),
-    armour = num(o.Armour), evasion = num(o.Evasion), speed = num(o.MovementSpeedMod) }
+    armour = num(o.Armour), evasion = num(o.Evasion), speed = num(o.MovementSpeedMod), spirit = num(o.Spirit) }
 end
 local function mainSkillName()
   local env = build.calcsTab.mainEnv
@@ -39,6 +39,14 @@ end
 local function slotItemName(slot)
   local ok, n = pcall(function() local s = build.itemsTab.slots[slot]; local it = s and build.itemsTab.items[s.selItemId]; return it and it.name or "" end)
   return ok and n or ""
+end
+
+-- Path of Building builds items as new("Item"):Item(raw) in current versions and new("Item", raw) in older ones
+-- (Path of Building for PoE 2 0.23 still uses the older form): try the current one first.
+function newItem(raw)
+  local o = new("Item")
+  if type(o.Item) == "function" then return o:Item(raw) end
+  return new("Item", raw)
 end
 
 local loaded = false
@@ -52,9 +60,27 @@ function handlers.load(req)
   local calcFunc = build.calcsTab:GetMiscCalculator()
   return { ok = true, skill = mainSkillName(), now = pick(calcFunc({}, true)) }
 end
+-- the build's own numbers, class and level (PoE 2 build card)
+function handlers.stats(req)
+  if not loaded then return { ok = false, error = "no build loaded" } end
+  local calcFunc = build.calcsTab:GetMiscCalculator()
+  local function get(f) local ok, v = pcall(f); if ok then return v end end
+  return { ok = true, skill = mainSkillName(), now = pick(calcFunc({}, true)),
+    level = get(function() return build.characterLevel end),
+    class = get(function() return build.spec.curClassName end) or "",
+    ascendancy = get(function() return build.spec.curAscendClassName end) or "" }
+end
+-- a new empty build, returned as XML (used by the Windows test to check Path of Building for PoE 2 end to end)
+function handlers.blank(req)
+  newBuild()
+  for _ = 1, 4 do runCallback("OnFrame") end
+  build = __mainObject__.main.modes["BUILD"] or build
+  loaded = true
+  return { ok = true, xml = build:SaveDB("blank") }
+end
 function handlers.compare(req)
   if not loaded then return { ok = false, error = "no build loaded" } end
-  local item = new("Item"):Item(req.item or "")      -- the same steps as pasting an item into Path of Building
+  local item = newItem(req.item or "")               -- the same steps as pasting an item into Path of Building
   if not item.base then return { ok = false, error = "Path of Building didn't recognise this item" } end
   item:NormaliseQuality(); item:BuildModList()
   local calcFunc = build.calcsTab:GetMiscCalculator()

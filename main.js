@@ -100,6 +100,7 @@ const DEFAULTS = {
   twitchModsOnly: false,          // only the broadcaster and moderators can use commands
   pobEnabled: true,               // Path of Building numbers in the price check (needs Path of Building Community installed)
   pobPath: "",                    // Path of Building's folder, if it isn't in a usual place
+  pob2Path: "",                   // Path of Building for PoE 2's folder, if it isn't in a usual place
   overlayVisible: true,
   overlayOpacity: 0.92,
   overlayBounds: null,
@@ -471,63 +472,90 @@ ipcMain.on("twitch:set", (e, o) => {
    (or warmed up shortly after start), stopped after 30 idle minutes. */
 const pobLib = require("./lib/pob");
 const POB_BUNDLE = app.isPackaged ? path.join(process.resourcesPath, "pob") : path.join(__dirname, "pobbuild");
-let pobRunner = null, pobXml = null, pobIdle = null, pobWarm = null;
-const pobAvailable = () => process.platform === "win32" && fs.existsSync(path.join(POB_BUNDLE, "luajit.exe")) && fs.existsSync(path.join(POB_BUNDLE, "pob-server.lua"));
-const pobDir = () => pobLib.findPob(process.env, cfg.pobPath || null);
-function pobGetRunner() {
-  const dir = pobDir(); if (!dir || !pobAvailable()) return null;
-  if (pobRunner && pobRunner.pobDir !== dir) { pobRunner.stop(); pobRunner = null; }
-  if (!pobRunner) pobRunner = new pobLib.PobRunner({ luajit: path.join(POB_BUNDLE, "luajit.exe"), scriptDir: POB_BUNDLE, pobDir: dir, log: (m) => LOG.info("pob", m) });
-  return pobRunner;
+// One state per game: PoE 1 uses Path of Building Community, PoE 2 uses Path of Building for PoE 2 (a separate
+// install, with its own copies of the headless wrapper files in resources/pob/poe2). Each has its own build.
+const PB = { poe1: { runner: null, xml: null, idle: null, warm: null }, poe2: { runner: null, xml: null, idle: null, warm: null } };
+const pbGame = (g) => (g === "poe2" ? "poe2" : "poe1");
+const pathKey = (g) => (pbGame(g) === "poe2" ? "pob2Path" : "pobPath");
+const pobAvailable = (g) => process.platform === "win32" && fs.existsSync(path.join(POB_BUNDLE, "luajit.exe")) && fs.existsSync(path.join(POB_BUNDLE, "pob-server.lua"))
+  && (pbGame(g) === "poe1" || fs.existsSync(path.join(POB_BUNDLE, "poe2", "HeadlessWrapper.lua")));
+const pobDir = (g) => pobLib.findPob(process.env, cfg[pathKey(g)] || null, pbGame(g));
+const pbName = (g) => (pbGame(g) === "poe2" ? "Path of Building for PoE 2" : "Path of Building");
+function pobGetRunner(g) {
+  g = pbGame(g); const st = PB[g];
+  const dir = pobDir(g); if (!dir || !pobAvailable(g)) return null;
+  if (st.runner && st.runner.pobDir !== dir) { st.runner.stop(); st.runner = null; }
+  if (!st.runner) st.runner = new pobLib.PobRunner({ luajit: path.join(POB_BUNDLE, "luajit.exe"), scriptDir: POB_BUNDLE, helperDir: g === "poe2" ? path.join(POB_BUNDLE, "poe2") : POB_BUNDLE, pobDir: dir, log: (m) => LOG.info(g === "poe2" ? "pob2" : "pob", m) });
+  return st.runner;
 }
-function pobTouch() { clearTimeout(pobIdle); pobIdle = setTimeout(() => { if (pobRunner) { pobRunner.stop(); LOG.info("pob", "stopped after 30 idle minutes"); } }, 30 * 60e3); }
-function pobStatus() {
-  return { available: pobAvailable(), enabled: cfg.pobEnabled !== false, dir: pobDir(), picked: cfg.pobPath || "", running: !!(pobRunner && pobRunner.proc), skill: pobRunner ? pobRunner.skill : "", hasBuild: !!pobXml };
+function pobStop(g) { const st = PB[pbGame(g)]; if (st.runner) { st.runner.stop(); st.runner = null; } }
+function pobTouch(g) { const st = PB[pbGame(g)]; clearTimeout(st.idle); st.idle = setTimeout(() => { if (st.runner) { st.runner.stop(); LOG.info("pob", `${pbName(g)} stopped after 30 idle minutes`); } }, 30 * 60e3); }
+function pobStatus(g) {
+  g = pbGame(g || cfg.game); const st = PB[g];
+  const one = (x) => ({ available: pobAvailable(x), dir: pobDir(x), picked: cfg[pathKey(x)] || "", running: !!(PB[x].runner && PB[x].runner.proc), skill: PB[x].runner ? PB[x].runner.skill : "", hasBuild: !!PB[x].xml });
+  return { game: g, enabled: cfg.pobEnabled !== false, ...one(g), poe1: one("poe1"), poe2: one("poe2"), hasBuild: !!st.xml };
 }
-const POB_SLOTS = ["Helmet", "Body Armour", "Gloves", "Boots", "Belt", "Amulet", "Ring 1", "Ring 2", "Weapon 1", "Weapon 2"];
-async function pobCompare(text, want) {
+const POB_SLOTS = ["Helmet", "Body Armour", "Gloves", "Boots", "Belt", "Amulet", "Ring 1", "Ring 2", "Weapon 1", "Weapon 2", "Charm 1"];
+async function pobCompare(text, want, game) {
+  const g = pbGame(game || cfg.game), st = PB[g];
   if (cfg.pobEnabled === false) return { ok: false, off: true };
-  const slots = Array.isArray(want) && want.length ? want.filter((x) => POB_SLOTS.includes(x)).slice(0, 2) : pobLib.slotsFor(text);
+  const slots = Array.isArray(want) && want.length ? want.filter((x) => POB_SLOTS.includes(x)).slice(0, 2) : pobLib.slotsFor(text, g);
   if (!slots.length) return { ok: false, skip: true };
-  if (!pobAvailable()) return { ok: false, unavailable: true };
-  const r0 = pobGetRunner(); if (!r0) return { ok: false, missing: true };
-  if (!pobXml) return { ok: false, error: "Import your build first (Build page)." };
-  pobTouch();
+  if (!pobAvailable(g)) return { ok: false, unavailable: true };
+  const r0 = pobGetRunner(g); if (!r0) return { ok: false, missing: true, game: g };
+  if (!st.xml) return { ok: false, error: g === "poe2" ? "Import your PoE 2 build first (Build page, in PoE 2 mode)." : "Import your build first (Build page)." };
+  pobTouch(g);
   try {
-    const lb = await r0.ensureBuild(pobXml); if (!lb.ok) return { ok: false, error: "Path of Building couldn't load your build: " + (lb.error || "") };
+    const lb = await r0.ensureBuild(st.xml); if (!lb.ok) return { ok: false, error: `${pbName(g)} couldn't load your build: ` + (lb.error || "") };
     const r = await r0.request({ op: "compare", item: String(text).slice(0, 20000), slots });
-    if (!r.ok) return { ok: false, error: r.error || "Path of Building couldn't compare this item" };
-    return { ok: true, summary: pobLib.summarize(r) };
+    if (!r.ok) return { ok: false, error: r.error || `${pbName(g)} couldn't compare this item` };
+    return { ok: true, game: g, summary: pobLib.summarize(r) };
   } catch (e) { LOG.warn("pob", e.message); return { ok: false, error: e.message }; }
 }
-ipcMain.on("pob:build", (e, xml) => {
+// the build to compare against: a string (PoE 1, as before) or {game, xml}
+ipcMain.on("pob:build", (e, arg) => {
+  const g = arg && typeof arg === "object" ? pbGame(arg.game) : "poe1", xml = arg && typeof arg === "object" ? arg.xml : arg, st = PB[g];
   const x = typeof xml === "string" && xml.length < 4e6 && /<PathOfBuilding/i.test(xml) ? xml : null;
-  if (x === pobXml) return; pobXml = x;
-  clearTimeout(pobWarm);
-  if (x && cfg.pobEnabled !== false && !SAFE) pobWarm = setTimeout(() => { const r = pobGetRunner(); if (r) { pobTouch(); r.ensureBuild(pobXml).catch(() => {}); } }, 20000);
+  if (x === st.xml) return; st.xml = x;
+  clearTimeout(st.warm);
+  // warm up only the game being played
+  if (x && cfg.pobEnabled !== false && !SAFE && g === pbGame(cfg.game)) st.warm = setTimeout(() => { const r = pobGetRunner(g); if (r) { pobTouch(g); r.ensureBuild(st.xml).catch(() => {}); } }, 20000);
 });
-ipcMain.handle("pob:compare", (e, text, slots) => pobCompare(text, slots));
-// gem comparisons for the main skill (what each support adds, +1 level, best replacements for the weakest support)
-async function pobGems() {
+ipcMain.handle("pob:compare", (e, text, slots, game) => pobCompare(text, slots, game));
+// the build's own numbers (PoE 2 build card)
+ipcMain.handle("pob:stats", async (e, game) => {
+  const g = pbGame(game || cfg.game), st = PB[g];
   if (cfg.pobEnabled === false) return { ok: false, off: true };
-  if (!pobAvailable()) return { ok: false, unavailable: true };
-  const r0 = pobGetRunner(); if (!r0) return { ok: false, missing: true };
-  if (!pobXml) return { ok: false, error: "Import your build first (Build page)." };
-  pobTouch();
+  if (!pobAvailable(g)) return { ok: false, unavailable: true };
+  const r0 = pobGetRunner(g); if (!r0) return { ok: false, missing: true };
+  if (!st.xml) return { ok: false, error: "no build" };
+  pobTouch(g);
+  try { const lb = await r0.ensureBuild(st.xml); if (!lb.ok) return { ok: false, error: lb.error || "couldn't load the build" }; const r = await r0.request({ op: "stats" }); return r; } catch (err) { return { ok: false, error: err.message }; }
+});
+// gem comparisons for the main skill (what each support adds, +1 level, best replacements for the weakest support). PoE 1.
+async function pobGems() {
+  const st = PB.poe1;
+  if (cfg.pobEnabled === false) return { ok: false, off: true };
+  if (!pobAvailable("poe1")) return { ok: false, unavailable: true };
+  const r0 = pobGetRunner("poe1"); if (!r0) return { ok: false, missing: true };
+  if (!st.xml) return { ok: false, error: "Import your build first (Build page)." };
+  pobTouch("poe1");
   try {
-    const lb = await r0.ensureBuild(pobXml); if (!lb.ok) return { ok: false, error: "Path of Building couldn't load your build: " + (lb.error || "") };
+    const lb = await r0.ensureBuild(st.xml); if (!lb.ok) return { ok: false, error: "Path of Building couldn't load your build: " + (lb.error || "") };
     return await r0.request({ op: "gems", max: 150 }, 180000);
   } catch (e) { return { ok: false, error: e.message }; }
 }
 ipcMain.handle("pob:gems", () => pobGems());
-ipcMain.handle("pob:status", () => pobStatus());
-ipcMain.handle("pob:pick", async () => {
-  const r = await dialog.showOpenDialog(mainWin, { title: "Choose your Path of Building folder (the one with Path of Building.exe)", properties: ["openDirectory"] });
-  if (r.canceled || !r.filePaths[0]) return { ...pobStatus(), message: "" };
-  if (!pobLib.isPobDir(r.filePaths[0])) return { ...pobStatus(), message: "That folder doesn't look like Path of Building (no Launch.lua)." };
-  cfg.pobPath = r.filePaths[0]; saveCfg(); if (pobRunner) { pobRunner.stop(); pobRunner = null; } return pobStatus();
+ipcMain.handle("pob:status", (e, game) => pobStatus(game));
+ipcMain.handle("pob:pick", async (e, game) => {
+  const g = pbGame(game || cfg.game);
+  const r = await dialog.showOpenDialog(mainWin, { title: `Choose your ${pbName(g)} folder (the one with Path of Building.exe)`, properties: ["openDirectory"] });
+  if (r.canceled || !r.filePaths[0]) return { ...pobStatus(g), message: "" };
+  if (!pobLib.isPobDir(r.filePaths[0])) return { ...pobStatus(g), message: "That folder doesn't look like Path of Building (no Launch.lua)." };
+  if (pobLib.pobGame(r.filePaths[0]) !== g) return { ...pobStatus(g), message: g === "poe2" ? "That's Path of Building for PoE 1. Pick the PoE 2 one." : "That's Path of Building for PoE 2. Pick the PoE 1 one." };
+  cfg[pathKey(g)] = r.filePaths[0]; saveCfg(); pobStop(g); return pobStatus(g);
 });
-ipcMain.on("pob:set", (e, o) => { if (o && typeof o.enabled === "boolean") { cfg.pobEnabled = o.enabled; saveCfg(); if (!o.enabled && pobRunner) { pobRunner.stop(); pobRunner = null; } } });
+ipcMain.on("pob:set", (e, o) => { if (o && typeof o.enabled === "boolean") { cfg.pobEnabled = o.enabled; saveCfg(); if (!o.enabled) { pobStop("poe1"); pobStop("poe2"); } } });
 
 /* ---------------- clipboard helpers ----------------
    Electron 44+ made clipboard reads/writes return Promises; older versions return values directly.
@@ -1531,25 +1559,54 @@ async function runSmoke() {
       return { ok: r.status === 200 && !!(r.data && r.data.user_code && r.data.device_code), info: r.status === 200 ? "Twitch gave a sign-in code" : `${r.status} ${(r.data && r.data.message) || ""}` };
     });
     await run("Path of Building numbers: compares a ring against the example build", async () => {
-      if (!pobAvailable()) return { ok: false, info: "the Path of Building helper isn't in this build" };
+      if (!pobAvailable("poe1")) return { ok: false, info: "the Path of Building helper isn't in this build" };
       if (!process.env.EC_SMOKE_POB) return { info: "skipped (no Path of Building on this machine)" };
       cfg.pobPath = process.env.EC_SMOKE_POB; cfg.pobEnabled = true;
-      pobXml = await js(mainWin.webContents, "EXAMPLE_XML");
+      PB.poe1.xml = await js(mainWin.webContents, "EXAMPLE_XML");
       const ring = "Item Class: Rings\nRarity: Rare\nTest Ring\nTwo-Stone Ring\n--------\nItem Level: 84\n--------\n+16% to Fire and Cold Resistances (implicit)\n--------\n+80 to maximum Life\n+45% to Lightning Resistance\n+35% to Cold Resistance\n";
-      const t0 = Date.now(), r = await pobCompare(ring), first = Date.now() - t0;
-      const t1 = Date.now(), r2 = await pobCompare(ring), second = Date.now() - t1;
+      const t0 = Date.now(), r = await pobCompare(ring, null, "poe1"), first = Date.now() - t0;
+      const t1 = Date.now(), r2 = await pobCompare(ring, null, "poe1"), second = Date.now() - t1;
       // a trade-site item (JSON) converted by the upgrade finder must read the same way
       const tradeText = await js(mainWin.webContents, "loadScriptOnce('upgrades.js','Upgrades').then(()=>Upgrades._test.apiItemText({frameType:2,name:'Smoke Loop',typeLine:'Two-Stone Ring',ilvl:84,implicitMods:['+16% to Fire and Cold Resistances'],explicitMods:['+80 to maximum Life','+45% to Lightning Resistance','+35% to Cold Resistance']},'Ring 1'))");
-      const r3 = await pobCompare(tradeText, ["Ring 1"]);
+      const r3 = await pobCompare(tradeText, ["Ring 1"], "poe1");
       const tg = Date.now(), g = await pobGems(), gms = Date.now() - tg;
       rep.pobGems = g && g.ok ? { skill: g.skill, current: g.current, levelUp: g.levelUp, replace: g.replace, top: (g.candidates || []).slice(0, 5), tried: g.tried, ms: gms, restored: Math.abs((g.check || 0) - (g.base || 0)) < 0.01 } : g;
-      if (pobRunner) { pobRunner.stop(); pobRunner = null; }
+      pobStop("poe1");
       const b = r.ok && r.summary && r.summary.best, b3 = r3.ok && r3.summary && r3.summary.best;
       const same = b3 && Math.abs((b3.d.life || 0) - ((r.summary.all.find((x) => x.slot === "Ring 1") || {}).d || {}).life) < 0.5;
       const gOk = rep.pobGems && rep.pobGems.current && rep.pobGems.restored;
       if (!gOk) step("Path of Building gem comparison", false, JSON.stringify(rep.pobGems).slice(0, 300));
       else step("Path of Building gem comparison", true, `${rep.pobGems.skill}: ${rep.pobGems.current.length} supports valued, ${rep.pobGems.tried || 0} replacements tried in ${rep.pobGems.ms} ms; best ${(rep.pobGems.top[0] || {}).name || "–"} ${(((rep.pobGems.top[0] || {}).gain) || 0).toFixed(1)}%; build restored`);
       return { ok: !!b && r2.ok && /^Ring [12]$/.test(b.slot) && !!same, info: b ? `${b.slot}: DPS ${b.dpsPct.toFixed(1)}%, life ${Math.round(b.d.life)}, EHP ${b.ehpPct.toFixed(1)}% · first ${first} ms, then ${second} ms · trade item ${same ? "reads the same" : "DIFFERS: " + JSON.stringify(r3).slice(0, 160)}` : JSON.stringify(r).slice(0, 200) };
+    });
+    await run("Path of Building for PoE 2: a new build, its numbers, and a ring compared against it", async () => {
+      if (!pobAvailable("poe2")) return { ok: false, info: "the PoE 2 helper files aren't in this build" };
+      if (!process.env.EC_SMOKE_POB2) return { info: "skipped (no Path of Building for PoE 2 on this machine)" };
+      cfg.pob2Path = process.env.EC_SMOKE_POB2; cfg.pobEnabled = true;
+      const found = pobDir("poe2"); if (!found) return { ok: false, info: "not recognised as Path of Building for PoE 2: " + process.env.EC_SMOKE_POB2 };
+      const r0 = pobGetRunner("poe2");
+      const t0 = Date.now(), bl = await r0.request({ op: "blank" }, 120000), tb = Date.now() - t0;
+      if (!bl.ok || !/<PathOfBuilding2/.test(bl.xml || "")) { pobStop("poe2"); return { ok: false, info: "blank build: " + (bl.error || "no XML").slice(0, 300) }; }
+      // the build goes in the way the PoE 2 build page sends it
+      await js(mainWin.webContents, `store.set("xml.poe2",${JSON.stringify(bl.xml)});loadScriptOnce("poe2.js","Poe2").then(P=>P.push())`); await wait(800);
+      if (PB.poe2.xml !== bl.xml) { pobStop("poe2"); return { ok: false, info: "the build page didn't hand the build over" }; }
+      const stats = await js(mainWin.webContents, `DESK.pobStats("poe2")`);
+      const ring = "Item Class: Rings\nRarity: Rare\nSmoke Loop\nGold Ring\n--------\nItem Level: 80\n--------\n+80 to maximum Life\n+30% to Fire Resistance\n";
+      const t1 = Date.now(), r = await pobCompare(ring, null, "poe2"), tc = Date.now() - t1;
+      // a trade-site item (PoE 2 JSON with [Tag|Text] markup) converted by the upgrade finder
+      const tradeText = await js(mainWin.webContents, `Poe2._test.apiItemText({frameType:2,rarity:"Rare",name:"Smoke Loop",typeLine:"Gold Ring",ilvl:80,explicitMods:[{description:"+80 to maximum [Life|Life]"},{description:"+30% to [Resistances|Fire Resistance]"}]},"Ring 1")`);
+      const r3 = await pobCompare(tradeText, ["Ring 1"], "poe2");
+      // the upgrade finder's real search on PoE 2's trade site, and Path of Building reading what came back
+      setGame("poe2", "smoke"); await wait(3000);
+      const up = await js(mainWin.webContents, `Poe2._test.search("Ring 1",20,null).then(r=>({ok:true,total:r.sr.data.total,ids:r.ids,n:r.list.length,text:r.list[0]?Poe2._test.apiItemText(r.list[0].item,"Ring 1"):""})).catch(e=>({ok:false,error:String(e.message||e)}))`);
+      const r4 = up && up.text ? await pobCompare(up.text, ["Ring 1"], "poe2") : null;
+      setGame("poe1", "smoke"); await wait(800);
+      pobStop("poe2");
+      if (!up || !up.ok || !up.n || !(r4 && r4.ok)) return { ok: false, info: "upgrade search: " + JSON.stringify(up).slice(0, 400) + " · PoB: " + JSON.stringify(r4).slice(0, 200) };
+      const b = r.ok && r.summary && r.summary.best, b3 = r3.ok && r3.summary && r3.summary.best;
+      const same = b && b3 && Math.abs((b3.d.life || 0) - ((r.summary.all.find((x) => x.slot === "Ring 1") || {}).d || {}).life) < 0.5;
+      return { ok: !!b && b.d.life > 0 && b.d.fire > 0 && !!(stats && stats.ok) && !!same,
+        info: b ? `${b.slot}: life +${Math.round(b.d.life)}, fire +${Math.round(b.d.fire)}%, EHP ${b.ehpPct.toFixed(1)}% · blank build ${tb} ms, compare ${tc} ms · stats ${stats && stats.ok ? `${stats.class || "?"} level ${stats.level} life ${Math.round(stats.now.life)}` : JSON.stringify(stats).slice(0, 120)} · trade item ${same ? "reads the same" : "DIFFERS: " + JSON.stringify(r3).slice(0, 200)} · upgrade search: ${up.total} rings, top one ${r4.summary && r4.summary.best ? `life ${Math.round(r4.summary.best.d.life)}, EHP ${r4.summary.best.ehpPct.toFixed(1)}%` : "no change"}` : JSON.stringify(r).slice(0, 300) };
     });
     await run("safe-mode state answers", () => ({ info: JSON.stringify({ safe: SAFE }) }));
   } catch (e) { step("test run", false, (e && e.stack) || e); }
@@ -1607,6 +1664,6 @@ else {
       startDiscord(); startStream(); startPhone(); twitchConnect();
     });
   });
-  app.on("will-quit", () => { LOG.info("app", "quit"); if (GUARD) GUARD.started(); /* a normal quit (or an update restart) is not a failed start */ globalShortcut.unregisterAll(); clearInterval(clipTimer); if (tail) tail.stop(); if (discord) discord.close(); if (streamServer) streamServer.close(); if (phoneServer) phoneServer.close(); twitchClose(); if (pobRunner) pobRunner.stop(); });
+  app.on("will-quit", () => { LOG.info("app", "quit"); if (GUARD) GUARD.started(); /* a normal quit (or an update restart) is not a failed start */ globalShortcut.unregisterAll(); clearInterval(clipTimer); for (const t of Object.values(tails)) t.stop(); if (discord) discord.close(); if (streamServer) streamServer.close(); if (phoneServer) phoneServer.close(); twitchClose(); if (PB) { pobStop("poe1"); pobStop("poe2"); } });
   app.on("window-all-closed", () => app.quit());
 }

@@ -1,0 +1,195 @@
+// Exile Companion: PoE 2 build page (loaded on demand in PoE 2 mode).
+// Your PoE 2 build (a Path of Building for PoE 2 code or pobb.in link), its numbers from Path of Building for PoE 2,
+// and an upgrade finder that searches PoE 2's trade site and ranks the results with Path of Building.
+// Uses the main window's globals (S, store, DESK, LIVE, esc, toast, decodePob, fetchPobLink, ninjaPrices, save).
+"use strict";
+(function(){
+const P2={};window.Poe2=P2;
+const $=id=>document.getElementById(id);
+const KEY="xml.poe2";
+const SLOTS=[["Helmet","armour.helmet","Helmets"],["Body Armour","armour.chest","Body Armours"],["Gloves","armour.gloves","Gloves"],["Boots","armour.boots","Boots"],["Belt","accessory.belt","Belts"],["Amulet","accessory.amulet","Amulets"],["Ring 1","accessory.ring","Rings"],["Ring 2","accessory.ring","Rings"]];
+const st=()=>{S.p2=S.p2||{};S.p2.up=S.p2.up||{slot:"Ring 1",max:5,res:{}};return S.p2};
+const xml=()=>store.get(KEY,null);
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const big=n=>{n=+n||0;const a=Math.abs(n);return a>=1e6?(n/1e6).toFixed(a>=1e7?1:2)+"M":a>=1e4?Math.round(n/1e3)+"k":a>=1e3?(n/1e3).toFixed(1)+"k":Math.round(n)+""};
+const untag=t=>String(t||"").replace(/\[([^\]|]+)\|([^\]]+)\]/g,"$2").replace(/\[([^\]|]+)\]/g,"$1");
+
+/* ---------- the build ---------- */
+// what the Path of Building export says about itself (works without Path of Building installed)
+function summary(x){
+  if(!x)return null;
+  const d=new DOMParser().parseFromString(x,"text/xml");const b=d.querySelector("Build");if(!b)return null;
+  const stat={};d.querySelectorAll("Build > PlayerStat").forEach(p=>{stat[p.getAttribute("stat")]=num(p.getAttribute("value"))});
+  let skill="";
+  const groups=[...d.querySelectorAll("Skills Skill")].filter(s=>s.getAttribute("enabled")!=="false");
+  const mi=num(b.getAttribute("mainSocketGroup"))||1,g=groups[mi-1]||groups[0];
+  if(g){const gem=[...g.querySelectorAll("Gem")].find(x=>!/Support/i.test(x.getAttribute("skillId")||"")&&x.getAttribute("enabled")!=="false");if(gem)skill=gem.getAttribute("nameSpec")||""}
+  return {level:num(b.getAttribute("level"))||null,cls:b.getAttribute("className")||"",asc:(b.getAttribute("ascendClassName")||"").replace(/^None$/,""),skill,stat,poe2:/<PathOfBuilding2/.test(x)};
+}
+function push(){if(DESK&&DESK.pobBuild)DESK.pobBuild({game:"poe2",xml:xml()||""})}
+P2.push=push;
+async function importBuild(input){
+  input=String(input||"").trim();if(!input)throw new Error("Paste a Path of Building for PoE 2 code or a pobb.in link first.");
+  let link=null;
+  if(DESK&&/^https?:\/\//i.test(input)){link=input.slice(0,200);input=await fetchPobLink(input)}
+  const x=await decodePob(input);
+  if(!/<PathOfBuilding2/.test(x))throw new Error("That's a PoE 1 build (from Path of Building Community). Export from Path of Building for PoE 2 instead.");
+  store.set(KEY,x);const p=st();p.link=link;p.stats=null;save();push();
+}
+let STATS_BUSY=false;
+async function loadStats(){
+  if(STATS_BUSY||!DESK||!DESK.pobStats||!xml())return;STATS_BUSY=true;
+  try{const r=await DESK.pobStats("poe2");st().stats=r&&r.ok?{now:r.now,skill:r.skill,level:r.level,cls:r.class,asc:r.ascendancy,at:Date.now()}:{error:r&&(r.missing?"missing":r.unavailable?"unavailable":r.off?"off":r.error)||"no answer",at:Date.now()};save()}catch(e){}
+  STATS_BUSY=false;renderBuild();
+}
+function statBox(k,v,cls){return `<div class="stat"><div class="k">${esc(k)}</div><div class="v num${cls?" "+cls:""}">${v}</div></div>`}
+function renderBuild(){
+  const el=$("p2BuildCard");if(!el)return;const x=xml(),p=st(),s=summary(x);
+  if(!x||!s){
+    el.innerHTML=`<h2>Your PoE 2 build</h2>
+      <p class="small" style="margin:0">Paste a <b>Path of Building for PoE 2</b> code${DESK?" or a pobb.in link":""}. The price check then shows what each PoE 2 item does to this build, and the upgrade finder below ranks trade listings by it.</p>
+      <textarea id="p2In" rows="4" placeholder="Path of Building for PoE 2 code${DESK?" or pobb.in link":""}" style="width:100%"></textarea>
+      <div class="row"><button class="btn primary" id="p2Go">Import</button><span class="small err" id="p2Err"></span></div>`;
+    $("p2Go").onclick=async()=>{const e=$("p2Err");e.textContent="";try{await importBuild($("p2In").value);toast("PoE 2 build imported");render();loadStats()}catch(err){e.textContent=err.message||String(err)}};
+    return;
+  }
+  const L=p.stats&&p.stats.now?p.stats.now:null,ps=s.stat;
+  const v=(live,saved)=>live!=null?live:saved;
+  const life=v(L&&L.life,ps.Life),es=v(L&&L.es,ps.EnergyShield),dps=v(L&&L.dps,ps.FullDPS||ps.CombinedDPS||ps.TotalDPS),ehp=v(L&&L.ehp,ps.TotalEHP),spirit=v(L&&L.spirit,ps.Spirit);
+  const res=k=>{const r=v(L&&L[k.toLowerCase()],ps[k+"Resist"]);return r==null?"–":`<span class="${r>=75?"good":r<0?"bad":"warn"}">${Math.round(r)}%</span>`};
+  const err=p.stats&&p.stats.error;
+  el.innerHTML=`<h2>Your PoE 2 build</h2>
+    <div class="row"><b>${esc((p.stats&&p.stats.asc)||s.asc||(p.stats&&p.stats.cls)||s.cls||"PoE 2 character")}</b><span class="muted">${s.level?`Level ${s.level}`:""}${(p.stats&&p.stats.skill)||s.skill?` · ${esc((p.stats&&p.stats.skill)||s.skill)}`:""}</span>${p.link?`<span class="pill">${esc(p.link.replace(/^https?:\/\//,"").slice(0,40))}</span>`:""}</div>
+    <div class="stats">${statBox("DPS",dps?big(dps):"–")}${statBox("Life",life?big(life):"–")}${statBox("Energy shield",es?big(es):"–")}${statBox("EHP",ehp?big(ehp):"–")}${statBox("Spirit",spirit?Math.round(spirit):"–")}</div>
+    <div class="row small">Fire ${res("Fire")} · Cold ${res("Cold")} · Lightning ${res("Lightning")} · Chaos ${res("Chaos")}</div>
+    <p class="small muted" style="margin:0">${L?"Numbers from your Path of Building for PoE 2, just now.":err==="missing"?"Numbers saved in the export. Install Path of Building for PoE 2 (or pick its folder under Desktop tools) for live numbers, price-check comparisons and the upgrade finder.":err==="off"?"Path of Building numbers are turned off (Desktop tools).":err&&err!=="unavailable"?"Path of Building for PoE 2: "+esc(err):"Numbers saved in the export."}</p>
+    <div class="row"><button class="btn ghost small" id="p2Replace">Replace</button><button class="btn ghost small" id="p2Remove">Remove</button>${DESK&&DESK.pobStats?`<button class="btn ghost small" id="p2Refresh">Recalculate</button>`:""}</div>`;
+  $("p2Replace").onclick=()=>{store.set(KEY,null);render()};
+  $("p2Remove").onclick=()=>{store.set(KEY,null);const q=st();q.stats=null;q.link=null;save();push();render()};
+  const rf=$("p2Refresh");if(rf)rf.onclick=()=>{rf.disabled=true;loadStats()};
+}
+
+/* ---------- upgrade finder (PoE 2 trade site + Path of Building for PoE 2) ---------- */
+// trade JSON -> the text Ctrl+C gives in game, which Path of Building reads
+function apiItemText(it,slot){
+  const cls=(SLOTS.find(x=>x[0]===slot)||[])[2]||"";
+  const rar=it.rarity||["Normal","Magic","Rare","Unique"][it.frameType]||"Rare";
+  const L=[`Item Class: ${cls}`,`Rarity: ${rar}`];
+  if(it.name)L.push(untag(it.name));L.push(untag(it.typeLine||it.baseType||""));
+  const q=(it.properties||[]).find(p=>/^Quality/.test(untag(p.name)));
+  const mods=(a,suf)=>(a||[]).map(m=>untag(typeof m==="string"?m:m&&m.description)).filter(Boolean).map(t=>suf?`${t} (${suf})`:t);
+  const sec=[];
+  if(q&&q.values&&q.values[0])sec.push([`Quality: ${q.values[0][0]} (augmented)`]);
+  if(it.ilvl)sec.push([`Item Level: ${it.ilvl}`]);
+  const en=mods(it.enchantMods,"enchant"),ru=mods(it.runeMods,"rune"),im=mods(it.implicitMods,"implicit");
+  if(en.length)sec.push(en);if(ru.length)sec.push(ru);if(im.length)sec.push(im);
+  const ex=[...mods(it.fracturedMods,"fractured"),...mods(it.explicitMods),...mods(it.desecratedMods,"desecrated"),...mods(it.craftedMods,"crafted")];
+  if(ex.length)sec.push(ex);
+  if(it.corrupted)sec.push(["Corrupted"]);
+  return [L.join("\n"),...sec.map(s=>s.join("\n"))].join("\n--------\n")+"\n";
+}
+// PoE 2's trade site doesn't allow weighted searches without signing in, so the search asks for items that have
+// most of what the build values (a "count" group), within budget, sorted by the main defence.
+const PSEUDO={life:"pseudo.pseudo_total_life",es:"pseudo.pseudo_total_energy_shield",ele:"pseudo.pseudo_total_elemental_resistance",chaos:"pseudo.pseudo_total_chaos_resistance",ms:"pseudo.pseudo_increased_movement_speed"};
+let SPIRIT=undefined;
+async function spiritId(){
+  if(SPIRIT!==undefined)return SPIRIT;
+  try{const r=await DESK.http({url:tradeApi()+"/data/stats",cacheMs:24*3600e3});const e=[];((r.data&&r.data.result)||[]).forEach(g=>(g.entries||[]).forEach(x=>e.push(x)));SPIRIT=(e.find(x=>/^explicit\./.test(x.id)&&/^#? ?to Spirit$|^\+# to Spirit$/i.test(x.text))||{}).id||null}catch(err){SPIRIT=null}
+  return SPIRIT;
+}
+// what to ask for: [key, stat id, minimum]; the first is the main defence (also the sort)
+async function wantsFor(slot,now){
+  const esBuild=now&&now.es>now.life;
+  const w=[esBuild?["es",PSEUDO.es,/Ring|Amulet|Belt/.test(slot)?20:40]:["life",PSEUDO.life,30],["ele",PSEUDO.ele,30],["chaos",PSEUDO.chaos,10]];
+  if(slot==="Boots")w.splice(1,0,["ms",PSEUDO.ms,15]);
+  if(slot==="Amulet"||slot==="Body Armour"){const sp=await spiritId();if(sp)w.push(["spirit",sp,20])}
+  return w;
+}
+const weightsFor=(slot,now)=>{const esBuild=now&&now.es>now.life;const w={life:esBuild?0.3:1,es:esBuild?1:0.2,ele:0.8,chaos:0.6};if(slot==="Boots")w.ms=4;return w};
+function chaosOf(price,P){if(!price||price.amount==null||!P)return null;const r=P.cur[price.currency]??P.cur[String(price.currency||"").toLowerCase()];return r!=null?price.amount*r:null}
+const exOf=(c,P)=>c==null||!P||!P.cur.exalted?null:c/P.cur.exalted;
+// the trade search for one slot: weighted life/ES/resistances, rares and magic items, under a price in divines
+async function search(slot,maxDiv,now){
+  const def=SLOTS.find(x=>x[0]===slot);
+  const want=await wantsFor(slot,now),ids=Object.fromEntries(want.map(([k,id])=>[k,id]));
+  const f=want.map(([,id,min])=>({id,value:{min}}));
+  const lg=S.league||(LIVE.cfg&&LIVE.cfg.league)||"Standard";
+  const base={status:{option:"online"},filters:{type_filters:{filters:{category:{option:def[1]},rarity:{option:"nonunique"}}},trade_filters:{filters:{price:{max:maxDiv,option:"divine"}}}}};
+  const sort={["stat."+want[0][1]]:"desc"};
+  // most of the stats; if the site still finds that too complex without signing in, just the main defence
+  const tries=[{...base,stats:[{type:"count",value:{min:Math.max(1,f.length-1)},filters:f}]},{...base,stats:[{type:"and",filters:f.slice(0,1)}]}];
+  let sr=null;
+  for(const query of tries){
+    sr=await DESK.http({url:tradeSearchApi(lg),method:"POST",body:{query,sort}});
+    if(sr.status===429)throw new Error(`The trade site is rate-limiting. Try again in ${sr.retryAfter||10}s.`);
+    const msg=sr.data&&sr.data.error&&sr.data.error.message||"";
+    if(!/too complex/i.test(msg))break;
+  }
+  if(!sr.data||!sr.data.id)throw new Error((sr.data&&sr.data.error&&sr.data.error.message)||`Trade search failed (${sr.status}).`);
+  const top=(sr.data.result||[]).slice(0,10);
+  let list=[];
+  if(top.length){const fr=await DESK.http({url:`${tradeApi()}/fetch/${top.join(",")}?query=${sr.data.id}`});list=((fr.data&&fr.data.result)||[]).filter(Boolean)}
+  return {sr,list,ids,want};
+}
+let BUSY=false;
+async function run(){
+  if(BUSY)return;const p=st(),slot=p.up.slot;const o=$("p2UpOut");
+  if(!xml()){o.innerHTML=`<p class="small err" style="margin:0">Import your PoE 2 build first.</p>`;return}
+  BUSY=true;o.innerHTML=`<p class="small muted" style="margin:0">Searching PoE 2's trade site for ${esc(slot)}…</p>`;
+  try{
+    const {sr,list}=await search(slot,+p.up.max||5,p.stats&&p.stats.now);
+    const P=typeof ninjaPrices==="function"?await ninjaPrices(false).catch(()=>null):null;
+    const rows=[];let i=0;
+    for(const x of list){
+      i++;o.innerHTML=`<p class="small muted" style="margin:0">Path of Building is checking ${i} of ${list.length}…</p>`;
+      const text=apiItemText(x.item,slot);let pb=null;
+      try{const r=await DESK.pobCompare(text,[slot],"poe2");pb=r&&r.ok&&r.summary?r.summary.best:{err:r&&(r.missing?"Path of Building for PoE 2 isn't installed (Desktop tools).":r.error)||"no answer"}}catch(e){pb={err:e.message}}
+      const c=chaosOf(x.listing&&x.listing.price,P);
+      rows.push({name:untag(x.item.name||"")||untag(x.item.typeLine),base:untag(x.item.typeLine||""),price:x.listing&&x.listing.price,ex:exOf(c,P),div:c!=null&&P&&P.div?c/P.div:null,pb,whisper:x.listing&&x.listing.whisper,text});
+    }
+    rows.forEach(r=>{const s=r.pb&&!r.pb.err?r.pb.score:null;r.value=s!=null&&r.div?s/Math.max(r.div,0.05):s});
+    rows.sort((a,b)=>(b.value??-1e9)-(a.value??-1e9));
+    p.up.res[slot]={at:Date.now(),searchId:sr.data.id,total:sr.data.total||0,rows:rows.map(r=>({...r,text:undefined}))};save();
+  }catch(e){o.innerHTML=`<p class="small err" style="margin:0">${esc(e.message||String(e))}</p>`;BUSY=false;return}
+  BUSY=false;showResults();
+}
+function showResults(){
+  const p=st(),slot=p.up.slot,r=p.up.res[slot],o=$("p2UpOut");if(!o)return;
+  if(!r){o.innerHTML="";return}
+  const pc=v=>v==null||!isFinite(v)?"–":`<span class="${v>0.05?"good":v<-0.05?"bad":"muted"}">${v>=0?"+":""}${v.toFixed(Math.abs(v)<10?1:0)}%</span>`;
+  const ab=(v,suf="")=>!v||Math.abs(v)<0.5?"–":`<span class="${v>0?"good":"bad"}">${v>0?"+":""}${Math.round(v)}${suf}</span>`;
+  const err=r.rows.find(x=>x.pb&&x.pb.err);
+  o.innerHTML=`<p class="small muted" style="margin:0">${r.total} found · top ${r.rows.length} checked by Path of Building, best value per divine first · ${new Date(r.at).toLocaleTimeString()}</p>
+    ${err&&r.rows.every(x=>x.pb&&x.pb.err)?`<p class="small err" style="margin:0">${esc(err.pb.err)}</p>`:""}
+    <div class="tablewrap"><table class="small"><thead><tr><th>Item</th><th>Price</th><th>DPS</th><th>EHP</th><th>Life</th><th>ES</th><th>Res</th><th></th></tr></thead><tbody>
+    ${r.rows.map((x,i)=>{const b=x.pb&&!x.pb.err?x.pb:null,d=b?b.d:{};const res=b?(d.fire||0)+(d.cold||0)+(d.lightning||0):0;
+      return `<tr><td>${esc(x.name)}${x.name!==x.base?`<div class="muted">${esc(x.base)}</div>`:""}</td><td>${x.price?`${esc(x.price.amount)} ${esc(x.price.currency)}`:"–"}${x.ex!=null?`<div class="muted">≈ ${big(x.ex)} ex</div>`:""}</td>
+        <td>${b?pc(b.dpsPct):"–"}</td><td>${b?pc(b.ehpPct):"–"}</td><td>${b?ab(d.life):"–"}</td><td>${b?ab(d.es):"–"}</td><td>${b?ab(res,"%"):"–"}</td>
+        <td>${x.whisper?`<button class="btn ghost small" data-p2wh="${i}">Whisper</button>`:""}</td></tr>`}).join("")}</tbody></table></div>
+    <div class="row"><button class="btn ghost small" id="p2UpTrade">Open the search on the trade site</button></div>`;
+  o.querySelectorAll("[data-p2wh]").forEach(b=>b.onclick=()=>{const t=r.rows[+b.dataset.p2wh].whisper;if(DESK&&DESK.copy)DESK.copy(t);toast("Whisper copied. Paste it in game chat with Ctrl+V.")});
+  $("p2UpTrade").onclick=()=>{const lg=encodeURIComponent(S.league||(LIVE.cfg&&LIVE.cfg.league)||"Standard");const u=`https://www.pathofexile.com/trade2/search/poe2/${lg}/${r.searchId}`;if(DESK&&DESK.openExternal)DESK.openExternal(u);else window.open(u,"_blank","noopener")};
+}
+function renderUpgrades(){
+  const el=$("p2UpCard");if(!el)return;const p=st();
+  if(!DESK){el.innerHTML=`<h2>PoE 2 upgrade finder</h2><p class="small muted" style="margin:0">In the desktop app: searches PoE 2's trade site and ranks the results with your Path of Building for PoE 2.</p>`;return}
+  el.innerHTML=`<h2>PoE 2 upgrade finder</h2>
+    <p class="small" style="margin:0">Searches PoE 2's trade site for ${esc(p.up.slot)} items with most of what your build needs (${p.stats&&p.stats.now&&p.stats.now.es>p.stats.now.life?"energy shield":"life"}, resistances${p.up.slot==="Boots"?", movement speed":""}${p.up.slot==="Amulet"||p.up.slot==="Body Armour"?", spirit":""}) within your budget. Then your Path of Building for PoE 2 checks the top 10 against what you wear.</p>
+    <div class="row"><label class="small">Slot <select id="p2Slot">${SLOTS.map(([s])=>`<option${s===p.up.slot?" selected":""}>${s}</option>`).join("")}</select></label>
+      <label class="small">Up to <input type="number" id="p2Max" min="0.1" step="0.5" value="${esc(p.up.max)}" style="width:70px"> divine</label>
+      <button class="btn primary" id="p2Find">Find upgrades</button></div>
+    <div id="p2UpOut" style="display:grid;gap:8px"></div>`;
+  $("p2Slot").onchange=e=>{p.up.slot=e.target.value;save();renderUpgrades()};
+  $("p2Max").onchange=e=>{p.up.max=Math.max(0.1,+e.target.value||5);save()};
+  $("p2Find").onclick=run;
+  showResults();
+}
+function render(){
+  const root=$("p2Build");if(!root)return;
+  if(!$("p2BuildCard"))root.innerHTML=`<div class="card hl" id="p2BuildCard"></div><div class="card" id="p2UpCard"></div>`;
+  renderBuild();renderUpgrades();
+  const p=st();if(xml()&&DESK&&DESK.pobStats&&(!p.stats||Date.now()-(p.stats.at||0)>10*60e3))loadStats();
+}
+P2.render=render;
+P2._test={summary,apiItemText,weightsFor,importBuild,search};
+})();

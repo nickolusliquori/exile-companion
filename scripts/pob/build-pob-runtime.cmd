@@ -20,5 +20,9 @@ copy /y luajit-src\src\lua51.dll pobbuild\ >nul || exit /b 1
 copy /y luajit-src\COPYRIGHT pobbuild\LICENSE-LuaJIT.txt >nul
 copy /y pob\*.lua pobbuild\ >nul || exit /b 1
 copy /y pob\LICENSE-PathOfBuilding.md pobbuild\ >nul
+rem Path of Building for PoE 2 needs its own copies of the headless wrapper files
+mkdir pobbuild\poe2
+copy /y pob\poe2\*.lua pobbuild\poe2\ >nul || exit /b 1
+copy /y pob\poe2\LICENSE-PathOfBuilding-PoE2.md pobbuild\poe2\ >nul
 echo Path of Building helper ready:
 dir /b pobbuild

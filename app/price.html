@@ -492,12 +492,12 @@ function render(state){
 // Path of Building's numbers for this item in its best slot (what it changes vs what you wear)
 function pobHtml(p){
   if(p.loading)return `<div class="pob muted small">Path of Building is calculating…</div>`;
-  if(p.missing)return `<div class="pob muted small">Path of Building numbers: install Path of Building Community, or pick its folder in the companion (Desktop tools).</div>`;
+  if(p.missing)return `<div class="pob muted small">Path of Building numbers: install ${P2()?"Path of Building for PoE 2":"Path of Building Community"}, or pick its folder in the companion (Desktop tools).</div>`;
   if(p.unavailable||!p.ok)return p.error?`<div class="pob muted small">Path of Building: ${esc(p.error)}</div>`:"";
   const s=p.summary;if(!s||!s.best)return "";const b=s.best,d=b.d;
   const pct=(v,k)=>{if(!isFinite(v)||Math.abs(v)<0.05)return "";const good=v>0;return `<span class="${good?"pbg":"pbl"}">${k} ${good?"+":""}${v.toFixed(Math.abs(v)<10?1:0)}%</span>`};
   const abs=(v,k,suf="")=>{if(!v||Math.abs(v)<0.5)return "";return `<span class="${v>0?"pbg":"pbl"}">${k} ${v>0?"+":""}${Math.round(v)}${suf}</span>`};
-  const parts=[pct(b.dpsPct,"DPS"),abs(d.life,"Life"),abs(d.es,"ES"),pct(b.ehpPct,"EHP"),abs(d.fire,"Fire","%"),abs(d.cold,"Cold","%"),abs(d.lightning,"Light.","%"),abs(d.chaos,"Chaos","%"),abs(d.speed,"Speed","%")].filter(Boolean);
+  const parts=[pct(b.dpsPct,"DPS"),abs(d.life,"Life"),abs(d.es,"ES"),pct(b.ehpPct,"EHP"),abs(d.fire,"Fire","%"),abs(d.cold,"Cold","%"),abs(d.lightning,"Light.","%"),abs(d.chaos,"Chaos","%"),abs(d.spirit,"Spirit"),abs(d.speed,"Speed","%")].filter(Boolean);
   return `<div class="pob"><div class="small muted">Path of Building${s.skill?` · ${esc(s.skill)}`:""} · in ${esc(b.slot)}${b.current?` instead of ${esc(b.current)}`:""}</div>
     <div class="pobrow">${parts.length?parts.join(""):`<span class="muted">No change to your main numbers.</span>`}</div>
     ${s.all.length>1?`<div class="small muted">${s.all.slice(1).map(x=>`${esc(x.slot)}: DPS ${x.dpsPct>=0?"+":""}${x.dpsPct.toFixed(1)}%, EHP ${x.ehpPct>=0?"+":""}${x.ehpPct.toFixed(1)}%`).join(" · ")}</div>`:""}</div>`;
@@ -566,7 +566,7 @@ async function check(text){
   // map marks, crafting links and the upgrade check run alongside, not in front of, the price
   const side=P2()?Promise.resolve():Promise.all([mapHtml(item).then(h=>h+craftHtml(item)).catch(()=>""),
     (item.rarity==="rare"||item.rarity==="unique"||item.rarity==="magic")?upgradeCheck(item).catch(()=>null):null]).then(([ex,up])=>{if(!live())return;EXTRA=ex;UPG=up;if(LAST_STATE)render(LAST_STATE)});
-  if(!P2()&&D&&D.pobCompare&&(item.rarity==="rare"||item.rarity==="unique"||item.rarity==="magic")){PBX={loading:true};
+  if(D&&D.pobCompare&&(item.rarity==="rare"||item.rarity==="unique"||item.rarity==="magic")){PBX={loading:true};
     D.pobCompare(text).then(r=>{if(!live())return;PBX=r&&!r.skip&&!r.off?r:null;if(LAST_STATE)render(LAST_STATE)}).catch(()=>{if(live()){PBX=null;if(LAST_STATE)render(LAST_STATE)}})}
   if(!league){const l=await D.detectLeague();if(!live())return;league=l;$("foot").textContent=footLeague()}
   if(!league){R({status:"Couldn't detect the league. Set it on the Desktop tab of the companion.",statusCls:"err"});return}
