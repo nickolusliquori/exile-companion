@@ -754,6 +754,46 @@ pending.push((async () => {
   } catch (e) { fail("PoE 1 / PoE 2: " + e.message); }
 })());
 
+// hourly price cache and Path of Building for PoE 2
+try {
+  const pc = require("../lib/pricecache");
+  assert(pc.cachePath("https://poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency") === "poe2/forbidden-rites/exchange/Currency.json", "PoE 2 exchange path");
+  assert(pc.cachePath("https://poe.ninja/poe1/api/economy/stash/current/item/overview?league=Hardcore%20Covens&type=SkillGem") === "poe1/hardcore-covens/item/SkillGem.json", "PoE 1 item path");
+  assert(pc.cachePath("https://poe.ninja/poe1/api/economy/leagues") === "poe1/leagues.json" && pc.cachePath("https://poe.ninja/poe1/api/economy/stash/current/item/overview?league=X&type=Nope") === null && pc.cachePath("https://poe.ninja/poe1/builds") === null, "only known endpoints are cached");
+  assert(pc.unwrap({ at: Date.now() - 60e3, data: [1] })[0] === 1 && pc.unwrap({ at: Date.now() - 4 * 3600e3, data: [1] }) === null && pc.unwrap(null) === null, "stale copies are ignored");
+  // every poe.ninja request the app makes is one the cache holds
+  const used = new Set();
+  const srcs = ["app/price.html", "app/js/06-desktop.js", "app/js/07-features.js", "app/tradetools.js"].map((f) => fs.readFileSync(path.join(root, f), "utf8")).join("\n");
+  for (const m of srcs.matchAll(/for\(const (?:t|type) of (\[[^\]]+\])\)/g)) { try { JSON.parse(m[1]).forEach((t) => used.add(t)); } catch (e) { /* not a type list */ } }
+  const all = new Set(Object.values(pc.ENDPOINTS).flatMap((g) => Object.values(g).flat()));
+  const missing = [...used].filter((t) => /^[A-Z]/.test(t) && !all.has(t) && !["Rings", "Amulets"].includes(t));
+  assert(!missing.length, "types the app asks for but the cache doesn't save: " + missing.join(", "));
+  const m = fs.readFileSync(path.join(root, "main.js"), "utf8");
+  assert(/if \(u\.hostname === "poe\.ninja" && method === "GET" && !text\) \{\s*const c = await fromPriceCache\(url\)/.test(m), "main reads the cache before poe.ninja");
+  const wf = fs.readFileSync(path.join(root, ".github", "workflows", "prices.yml"), "utf8");
+  assert(/cron:/.test(wf) && /contents: write/.test(wf) && /git push -qf .* prices/.test(wf) && !/GITHUB_TOKEN\s*:/.test(wf.replace(/secrets\.GITHUB_TOKEN/g, "")), "hourly workflow publishes a one-commit prices branch");
+
+  const pob = require("../lib/pob");
+  assert(pob.pobCandidates({ APPDATA: "A" }, null, "poe2").some((d) => /Path of Building Community \(PoE2\)$/.test(d)) && !pob.pobCandidates({ APPDATA: "A" }).some((d) => /PoE2/.test(d)), "each game looks for its own Path of Building");
+  const tmp = fs.mkdtempSync(path.join(require("os").tmpdir(), "pob2-"));
+  fs.mkdirSync(path.join(tmp, "Modules")); fs.writeFileSync(path.join(tmp, "Launch.lua"), 'APP_NAME = "Path of Building (PoE2)"\n');
+  assert(pob.pobGame(tmp) === "poe2" && pob.isPobDir(tmp, "poe2") && !pob.isPobDir(tmp, "poe1") && pob.findPob({}, tmp, "poe2") === tmp && pob.findPob({}, tmp, "poe1") === null, "PoE 2 installs are told apart from PoE 1 ones");
+  assert(pob.slotsFor("Item Class: Quarterstaves\n", "poe2")[0] === "Weapon 1" && pob.slotsFor("Item Class: Foci\n", "poe2")[0] === "Weapon 2" && pob.slotsFor("Item Class: Charms\n", "poe2")[0] === "Charm 1" && pob.slotsFor("Item Class: Rings\n", "poe2").length === 2, "PoE 2 item classes map to slots");
+  for (const f of ["HeadlessWrapper.lua", "_SimpleGraphic.def.lua", "LICENSE-PathOfBuilding-PoE2.md"]) assert(fs.existsSync(path.join(root, "pob", "poe2", f)), "pob/poe2/" + f);
+  assert(/pobbuild\\poe2/.test(fs.readFileSync(path.join(root, "scripts", "pob", "build-pob-runtime.cmd"), "utf8")), "the PoE 2 helper files are packaged");
+  const lua = fs.readFileSync(path.join(root, "pob", "pob-server.lua"), "utf8");
+  assert(/function handlers\.stats/.test(lua) && /function handlers\.blank/.test(lua) && /spirit = num\(o\.Spirit\)/.test(lua), "server answers stats and blank builds, reports spirit");
+  // PoE 2 build page: trade JSON reads like Ctrl+C text
+  const code = fs.readFileSync(path.join(root, "app", "poe2.js"), "utf8");
+  const w = {};
+  vm.runInNewContext(code, { window: w, document: { getElementById: () => null }, S: {}, store: { get: () => null }, DESK: null, LIVE: {} });
+  const t = w.Poe2._test.apiItemText({ frameType: 2, rarity: "Rare", name: "Doom Loop", typeLine: "Gold Ring", ilvl: 80, implicitMods: ["11% increased [ItemRarity|Rarity of Items] found"], runeMods: [{ description: "+10% to [Resistances|Cold Resistance]" }], explicitMods: [{ description: "+80 to maximum [Life|Life]" }, "+19 to [Intelligence|Intelligence]"], properties: [{ name: "[Quality]", values: [["+20%", 1]] }] }, "Ring 1");
+  assert(t.startsWith("Item Class: Rings\nRarity: Rare\nDoom Loop\nGold Ring\n--------\n") && /11% increased Rarity of Items found \(implicit\)/.test(t) && /\+10% to Cold Resistance \(rune\)/.test(t) && /\n\+80 to maximum Life\n\+19 to Intelligence\n$/.test(t) && !/\[/.test(t), "PoE 2 trade item text: " + JSON.stringify(t));
+  const wv = w.Poe2._test.weightsFor("Boots", { life: 100, es: 3000 });
+  assert(wv.es === 1 && wv.life < 1 && wv.ms > 0, "energy shield builds weigh ES first; boots value movement speed");
+  ok("price cache: every poe.ninja request the app makes is cached hourly and read first; Path of Building for PoE 2: install found, slots, server ops, trade items read like Ctrl+C text");
+} catch (e) { fail("price cache / PoB PoE 2: " + e.message); }
+
 // price popup: a newer check makes older ones stale; inside check() every render goes through the guard
 try {
   const h = fs.readFileSync(path.join(root, "app", "price.html"), "utf8");

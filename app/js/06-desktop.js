@@ -838,7 +838,7 @@ async function initAccount(){
   try{const it=await idbGet("stashItems");if(it)ACCT.stashItems=it}catch(e){}
   DESK.onDiscordStatus(s=>{LIVE.discord=s;renderDiscordCard()});
   if(DESK.onStreamStatus)DESK.onStreamStatus(s=>{LIVE.stream=s;renderStreamCard()});
-  pobPushBuild();if(DESK.pobStatus)DESK.pobStatus().then(s=>{LIVE.pob=s;renderPobCard()}).catch(()=>{});
+  pobPushBuild();{const x2=store.get("xml.poe2",null);if(x2&&DESK.pobBuild)DESK.pobBuild({game:"poe2",xml:x2})}if(DESK.pobStatus)DESK.pobStatus("poe1").then(s=>{LIVE.pob=s;renderPobCard()}).catch(()=>{});
   if(DESK.onTwitchStatus){DESK.onTwitchStatus(s=>{LIVE.twitch=s;renderTwitchCard()});DESK.onTwitchReply(r=>{(LIVE.twitchLog=LIVE.twitchLog||[]).unshift(r);LIVE.twitchLog.length=Math.min(LIVE.twitchLog.length,8);renderTwitchCard()});DESK.twitchStatus().then(s=>{LIVE.twitch=s;renderTwitchCard()}).catch(()=>{})}
   if(DESK.onPhoneStatus){DESK.onPhoneStatus(s=>{LIVE.phone=s;renderPhoneCard()});DESK.phoneStatus().then(s=>{LIVE.phone=s;renderPhoneCard()}).catch(()=>{})}
   if(DESK.onUpdate){DESK.onUpdate(s=>{LIVE.update={...(LIVE.update||{}),...s};renderUpdates()});DESK.updateStatus().then(s=>{LIVE.update=s;renderUpdates()})}
@@ -875,6 +875,7 @@ function applyGameMode(){
   document.querySelectorAll("#groups [data-group]").forEach(b=>{const any=[...document.querySelectorAll(`#tabs button[data-g="${b.dataset.group}"]`)].some(t=>!t.hidden);b.hidden=!any});
   document.querySelectorAll("#gameSwitch [data-game]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.game===g)));
   const n=$("p2Note");if(n)n.hidden=!p2;
+  if(p2)loadScriptOnce("poe2.js","Poe2").then(P=>P.render()).catch(e=>{const r=$("p2Build");if(r)r.innerHTML=`<div class="card">${esc("Couldn't load the PoE 2 build page: "+(e.message||e))}</div>`});
   if(!tabVisible(CUR_TAB))showTab("home");else syncNav();
   showGameLabel();
 }

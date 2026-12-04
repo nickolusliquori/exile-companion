@@ -42,6 +42,20 @@ jobs:
           Expand-Archive "$env:RUNNER_TEMP\pob.zip" -DestinationPath "$env:RUNNER_TEMP\pob"
           "EC_SMOKE_POB=$env:RUNNER_TEMP\pob" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Write-Host "Path of Building $($rel.tag_name)"
+      - name: Get Path of Building for PoE 2 (portable release)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rel = gh api repos/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/latest | ConvertFrom-Json
+          Write-Host "Assets: $($rel.assets.name -join ', ')"
+          $zip = $rel.assets | Where-Object { $_.name -match "Portable.*\.zip$" } | Select-Object -First 1
+          if (-not $zip) { $zip = $rel.assets | Where-Object { $_.name -match "\.zip$" } | Select-Object -First 1 }
+          Invoke-WebRequest $zip.browser_download_url -OutFile "$env:RUNNER_TEMP\pob2.zip"
+          Expand-Archive "$env:RUNNER_TEMP\pob2.zip" -DestinationPath "$env:RUNNER_TEMP\pob2"
+          $dir = (Get-ChildItem "$env:RUNNER_TEMP\pob2" -Recurse -Filter Launch.lua | Select-Object -First 1).DirectoryName
+          "EC_SMOKE_POB2=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Path of Building for PoE 2 $($rel.tag_name) in $dir"
 
       - name: Open the app in test mode
         shell: pwsh

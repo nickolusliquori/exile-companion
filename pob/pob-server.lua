@@ -3,7 +3,7 @@
 -- Replies are lines starting with "@@EC " (Path of Building prints its own progress lines too).
 --   {"id":1,"op":"load","xml":"<PathOfBuilding>..."}     load a build
 --   {"id":2,"op":"compare","item":"<item text>","slots":["Ring 1","Ring 2"]}   numbers now vs with the item
---   {"id":3,"op":"ping"}
+--   {"id":3,"op":"ping"}   {"op":"stats"} the build's numbers   {"op":"blank"} a new empty build as XML
 local here = arg[1] or "."
 
 -- Path of Building's files can start with a UTF-8 BOM and a "#@" line that its launcher strips: do the same.
@@ -29,7 +29,7 @@ local function num(v) v = tonumber(v); if not v or v ~= v or v == math.huge or v
 local function pick(o)
   return { dps = num(o.FullDPS ~= nil and o.FullDPS > 0 and o.FullDPS or o.CombinedDPS or o.TotalDPS), hit = num(o.TotalDPS), life = num(o.Life), es = num(o.EnergyShield), mana = num(o.Mana),
     ehp = num(o.TotalEHP), fire = num(o.FireResist), cold = num(o.ColdResist), lightning = num(o.LightningResist), chaos = num(o.ChaosResist),
-    armour = num(o.Armour), evasion = num(o.Evasion), speed = num(o.MovementSpeedMod) }
+    armour = num(o.Armour), evasion = num(o.Evasion), speed = num(o.MovementSpeedMod), spirit = num(o.Spirit) }
 end
 local function mainSkillName()
   local env = build.calcsTab.mainEnv
@@ -51,6 +51,24 @@ function handlers.load(req)
   loaded = true
   local calcFunc = build.calcsTab:GetMiscCalculator()
   return { ok = true, skill = mainSkillName(), now = pick(calcFunc({}, true)) }
+end
+-- the build's own numbers, class and level (PoE 2 build card)
+function handlers.stats(req)
+  if not loaded then return { ok = false, error = "no build loaded" } end
+  local calcFunc = build.calcsTab:GetMiscCalculator()
+  local function get(f) local ok, v = pcall(f); if ok then return v end end
+  return { ok = true, skill = mainSkillName(), now = pick(calcFunc({}, true)),
+    level = get(function() return build.characterLevel end),
+    class = get(function() return build.spec.curClassName end) or "",
+    ascendancy = get(function() return build.spec.curAscendClassName end) or "" }
+end
+-- a new empty build, returned as XML (used by the Windows test to check Path of Building for PoE 2 end to end)
+function handlers.blank(req)
+  newBuild()
+  for _ = 1, 4 do runCallback("OnFrame") end
+  build = __mainObject__.main.modes["BUILD"] or build
+  loaded = true
+  return { ok = true, xml = build:SaveDB("blank") }
 end
 function handlers.compare(req)
   if not loaded then return { ok = false, error = "no build loaded" } end

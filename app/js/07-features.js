@@ -296,11 +296,16 @@ function renderPobCard(){
       <div class="row small"><span class="pill ${p.dir?"good":"warn"}">${p.dir?"Path of Building found":"Path of Building not found"}</span>${p.dir?`<code class="small" style="word-break:break-all">${esc(p.dir)}</code>`:""}</div>
       ${p.dir?"":`<p class="small" style="margin:0">Install <b>Path of Building Community</b> (free, from pathofbuilding.community), or point to its folder if it's somewhere unusual.</p>`}
       <div class="row"><button class="btn ghost small" id="pbPick">${p.dir?"Use a different folder":"Choose its folder"}</button>${p.running?`<span class="small muted">Running${p.skill?` · main skill: ${esc(p.skill)}`:""}</span>`:""}</div>
+      ${(()=>{const q=p.poe2||{};return `<div class="row small"><span class="pill ${q.dir?"good":"warn"}">${q.dir?"PoE 2: Path of Building for PoE 2 found":"PoE 2: Path of Building for PoE 2 not found"}</span>${q.dir?`<code class="small" style="word-break:break-all">${esc(q.dir)}</code>`:""}<button class="btn ghost small" id="pbPick2">${q.dir?"Use a different folder":"Choose its folder"}</button>${q.running?`<span class="small muted">Running</span>`:""}</div>
+      ${q.dir?"":`<p class="small muted" style="margin:0">For PoE 2 mode, install <b>Path of Building for PoE 2</b> (free, from the PathOfBuildingCommunity/PathOfBuilding-PoE2 releases on GitHub). It's a separate program from the PoE 1 one.</p>`}`})()}
       ${p.message?`<p class="small err" style="margin:0">${esc(p.message)}</p>`:""}
       <p class="small muted" style="margin:0">It compares against your current character if you've imported it, otherwise your goal build. Path of Building runs in the background while you play (it stops after 30 minutes without a price check) and uses a few hundred MB of memory.${p.hasBuild?"":" Import your build on the Build page first."}</p>`}`;
   const on=(id,f)=>{const x=$(id);if(x)f(x)};
   on("pbOn",b=>b.onchange=e=>{DESK.pobSet({enabled:e.target.checked});LIVE.pob={...p,enabled:e.target.checked};renderPobCard()});
-  on("pbPick",b=>b.onclick=async()=>{LIVE.pob=await DESK.pobPick();renderPobCard()});
+  /* LIVE.pob's top-level fields are PoE 1's (build tools and the PoE 1 upgrade finder read them); PoE 2's are in .poe2 */
+  const pick=async g=>{const r=await DESK.pobPick(g);LIVE.pob={...(await DESK.pobStatus("poe1")),message:r&&r.message||""};renderPobCard()};
+  on("pbPick",b=>b.onclick=()=>pick("poe1"));
+  on("pbPick2",b=>b.onclick=()=>pick("poe2"));
 }
 /* ---------- Twitch chat commands ---------- */
 const TW_CMDS=[["build","!build","your class, main skill and guide link"],["level","!level","character level and time to the next one"],["map","!map","the map or zone you're in"],["deaths","!deaths","deaths this session"],["profit","!profit","maps, divine/hour and net worth"],["league","!league","the league you're playing"],["commands","!commands","lists the commands"]];

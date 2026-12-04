@@ -87,3 +87,9 @@ The installer includes `luajit.exe` and `lua51.dll` built from [LuaJIT](https://
 ## Path of Building Community (headless helper files)
 
 `pob/HeadlessWrapper.lua` and `pob/_SimpleGraphic.def.lua` are unmodified copies from [Path of Building Community](https://github.com/PathOfBuildingCommunity/PathOfBuilding) (`src/`), used to run the user's own Path of Building install without its window. Copyright (c) 2016 David Gowor and contributors. MIT License; the full text is `pob/LICENSE-PathOfBuilding.md`. Path of Building itself is not included: the app uses the copy the user installed.
+
+`pob/poe2/HeadlessWrapper.lua` and `pob/poe2/_SimpleGraphic.def.lua` are unmodified copies from [Path of Building for PoE 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (`src/`), used the same way with the user's own Path of Building for PoE 2. Copyright (c) 2016 David Gowor and contributors. MIT License; the full text is `pob/poe2/LICENSE-PathOfBuilding-PoE2.md`.
+
+## poe.ninja
+
+Prices come from [poe.ninja](https://poe.ninja). The hourly copy in the `prices` branch holds poe.ninja's own responses, unchanged, so the app doesn't call poe.ninja from every player's computer.

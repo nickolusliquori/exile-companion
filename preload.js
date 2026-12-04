@@ -149,11 +149,12 @@ contextBridge.exposeInMainWorld("exileDesktop", {
   twitchSet: (o) => ipcRenderer.send("twitch:set", o),
   onTwitchStatus: on("twitch:status"),
   onTwitchReply: on("twitch:reply"),
-  pobBuild: (xml) => ipcRenderer.send("pob:build", xml),
-  pobCompare: (text, slots) => ipcRenderer.invoke("pob:compare", text, slots),
-  pobStatus: () => ipcRenderer.invoke("pob:status"),
+  pobBuild: (xml) => ipcRenderer.send("pob:build", xml), // a string (PoE 1) or {game, xml}
+  pobCompare: (text, slots, game) => ipcRenderer.invoke("pob:compare", text, slots, game),
+  pobStatus: (game) => ipcRenderer.invoke("pob:status", game),
+  pobStats: (game) => ipcRenderer.invoke("pob:stats", game),
   pobGems: () => ipcRenderer.invoke("pob:gems"),
-  pobPick: () => ipcRenderer.invoke("pob:pick"),
+  pobPick: (game) => ipcRenderer.invoke("pob:pick", game),
   pobSet: (o) => ipcRenderer.send("pob:set", o),
   // updates
   updateStatus: () => ipcRenderer.invoke("update:status"),

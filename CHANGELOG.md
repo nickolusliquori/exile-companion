@@ -2,6 +2,17 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.43.0] - 2026-12-04
+
+### Added
+- **Path of Building for PoE 2.** In PoE 2 mode the price check shows what a PoE 2 item does to your PoE 2 build (DPS, life, energy shield, EHP, resistances, spirit), calculated by your own **Path of Building for PoE 2**. It's a separate program from the PoE 1 one; the app finds it in the usual places, or pick its folder under Desktop tools → Path of Building numbers.
+- **Your PoE 2 build** (Build page, PoE 2 mode): paste a Path of Building for PoE 2 code or a pobb.in link. It's kept apart from your PoE 1 builds and shows class, level, main skill, DPS, life, ES, EHP, spirit and resistances.
+- **PoE 2 upgrade finder** (Build page, PoE 2 mode): searches PoE 2's trade site for a slot within your budget, has Path of Building for PoE 2 check the top 10 against what you wear, and ranks them by value per divine, with prices in exalted orbs and a copy-whisper button.
+- The Windows test run checks Path of Building for PoE 2 for real: a new build, its numbers, and a ring compared against it (typed in and from trade-site JSON).
+
+### Changed
+- **Prices come from an hourly copy** instead of every computer calling poe.ninja, as poe.ninja asks of desktop apps. A scheduled job in this repository saves the poe.ninja prices the app uses (both games, every league poe.ninja lists) once an hour, and the app reads that copy. The app asks poe.ninja directly only if the copy is missing or more than 3 hours old.
+
 ## [1.42.0] - 2026-12-03
 
 ### Added
