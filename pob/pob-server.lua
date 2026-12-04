@@ -41,6 +41,14 @@ local function slotItemName(slot)
   return ok and n or ""
 end
 
+-- Path of Building builds items as new("Item"):Item(raw) in current versions and new("Item", raw) in older ones
+-- (Path of Building for PoE 2 0.23 still uses the older form): try the current one first.
+function newItem(raw)
+  local o = new("Item")
+  if type(o.Item) == "function" then return o:Item(raw) end
+  return new("Item", raw)
+end
+
 local loaded = false
 local handlers = {}
 function handlers.ping() return { ok = true, loaded = loaded } end
@@ -72,7 +80,7 @@ function handlers.blank(req)
 end
 function handlers.compare(req)
   if not loaded then return { ok = false, error = "no build loaded" } end
-  local item = new("Item"):Item(req.item or "")      -- the same steps as pasting an item into Path of Building
+  local item = newItem(req.item or "")               -- the same steps as pasting an item into Path of Building
   if not item.base then return { ok = false, error = "Path of Building didn't recognise this item" } end
   item:NormaliseQuality(); item:BuildModList()
   local calcFunc = build.calcsTab:GetMiscCalculator()
