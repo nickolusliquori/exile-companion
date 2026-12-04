@@ -707,7 +707,7 @@ pending.push((async () => {
     assert(/id="gameSwitch"/.test(idx) && /function applyGameMode\(/.test(idx) && /POE1_ONLY_TABS/.test(idx), "top-bar switch and PoE 1-only pages");
 
     // run price.html's script in a sandbox with recorded PoE 2 responses
-    const h = fs.readFileSync(path.join(root, "app", "price.html"), "utf8");
+    const h = fs.readFileSync(path.join(root, "app", "price.html"), "utf8").replace(/\r\n/g, "\n");
     const code = h.slice(h.indexOf('<script>\n"use strict";') + 8, h.lastIndexOf("</script>"));
     const els = {};
     const el = (id) => els[id] || (els[id] = { id, innerHTML: "", textContent: "", className: "", dataset: {}, style: {}, querySelectorAll: () => [], onclick: null });
