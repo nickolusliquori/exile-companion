@@ -88,39 +88,39 @@ function apiItemText(it,slot){
   if(it.corrupted)sec.push(["Corrupted"]);
   return [L.join("\n"),...sec.map(s=>s.join("\n"))].join("\n--------\n")+"\n";
 }
-let STATIDX=null;
-async function pseudo(){
-  if(STATIDX)return STATIDX;
-  const r=await DESK.http({url:tradeApi()+"/data/stats",cacheMs:24*3600e3});
-  const all=[];((r.data&&r.data.result)||[]).forEach(g=>(g.entries||[]).forEach(e=>all.push(e)));
-  const find=(re,type)=>{const e=all.find(x=>re.test(x.text)&&(!type||x.id.startsWith(type+".")));return e?e.id:null};
-  STATIDX={life:find(/^\+?#? ?total maximum Life$/i,"pseudo")||find(/total maximum Life/i,"pseudo"),es:find(/total maximum Energy Shield/i,"pseudo"),
-    ele:find(/total Elemental Resistance/i,"pseudo"),chaos:find(/total to Chaos Resistance/i,"pseudo"),ms:find(/^#% increased Movement Speed$/i,"explicit"),spirit:find(/^# to Spirit$/i,"explicit")};
-  return STATIDX;
+// PoE 2's trade site doesn't allow weighted searches without signing in, so the search asks for items that have
+// most of what the build values (a "count" group), within budget, sorted by the main defence.
+const PSEUDO={life:"pseudo.pseudo_total_life",es:"pseudo.pseudo_total_energy_shield",ele:"pseudo.pseudo_total_elemental_resistance",chaos:"pseudo.pseudo_total_chaos_resistance",ms:"pseudo.pseudo_increased_movement_speed"};
+let SPIRIT=undefined;
+async function spiritId(){
+  if(SPIRIT!==undefined)return SPIRIT;
+  try{const r=await DESK.http({url:tradeApi()+"/data/stats",cacheMs:24*3600e3});const e=[];((r.data&&r.data.result)||[]).forEach(g=>(g.entries||[]).forEach(x=>e.push(x)));SPIRIT=(e.find(x=>/^explicit\./.test(x.id)&&/^#? ?to Spirit$|^\+# to Spirit$/i.test(x.text))||{}).id||null}catch(err){SPIRIT=null}
+  return SPIRIT;
 }
-function weightsFor(slot,now){
+// what to ask for: [key, stat id, minimum]; the first is the main defence (also the sort)
+async function wantsFor(slot,now){
   const esBuild=now&&now.es>now.life;
-  const w={life:esBuild?0.3:1,es:esBuild?1:0.2,ele:0.8,chaos:0.6};
-  if(slot==="Boots")w.ms=4;
-  if(slot==="Amulet"||slot==="Body Armour")w.spirit=0.8;
+  const w=[esBuild?["es",PSEUDO.es,/Ring|Amulet|Belt/.test(slot)?20:40]:["life",PSEUDO.life,30],["ele",PSEUDO.ele,30],["chaos",PSEUDO.chaos,10]];
+  if(slot==="Boots")w.splice(1,0,["ms",PSEUDO.ms,15]);
+  if(slot==="Amulet"||slot==="Body Armour"){const sp=await spiritId();if(sp)w.push(["spirit",sp,20])}
   return w;
 }
+const weightsFor=(slot,now)=>{const esBuild=now&&now.es>now.life;const w={life:esBuild?0.3:1,es:esBuild?1:0.2,ele:0.8,chaos:0.6};if(slot==="Boots")w.ms=4;return w};
 function chaosOf(price,P){if(!price||price.amount==null||!P)return null;const r=P.cur[price.currency]??P.cur[String(price.currency||"").toLowerCase()];return r!=null?price.amount*r:null}
 const exOf=(c,P)=>c==null||!P||!P.cur.exalted?null:c/P.cur.exalted;
 // the trade search for one slot: weighted life/ES/resistances, rares and magic items, under a price in divines
 async function search(slot,maxDiv,now){
   const def=SLOTS.find(x=>x[0]===slot);
-  const ids=await pseudo();const w=weightsFor(slot,now);
-  const all=Object.entries(w).filter(([k])=>ids[k]).sort((a,b)=>b[1]-a[1]).map(([k,v])=>({id:ids[k],value:{weight:v}}));
-  if(!all.length)throw new Error("Couldn't read the trade site's stat list.");
+  const want=await wantsFor(slot,now),ids=Object.fromEntries(want.map(([k,id])=>[k,id]));
+  const f=want.map(([,id,min])=>({id,value:{min}}));
   const lg=S.league||(LIVE.cfg&&LIVE.cfg.league)||"Standard";
   const base={status:{option:"online"},filters:{type_filters:{filters:{category:{option:def[1]},rarity:{option:"nonunique"}}},trade_filters:{filters:{price:{max:maxDiv,option:"divine"}}}}};
-  // PoE 2's trade site limits how complex a search may be without signing in: start with every stat the build
-  // values, then fewer, then just the main one
-  const tries=[{...base,stats:[{type:"weight",filters:all,value:{min:1}}]},{...base,stats:[{type:"weight",filters:all.slice(0,2),value:{min:1}}]},{...base,stats:[{type:"weight",filters:all.slice(0,1),value:{min:1}}]}];
+  const sort={["stat."+want[0][1]]:"desc"};
+  // most of the stats; if the site still finds that too complex without signing in, just the main defence
+  const tries=[{...base,stats:[{type:"count",value:{min:Math.max(1,f.length-1)},filters:f}]},{...base,stats:[{type:"and",filters:f.slice(0,1)}]}];
   let sr=null;
   for(const query of tries){
-    sr=await DESK.http({url:tradeSearchApi(lg),method:"POST",body:{query,sort:{"statgroup.0":"desc"}}});
+    sr=await DESK.http({url:tradeSearchApi(lg),method:"POST",body:{query,sort}});
     if(sr.status===429)throw new Error(`The trade site is rate-limiting. Try again in ${sr.retryAfter||10}s.`);
     const msg=sr.data&&sr.data.error&&sr.data.error.message||"";
     if(!/too complex/i.test(msg))break;
@@ -129,7 +129,7 @@ async function search(slot,maxDiv,now){
   const top=(sr.data.result||[]).slice(0,10);
   let list=[];
   if(top.length){const fr=await DESK.http({url:`${tradeApi()}/fetch/${top.join(",")}?query=${sr.data.id}`});list=((fr.data&&fr.data.result)||[]).filter(Boolean)}
-  return {sr,list,ids};
+  return {sr,list,ids,want};
 }
 let BUSY=false;
 async function run(){
@@ -174,7 +174,7 @@ function renderUpgrades(){
   const el=$("p2UpCard");if(!el)return;const p=st();
   if(!DESK){el.innerHTML=`<h2>PoE 2 upgrade finder</h2><p class="small muted" style="margin:0">In the desktop app: searches PoE 2's trade site and ranks the results with your Path of Building for PoE 2.</p>`;return}
   el.innerHTML=`<h2>PoE 2 upgrade finder</h2>
-    <p class="small" style="margin:0">Searches PoE 2's trade site for the slot (life or energy shield, resistances${p.up.slot==="Boots"?", movement speed":""}), then your Path of Building for PoE 2 checks the top 10 against what you wear.</p>
+    <p class="small" style="margin:0">Searches PoE 2's trade site for ${esc(p.up.slot)} items with most of what your build needs (${p.stats&&p.stats.now&&p.stats.now.es>p.stats.now.life?"energy shield":"life"}, resistances${p.up.slot==="Boots"?", movement speed":""}${p.up.slot==="Amulet"||p.up.slot==="Body Armour"?", spirit":""}) within your budget. Then your Path of Building for PoE 2 checks the top 10 against what you wear.</p>
     <div class="row"><label class="small">Slot <select id="p2Slot">${SLOTS.map(([s])=>`<option${s===p.up.slot?" selected":""}>${s}</option>`).join("")}</select></label>
       <label class="small">Up to <input type="number" id="p2Max" min="0.1" step="0.5" value="${esc(p.up.max)}" style="width:70px"> divine</label>
       <button class="btn primary" id="p2Find">Find upgrades</button></div>
