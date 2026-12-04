@@ -1,0 +1,30 @@
+# Experiment: which PoE 2 trade searches are allowed without signing in (complexity limit)
+name: PoE2 probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe
+        env:
+          UA: "ExileCompanion/1.43 (+https://github.com/nickolusliquori/exile-companion; probe)"
+        run: |
+          U="https://www.pathofexile.com/api/trade2/search/poe2/Standard"
+          q() { echo "=== $1"; curl -s -A "$UA" -H "Content-Type: application/json" -X POST "$U" -d "$2" | python3 -c "import sys,json;d=json.load(sys.stdin);print({k:d.get(k) for k in ['complexity','total','error']})"; sleep 6; }
+          B='"status":{"option":"online"},"filters":{"type_filters":{"filters":{"category":{"option":"accessory.ring"},"rarity":{"option":"nonunique"}}}}'
+          P='"trade_filters":{"filters":{"price":{"max":20,"option":"divine"}}}'
+          q "A and pseudo life min, sort price" "{\"query\":{$B,\"stats\":[{\"type\":\"and\",\"filters\":[{\"id\":\"pseudo.pseudo_total_life\",\"value\":{\"min\":40}}]}]},\"sort\":{\"price\":\"asc\"}}"
+          q "B weight pseudo life, sort statgroup" "{\"query\":{$B,\"stats\":[{\"type\":\"weight\",\"filters\":[{\"id\":\"pseudo.pseudo_total_life\",\"value\":{\"weight\":1}}],\"value\":{\"min\":1}}]},\"sort\":{\"statgroup.0\":\"desc\"}}"
+          q "C weight explicit life, sort statgroup" "{\"query\":{$B,\"stats\":[{\"type\":\"weight\",\"filters\":[{\"id\":\"explicit.stat_3299347043\",\"value\":{\"weight\":1}}],\"value\":{\"min\":1}}]},\"sort\":{\"statgroup.0\":\"desc\"}}"
+          q "D no stats + price filter" "{\"query\":{\"status\":{\"option\":\"online\"},\"filters\":{\"type_filters\":{\"filters\":{\"category\":{\"option\":\"accessory.ring\"},\"rarity\":{\"option\":\"nonunique\"}}},$P}},\"sort\":{\"price\":\"asc\"}}"
+          q "E and pseudo life+eleres min" "{\"query\":{$B,\"stats\":[{\"type\":\"and\",\"filters\":[{\"id\":\"pseudo.pseudo_total_life\",\"value\":{\"min\":40}},{\"id\":\"pseudo.pseudo_total_elemental_resistance\",\"value\":{\"min\":40}}]}]},\"sort\":{\"price\":\"asc\"}}"
+          q "F weight pseudo life, sort price" "{\"query\":{$B,\"stats\":[{\"type\":\"weight\",\"filters\":[{\"id\":\"pseudo.pseudo_total_life\",\"value\":{\"weight\":1}}],\"value\":{\"min\":1}}]},\"sort\":{\"price\":\"asc\"}}"
+          q "G and explicit life, sort price" "{\"query\":{$B,\"stats\":[{\"type\":\"and\",\"filters\":[{\"id\":\"explicit.stat_3299347043\",\"value\":{\"min\":40}}]}]},\"sort\":{\"price\":\"asc\"}}"
+          q "H type Gold Ring only" "{\"query\":{\"status\":{\"option\":\"online\"},\"type\":\"Gold Ring\"},\"sort\":{\"price\":\"asc\"}}"
+          q "I category only, rarity nonunique, sort price" "{\"query\":{$B},\"sort\":{\"price\":\"asc\"}}"
+          q "J category, any rarity" "{\"query\":{\"status\":{\"option\":\"online\"},\"filters\":{\"type_filters\":{\"filters\":{\"category\":{\"option\":\"accessory.ring\"}}}}},\"sort\":{\"price\":\"asc\"}}"
+          q "K rarity rare, type Gold Ring, and pseudo life" "{\"query\":{\"status\":{\"option\":\"online\"},\"type\":\"Gold Ring\",\"filters\":{\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"rare\"}}}},\"stats\":[{\"type\":\"and\",\"filters\":[{\"id\":\"pseudo.pseudo_total_life\",\"value\":{\"min\":40}}]}]},\"sort\":{\"price\":\"asc\"}}"
