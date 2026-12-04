@@ -1,0 +1,43 @@
+# Experiment: print real samples of the PoE2 trade and poe.ninja data, so the PoE2 support is built on real shapes.
+name: PoE2 probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe
+        env:
+          UA: "ExileCompanion/1.41 (+https://github.com/nickolusliquori/exile-companion; probe)"
+        run: |
+          get() { echo; echo "=== $1"; curl -s -A "$UA" -w "\nHTTP %{http_code}\n" "$1" | head -c ${2:-1500}; echo; }
+          get "https://www.pathofexile.com/api/trade2/data/leagues"
+          get "https://www.pathofexile.com/api/trade/data/leagues" 600
+          get "https://poe.ninja/poe2/api/economy/leagues"
+          L=$(curl -s -A "$UA" "https://poe.ninja/poe2/api/economy/leagues" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d[0]['id'] if d else 'Standard')")
+          echo "league id: $L"
+          get "https://poe.ninja/poe2/api/economy/exchange/current/overview?league=$L&type=Currency" 2500
+          get "https://poe.ninja/poe2/api/economy/stash/current/item/overview?league=$L&type=UniqueAccessories" 1500
+          echo "=== stats (first entries)"
+          curl -s -A "$UA" "https://www.pathofexile.com/api/trade2/data/stats" | python3 -c "
+          import sys,json;d=json.load(sys.stdin)
+          for g in d.get('result',[]): print(g['id'],g['label'],len(g['entries']),[ (e['id'],e['text']) for e in g['entries'][:3]])"
+          echo "=== static (currency ids)"
+          curl -s -A "$UA" "https://www.pathofexile.com/api/trade2/data/static" | python3 -c "
+          import sys,json;d=json.load(sys.stdin)
+          for g in d.get('result',[])[:2]: print(g['id'],[(e.get('id'),e.get('text')) for e in g['entries'][:12]])"
+          echo "=== search + fetch (Two-Stone? use a ring base)"
+          LG=$(curl -s -A "$UA" "https://www.pathofexile.com/api/trade2/data/leagues" | python3 -c "import sys,json;d=json.load(sys.stdin)['result'];print(d[0]['id'])")
+          echo "trade league: $LG"
+          R=$(curl -s -A "$UA" -H "Content-Type: application/json" -X POST "https://www.pathofexile.com/api/trade2/search/poe2/$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$LG")" -d '{"query":{"status":{"option":"online"},"type":"Gold Ring","filters":{"type_filters":{"filters":{"rarity":{"option":"rare"}}}}},"sort":{"price":"asc"}}')
+          echo "$R" | head -c 400; echo
+          ID=$(echo "$R" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d['id'])"); IT=$(echo "$R" | python3 -c "import sys,json;d=json.load(sys.stdin);print(','.join(d['result'][:1]))")
+          sleep 2
+          curl -s -A "$UA" "https://www.pathofexile.com/api/trade2/fetch/$IT?query=$ID" | python3 -c "
+          import sys,json;d=json.load(sys.stdin)['result'][0];it=d['item'];print(json.dumps({k:it.get(k) for k in ['frameType','rarity','name','typeLine','baseType','ilvl','implicitMods','explicitMods','runeMods','properties','requirements']},indent=1)[:2500]);print('listing:',json.dumps(d['listing'])[:600])"
