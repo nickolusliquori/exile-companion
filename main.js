@@ -1596,11 +1596,17 @@ async function runSmoke() {
       // a trade-site item (PoE 2 JSON with [Tag|Text] markup) converted by the upgrade finder
       const tradeText = await js(mainWin.webContents, `Poe2._test.apiItemText({frameType:2,rarity:"Rare",name:"Smoke Loop",typeLine:"Gold Ring",ilvl:80,explicitMods:[{description:"+80 to maximum [Life|Life]"},{description:"+30% to [Resistances|Fire Resistance]"}]},"Ring 1")`);
       const r3 = await pobCompare(tradeText, ["Ring 1"], "poe2");
+      // the upgrade finder's real search on PoE 2's trade site, and Path of Building reading what came back
+      setGame("poe2", "smoke"); await wait(3000);
+      const up = await js(mainWin.webContents, `Poe2._test.search("Ring 1",20,null).then(r=>({ok:true,total:r.sr.data.total,ids:r.ids,n:r.list.length,text:r.list[0]?Poe2._test.apiItemText(r.list[0].item,"Ring 1"):""})).catch(e=>({ok:false,error:String(e.message||e)}))`);
+      const r4 = up && up.text ? await pobCompare(up.text, ["Ring 1"], "poe2") : null;
+      setGame("poe1", "smoke"); await wait(800);
       pobStop("poe2");
+      if (!up || !up.ok || !up.n || !(r4 && r4.ok)) return { ok: false, info: "upgrade search: " + JSON.stringify(up).slice(0, 400) + " · PoB: " + JSON.stringify(r4).slice(0, 200) };
       const b = r.ok && r.summary && r.summary.best, b3 = r3.ok && r3.summary && r3.summary.best;
       const same = b && b3 && Math.abs((b3.d.life || 0) - ((r.summary.all.find((x) => x.slot === "Ring 1") || {}).d || {}).life) < 0.5;
       return { ok: !!b && b.d.life > 0 && b.d.fire > 0 && !!(stats && stats.ok) && !!same,
-        info: b ? `${b.slot}: life +${Math.round(b.d.life)}, fire +${Math.round(b.d.fire)}%, EHP ${b.ehpPct.toFixed(1)}% · blank build ${tb} ms, compare ${tc} ms · stats ${stats && stats.ok ? `${stats.class || "?"} level ${stats.level} life ${Math.round(stats.now.life)}` : JSON.stringify(stats).slice(0, 120)} · trade item ${same ? "reads the same" : "DIFFERS: " + JSON.stringify(r3).slice(0, 200)}` : JSON.stringify(r).slice(0, 300) };
+        info: b ? `${b.slot}: life +${Math.round(b.d.life)}, fire +${Math.round(b.d.fire)}%, EHP ${b.ehpPct.toFixed(1)}% · blank build ${tb} ms, compare ${tc} ms · stats ${stats && stats.ok ? `${stats.class || "?"} level ${stats.level} life ${Math.round(stats.now.life)}` : JSON.stringify(stats).slice(0, 120)} · trade item ${same ? "reads the same" : "DIFFERS: " + JSON.stringify(r3).slice(0, 200)} · upgrade search: ${up.total} rings, top one ${r4.summary && r4.summary.best ? `life ${Math.round(r4.summary.best.d.life)}, EHP ${r4.summary.best.ehpPct.toFixed(1)}%` : "no change"}` : JSON.stringify(r).slice(0, 300) };
     });
     await run("safe-mode state answers", () => ({ info: JSON.stringify({ safe: SAFE }) }));
   } catch (e) { step("test run", false, (e && e.stack) || e); }

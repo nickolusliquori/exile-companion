@@ -107,23 +107,29 @@ function weightsFor(slot,now){
 }
 function chaosOf(price,P){if(!price||price.amount==null||!P)return null;const r=P.cur[price.currency]??P.cur[String(price.currency||"").toLowerCase()];return r!=null?price.amount*r:null}
 const exOf=(c,P)=>c==null||!P||!P.cur.exalted?null:c/P.cur.exalted;
+// the trade search for one slot: weighted life/ES/resistances, rares and magic items, under a price in divines
+async function search(slot,maxDiv,now){
+  const def=SLOTS.find(x=>x[0]===slot);
+  const ids=await pseudo();const w=weightsFor(slot,now);
+  const filters=Object.entries(w).filter(([k])=>ids[k]).map(([k,v])=>({id:ids[k],value:{weight:v}}));
+  if(!filters.length)throw new Error("Couldn't read the trade site's stat list.");
+  const lg=S.league||(LIVE.cfg&&LIVE.cfg.league)||"Standard";
+  const q={query:{status:{option:"online"},stats:[{type:"weight",filters,value:{min:1}}],filters:{type_filters:{filters:{category:{option:def[1]},rarity:{option:"nonunique"}}},trade_filters:{filters:{price:{max:maxDiv,option:"divine"}}}}},sort:{"statgroup.0":"desc"}};
+  const sr=await DESK.http({url:tradeSearchApi(lg),method:"POST",body:q});
+  if(sr.status===429)throw new Error(`The trade site is rate-limiting. Try again in ${sr.retryAfter||10}s.`);
+  if(!sr.data||!sr.data.id)throw new Error((sr.data&&sr.data.error&&sr.data.error.message)||`Trade search failed (${sr.status}).`);
+  const top=(sr.data.result||[]).slice(0,10);
+  let list=[];
+  if(top.length){const fr=await DESK.http({url:`${tradeApi()}/fetch/${top.join(",")}?query=${sr.data.id}`});list=((fr.data&&fr.data.result)||[]).filter(Boolean)}
+  return {sr,list,ids};
+}
 let BUSY=false;
 async function run(){
-  if(BUSY)return;const p=st(),slot=p.up.slot,def=SLOTS.find(x=>x[0]===slot);const o=$("p2UpOut");
+  if(BUSY)return;const p=st(),slot=p.up.slot;const o=$("p2UpOut");
   if(!xml()){o.innerHTML=`<p class="small err" style="margin:0">Import your PoE 2 build first.</p>`;return}
   BUSY=true;o.innerHTML=`<p class="small muted" style="margin:0">Searching PoE 2's trade site for ${esc(slot)}…</p>`;
   try{
-    const ids=await pseudo();const now=p.stats&&p.stats.now;const w=weightsFor(slot,now);
-    const filters=Object.entries(w).filter(([k])=>ids[k]).map(([k,v])=>({id:ids[k],value:{weight:v}}));
-    if(!filters.length)throw new Error("Couldn't read the trade site's stat list.");
-    const lg=S.league||(LIVE.cfg&&LIVE.cfg.league)||"Standard";
-    const q={query:{status:{option:"online"},stats:[{type:"weight",filters,value:{min:1}}],filters:{type_filters:{filters:{category:{option:def[1]},rarity:{option:"nonunique"}}},trade_filters:{filters:{price:{max:+p.up.max||5,option:"divine"}}}}},sort:{"statgroup.0":"desc"}};
-    const sr=await DESK.http({url:tradeSearchApi(lg),method:"POST",body:q});
-    if(sr.status===429)throw new Error(`The trade site is rate-limiting. Try again in ${sr.retryAfter||10}s.`);
-    if(!sr.data||!sr.data.id)throw new Error((sr.data&&sr.data.error&&sr.data.error.message)||`Trade search failed (${sr.status}).`);
-    const top=(sr.data.result||[]).slice(0,10);
-    let list=[];
-    if(top.length){const fr=await DESK.http({url:`${tradeApi()}/fetch/${top.join(",")}?query=${sr.data.id}`});list=((fr.data&&fr.data.result)||[]).filter(Boolean)}
+    const {sr,list}=await search(slot,+p.up.max||5,p.stats&&p.stats.now);
     const P=typeof ninjaPrices==="function"?await ninjaPrices(false).catch(()=>null):null;
     const rows=[];let i=0;
     for(const x of list){
@@ -177,5 +183,5 @@ function render(){
   const p=st();if(xml()&&DESK&&DESK.pobStats&&(!p.stats||Date.now()-(p.stats.at||0)>10*60e3))loadStats();
 }
 P2.render=render;
-P2._test={summary,apiItemText,weightsFor,importBuild};
+P2._test={summary,apiItemText,weightsFor,importBuild,search};
 })();
