@@ -111,12 +111,20 @@ const exOf=(c,P)=>c==null||!P||!P.cur.exalted?null:c/P.cur.exalted;
 async function search(slot,maxDiv,now){
   const def=SLOTS.find(x=>x[0]===slot);
   const ids=await pseudo();const w=weightsFor(slot,now);
-  const filters=Object.entries(w).filter(([k])=>ids[k]).map(([k,v])=>({id:ids[k],value:{weight:v}}));
-  if(!filters.length)throw new Error("Couldn't read the trade site's stat list.");
+  const all=Object.entries(w).filter(([k])=>ids[k]).sort((a,b)=>b[1]-a[1]).map(([k,v])=>({id:ids[k],value:{weight:v}}));
+  if(!all.length)throw new Error("Couldn't read the trade site's stat list.");
   const lg=S.league||(LIVE.cfg&&LIVE.cfg.league)||"Standard";
-  const q={query:{status:{option:"online"},stats:[{type:"weight",filters,value:{min:1}}],filters:{type_filters:{filters:{category:{option:def[1]},rarity:{option:"nonunique"}}},trade_filters:{filters:{price:{max:maxDiv,option:"divine"}}}}},sort:{"statgroup.0":"desc"}};
-  const sr=await DESK.http({url:tradeSearchApi(lg),method:"POST",body:q});
-  if(sr.status===429)throw new Error(`The trade site is rate-limiting. Try again in ${sr.retryAfter||10}s.`);
+  const base={status:{option:"online"},filters:{type_filters:{filters:{category:{option:def[1]},rarity:{option:"nonunique"}}},trade_filters:{filters:{price:{max:maxDiv,option:"divine"}}}}};
+  // PoE 2's trade site limits how complex a search may be without signing in: start with every stat the build
+  // values, then fewer, then just the main one
+  const tries=[{...base,stats:[{type:"weight",filters:all,value:{min:1}}]},{...base,stats:[{type:"weight",filters:all.slice(0,2),value:{min:1}}]},{...base,stats:[{type:"weight",filters:all.slice(0,1),value:{min:1}}]}];
+  let sr=null;
+  for(const query of tries){
+    sr=await DESK.http({url:tradeSearchApi(lg),method:"POST",body:{query,sort:{"statgroup.0":"desc"}}});
+    if(sr.status===429)throw new Error(`The trade site is rate-limiting. Try again in ${sr.retryAfter||10}s.`);
+    const msg=sr.data&&sr.data.error&&sr.data.error.message||"";
+    if(!/too complex/i.test(msg))break;
+  }
   if(!sr.data||!sr.data.id)throw new Error((sr.data&&sr.data.error&&sr.data.error.message)||`Trade search failed (${sr.status}).`);
   const top=(sr.data.result||[]).slice(0,10);
   let list=[];
