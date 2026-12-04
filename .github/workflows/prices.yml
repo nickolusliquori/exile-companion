@@ -1,0 +1,39 @@
+# Hourly poe.ninja price cache (see lib/pricecache.js). Publishes the latest copy as a one-commit "prices" branch.
+name: Price cache
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prices
+  cancel-in-progress: false
+
+jobs:
+  cache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            lib/pricecache.js
+            scripts/cache-prices.js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch prices
+        run: node scripts/cache-prices.js "$RUNNER_TEMP/out"
+      - name: Publish the prices branch (latest copy only)
+        run: |
+          cd "$RUNNER_TEMP/out"
+          git init -q -b prices
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Prices $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" prices

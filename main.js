@@ -759,8 +759,35 @@ ipcMain.handle("trade:wait", (e, url) => {
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let tradeQueue = Promise.resolve();
+// poe.ninja: read the hourly copy in this repo's "prices" branch first (lib/pricecache.js); ask poe.ninja directly
+// only when the copy is missing or more than 3 hours old.
+const priceCache = require("./lib/pricecache");
+const PRICE_STATS = { cache: 0, direct: 0, lastCacheAt: 0 };
+const priceFiles = new Map(); // raw url -> {t, json}
+async function fromPriceCache(url) {
+  const raw = priceCache.cacheUrl(url);
+  if (!raw || cfg.priceCache === false) return null;
+  let hit = priceFiles.get(raw);
+  if (!hit || Date.now() - hit.t > 10 * 60e3) {
+    try {
+      const res = await fetch(raw, { headers: { "User-Agent": userAgent(), Accept: "application/json" } });
+      hit = { t: Date.now(), json: res.ok ? await res.json() : null };
+    } catch (e) { hit = { t: Date.now() - 9 * 60e3, json: null }; } // offline: try again in a minute
+    priceFiles.set(raw, hit);
+    if (priceFiles.size > 300) priceFiles.delete(priceFiles.keys().next().value);
+  }
+  const data = priceCache.unwrap(hit.json);
+  if (data == null) return null;
+  PRICE_STATS.lastCacheAt = Math.max(PRICE_STATS.lastCacheAt, hit.json.at);
+  return { status: 200, retryAfter: 0, data, rate: "", priceCache: hit.json.at };
+}
 async function http({ url, method = "GET", body = null, cacheMs = 0, text = false }) {
   const u = new URL(url);
+  if (u.hostname === "poe.ninja" && method === "GET" && !text) {
+    const c = await fromPriceCache(url);
+    if (c) { PRICE_STATS.cache++; return c; }
+    PRICE_STATS.direct++;
+  }
   // league data published in this app's own GitHub repo (JSON only) is the one exception to the host list
   const repoData = u.hostname === "raw.githubusercontent.com" && u.pathname.startsWith("/nickolusliquori/exile-companion/main/data/") && u.pathname.endsWith(".json");
   if (u.protocol !== "https:" || (!ALLOWED_HOSTS.includes(u.hostname) && !repoData)) throw new Error("Host not allowed: " + u.hostname);
@@ -863,6 +890,7 @@ ipcMain.handle("diag:get", () => {
     app: VERSION, packaged: app.isPackaged, electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node,
     os: `${os.type()} ${os.release()} (${os.arch()})`, locale: app.getLocale(), displays,
     memoryMB: Math.round(process.memoryUsage().rss / 1048576), uptimeMin: Math.round(process.uptime() / 60),
+    prices: { ...PRICE_STATS, ageMin: PRICE_STATS.lastCacheAt ? Math.round((Date.now() - PRICE_STATS.lastCacheAt) / 60e3) : null },
     cfg: sanitizeCfg(cfg, ctx), update: updateState && { state: updateState.state, version: updateState.version, message: updateState.message && redact(updateState.message, ctx) },
     log: { game: cfg.game, set: !!activeLog(), exists: !!(activeLog() && fs.existsSync(activeLog())), poe1: !!cfg.logPath, poe2: !!cfg.logPath2 },
     errors: clean(DIAG.errors), warnings: clean(DIAG.warnings), logTail: LOG.tail(60), safe: SAFE,
