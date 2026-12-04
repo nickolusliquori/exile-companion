@@ -70,16 +70,18 @@ $("rpClose").onclick=()=>$("reportDlg").close();
 {let offered=false;const n0=(window.__ERRS||[]).length;window.__onAppError=()=>{if(offered||!document.body)return;offered=true;setTimeout(()=>toast("Something went wrong in the app.",()=>openReport(),"Report it"),300)};if(n0)setTimeout(window.__onAppError,3000);}
 
 /* ---------------- in-app browser page ---------------- */
+const BR_LINKS2=[["Trade","https://www.pathofexile.com/trade2"],["Currency exchange","https://www.pathofexile.com/trade2/exchange"],["poe.ninja","https://poe.ninja/poe2/economy"],["Builds","https://poe.ninja/poe2/builds"],["Wiki","https://www.poe2wiki.net/"],["poe2db","https://poe2db.tw/us/"],["FilterBlade","https://www.filterblade.xyz/?game=Poe2"],["pobb.in","https://pobb.in/"]];
+const brLinks=()=>typeof isP2==="function"&&isP2()?BR_LINKS2:BR_LINKS;
 const BR_LINKS=[["Trade","https://www.pathofexile.com/trade"],["Currency exchange","https://www.pathofexile.com/trade/exchange"],["poe.ninja","https://poe.ninja/economy"],["Builds","https://poe.ninja/builds"],["Wiki","https://www.poewiki.net/wiki/Path_of_Exile_Wiki"],["poedb","https://poedb.tw/us/"],["Lab layout","https://www.poelab.com/"],["Craft of Exile","https://www.craftofexile.com/"],["FilterBlade","https://www.filterblade.xyz/?game=Poe1"],["poe.re","https://poe.re/"],["pobb.in","https://pobb.in/"]];
 const BR={state:null,blocked:null,last:"",started:false};
 function brUrlFrom(v){v=String(v||"").trim();if(!v)return null;if(/^https?:\/\//i.test(v))return v.replace(/^http:/i,"https:");if(/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v))return "https://"+v;return "https://www.poewiki.net/index.php?search="+encodeURIComponent(v)}
 function brGo(v){const u=brUrlFrom(v);if(!u)return;BR.asked=true;if(!DESK){window.open(u,"_blank","noopener");return}BR.blocked=null;DESK.browserGo(u);renderBrowserBar()}
 function renderBrowser(){
   const el=$("browserPage");if(!el)return;
-  if(!DESK){el.innerHTML=`<div class="card hl"><h2>Browser</h2><p class="small" style="margin:0">In the desktop app, these sites open inside the app, signed in and next to your build. Here they open in a new tab.</p><div class="row">${BR_LINKS.map(([l,u])=>`<a class="btn ghost small" href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`).join("")}</div></div>`;return}
+  if(!DESK){el.innerHTML=`<div class="card hl"><h2>Browser</h2><p class="small" style="margin:0">In the desktop app, these sites open inside the app, signed in and next to your build. Here they open in a new tab.</p><div class="row">${brLinks().map(([l,u])=>`<a class="btn ghost small" href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`).join("")}</div></div>`;return}
   if(!$("brBar")){el.innerHTML=`<div class="card br-bar" id="brBar"></div><div id="brHost" class="br-host" aria-label="Web page"><div class="br-empty">${emptyBox("Pick a site above, or type an address or a wiki search.")}</div></div>`}
   renderBrowserBar();
-  if(!BR.started){BR.started=true;DESK.browserState().then(st=>{if(st&&st.url&&st.url!=="about:blank"){BR.state=st;renderBrowserBar()}else if(!BR.asked)brGo(S.browserLast||BR_LINKS[0][1])})}
+  if(!BR.started){BR.started=true;DESK.browserState().then(st=>{if(st&&st.url&&st.url!=="about:blank"){BR.state=st;renderBrowserBar()}else if(!BR.asked)brGo(S.browserLast||brLinks()[0][1])})}
 }
 /* trade searches: an automatic history of the last 30, and the ones you save */
 const TRADE_RE=/^https:\/\/(www\.)?pathofexile\.com\/trade\/(search|exchange)\/([^/?#]+)\/([A-Za-z0-9]+)/;
@@ -98,7 +100,7 @@ function renderBrowserBar(){
       <button class="btn ghost small" id="brPin" title="Show this page in a window over the game (${esc(keyName((LIVE.cfg&&LIVE.cfg.pinHotkey)||"Ctrl+Shift+B"))})"${DESK.pinToggle?"":" hidden"}>Pin over game</button>
       <button class="btn ghost small" id="brExt" title="Open this page in your own web browser"${st.url&&/^https:/.test(st.url)?"":" disabled"}>Open in my browser</button>
     </div>
-    <div class="br-row br-links">${BR_LINKS.map(([l,u])=>`<button class="btn ghost small" data-brgo="${esc(u)}">${esc(l)}</button>`).join("")}</div>
+    <div class="br-row br-links">${brLinks().map(([l,u])=>`<button class="btn ghost small" data-brgo="${esc(u)}">${esc(l)}</button>`).join("")}</div>
     <div class="small br-status">${BR.blocked?`<span style="color:var(--warn)">${BR.blocked.reason==="download"?"Downloads are blocked in the app's browser.":`The app only opens trusted Path of Exile sites itself; this link goes to <b>${esc((()=>{try{return new URL(BR.blocked.url).hostname}catch(e){return BR.blocked.url}})())}</b>.`}</span> <button class="btn primary small" id="brBlockedOpen">Open in my browser</button> <button class="btn ghost small" id="brBlockedX">Dismiss</button>`
       :st.error?`<span style="color:var(--warn)">Couldn't load the page: ${esc(st.error)}</span>`
       :/just a moment|attention required|verify you are human|security check/i.test(st.title||"")?`<span class="muted">Cloudflare is checking that you're human. Tick the box if one shows. Stuck?</span> <button class="btn ghost small" id="brCfOpen">Open in my browser</button>`
@@ -167,7 +169,7 @@ const EXAMPLE_CURRENT=EXAMPLE_XML
   renderAll();
   initLinkedLog();
   recapFromState();save();
-  initDesktop().then(initAccount);
+  initDesktop().then(()=>{bindGameSwitch();return initAccount()});
   const h=location.hash.slice(1);
   showTab(TAB_LIST().includes(h)?h:store.get("tab","home"));
   if(!store.get("setupDone",0)&&exG) setTimeout(openWizard,400);

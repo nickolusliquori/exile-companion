@@ -741,7 +741,7 @@ const trendOf=l=>{const s=l&&(l.sparkLine||l.receiveSparkLine||l.sparkline);retu
 function trendHtml(tr){if(!tr) return "";const up=tr.ch>=0;const pts=tr.data.length>1?tr.data:null;let sp="";if(pts){const a=Math.min(...pts),b=Math.max(...pts);sp=`<svg viewBox="0 0 40 12" width="40" height="12" aria-hidden="true" style="vertical-align:-1px"><polyline points="${pts.map((v,i)=>(i/(pts.length-1)*40).toFixed(1)+","+(11-(v-a)/(b-a||1)*10).toFixed(1)).join(" ")}" fill="none" stroke="${up?"var(--good)":"var(--bad)"}" stroke-width="1.4"/></svg>`}return ` <span class="trend ${up?"up":"down"}" title="Change over 7 days">${sp} ${up?"▲":"▼"} ${Math.abs(tr.ch).toFixed(1)}%</span>`}
 const EXTRA_ITEM_TYPES=["Incubator","Vial","Map","BlightedMap","BlightRavagedMap","ValdoMap","UniqueTincture","UniqueRelic","ForbiddenJewel","ShrineBelt","ImbuedGem","Wombgift","BaseType"];
 async function ninjaExtras(P){
-  if(P.extrasLoaded) return P;
+  if(P.extrasLoaded||P.game==="poe2") return P;
   const lg=P.league||await ninjaLeagueId();
   for(const t of EXTRA_ITEM_TYPES){try{const r=await DESK.http({url:`https://poe.ninja/poe1/api/economy/stash/current/item/overview?league=${encodeURIComponent(lg)}&type=${t}`,cacheMs:15*60e3});
     ((r.data&&r.data.lines)||[]).forEach(l=>{const key=t==="BaseType"?"base:"+l.baseType:t.includes("Map")&&!t.includes("Unique")&&!t.includes("Valdo")?"map:"+(t==="BlightedMap"?"Blighted ":t==="BlightRavagedMap"?"Blight-ravaged ":"")+(l.baseType||l.name):l.name;(P.items[key]=P.items[key]||[]).push(l)})}catch(e){}}

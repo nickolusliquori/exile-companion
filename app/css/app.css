@@ -26,6 +26,11 @@ header{position:sticky;top:0;z-index:5;background:linear-gradient(#15110d,#0e0c0
 .bar{max-width:1120px;margin:0 auto;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .brand{font-family:var(--display);font-size:1.1rem;color:var(--gold);white-space:nowrap}
 .brand small{font-family:var(--body);color:var(--muted);font-size:.75rem;margin-left:6px}
+.gameswitch{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+.gameswitch button{background:transparent;border:0;color:var(--muted);font:inherit;font-size:.8rem;padding:4px 10px;cursor:pointer}
+.gameswitch button+button{border-left:1px solid var(--line)}
+.gameswitch button[aria-pressed="true"]{background:var(--gold-dim);color:#fff}
+.gameswitch button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .buildchip{flex:1;min-width:180px;color:var(--muted);font-size:.9rem}
 .buildchip b{color:var(--text)}
 nav{max-width:1120px;margin:0 auto;padding:0 16px;display:flex;gap:4px;overflow-x:auto}

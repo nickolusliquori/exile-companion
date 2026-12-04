@@ -130,6 +130,16 @@ function publishGw(){const s=st();const r=GW&&GW.lines?gwennenSearch(GW.lines,s.
 /* ---------- UI ---------- */
 async function render(){
   const root=$("tradeTools");if(!root)return;
+  if(typeof isP2==="function"&&isP2()){
+    // PoE 2: these tools are built on PoE 1 data (map mods, Gwennen, PoE 1 currency). Show the PoE 2 trade sites and saved searches.
+    const lg=encodeURIComponent(S.league||"Standard");
+    root.innerHTML=`<div class="card hl"><h2>PoE 2 trading</h2>
+      <p class="small" style="margin:0">Price checks (Ctrl+C then your price key), trade whispers in the overlay and the stash highlight all work in PoE 2 mode. The other tools on this page use PoE 1 data, so they're hidden here.</p>
+      <div class="row"><button class="btn primary" data-p2link="https://www.pathofexile.com/trade2/search/poe2/${lg}">Trade site</button><button class="btn" data-p2link="https://www.pathofexile.com/trade2/exchange/poe2/${lg}">Currency exchange</button><button class="btn ghost" data-p2link="https://poe.ninja/poe2/economy">poe.ninja (PoE 2)</button></div></div>
+      <div class="card" id="ttSaved"></div>`;
+    root.querySelectorAll("[data-p2link]").forEach(b=>b.onclick=()=>{const u=b.dataset.p2link;if(DESK&&DESK.openExternal)DESK.openExternal(u);else window.open(u,"_blank","noopener")});
+    renderSaved();return;
+  }
   if(!window.MAPMOD_DATA){try{await loadScriptOnce("mapmods.js","MAPMOD_DATA")}catch(e){}}
   root.innerHTML=`<div class="grid"><div class="card hl" id="ttSearch"></div><div class="card" id="ttVendor"></div></div>
     <div class="card" id="ttGwen"></div>

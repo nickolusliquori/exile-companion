@@ -119,7 +119,8 @@ function applyGame(d,src){
 }
 function showGameLabel(){
   const lg=S.league||(LIVE.cfg&&LIVE.cfg.league)||"";const el=$("brandSub");
-  if(el)el.textContent=lg?`${GAME.patch} · ${lg}`:`${GAME.patch} ${GAME.name}`;
+  const p2=typeof isP2==="function"&&isP2();
+  if(el)el.textContent=p2?`PoE 2${lg?" · "+lg:""}`:lg?`${GAME.patch} · ${lg}`:`${GAME.patch} ${GAME.name}`;
   document.title=`Exile Companion ${GAME.patch}`;
 }
 async function refreshGameData(force){

@@ -18,8 +18,11 @@ contextBridge.exposeInMainWorld("exileDesktop", {
   onLeagueNew: on("league:new"),
   onWarning: on("app:warning"),
   // live log
-  detectLogs: () => ipcRenderer.invoke("log:detect"),
-  chooseLog: () => ipcRenderer.invoke("log:choose"),
+  detectLogs: (game) => ipcRenderer.invoke("log:detect", game),
+  chooseLog: (game) => ipcRenderer.invoke("log:choose", game),
+  getGame: () => ipcRenderer.invoke("game:get"),
+  setGame: (g) => ipcRenderer.invoke("game:set", g),
+  onGameChanged: on("game:changed"),
   readLogTail: (mb) => ipcRenderer.invoke("log:tail", mb),
   onLogEvents: on("log:events"),
   onLogStatus: on("log:status"),

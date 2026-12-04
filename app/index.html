@@ -33,6 +33,7 @@ A();addEventListener("storage",function(e){if(!e.key||e.key==="ec330.state")A()}
 <header>
   <div class="bar">
     <div class="brand">Exile Companion<small id="brandSub">3.30 Covens of Umbra</small></div>
+    <div class="gameswitch" id="gameSwitch" role="group" aria-label="Game"><button type="button" data-game="poe1" aria-pressed="true" title="Path of Exile">PoE 1</button><button type="button" data-game="poe2" aria-pressed="false" title="Path of Exile 2">PoE 2</button></div>
     <div id="charChip"></div>
     <div class="buildchip chips" id="buildchip">No build loaded</div>
     <button class="btn primary" id="openImport">Import PoB</button>
@@ -95,6 +96,7 @@ A();addEventListener("storage",function(e){if(!e.key||e.key==="ec330.state")A()}
 
   <!-- BUILD -->
   <section class="tab" id="tab-build" role="tabpanel">
+    <p class="card small" id="p2Note" hidden style="margin:0 0 12px;display:block">You're in <span style="font-weight:700;color:var(--gold)">PoE 2</span> mode. The price check, trade links, trade whispers, stash highlight, chat scanner, overlay, phone screen and Twitch all work for PoE 2. This page still shows your PoE 1 build: Path of Building for PoE 2 is coming next. Switch back with the PoE 1 button at the top.</p>
     <div class="grid">
       <div class="card hl" id="buildSummary"></div>
       <div class="card" id="buildDefence"></div>

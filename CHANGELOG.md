@@ -2,6 +2,15 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.42.0] - 2026-12-03
+
+### Added
+- **PoE 1 / PoE 2 switch** in the top bar. The desktop app follows both games' `Client.txt` and **switches by itself to the game you launch** (turn this off under Desktop tools → Live game log). Each game keeps its own league.
+- **PoE 2 price checks:** Ctrl+C then Ctrl+D on a PoE 2 item searches PoE 2's trade site (trade2) and values uniques and currency with poe.ninja's PoE 2 prices, shown in **exalted orbs**. Rune, augment and desecrated mods are matched too. Waystones are priced by tier.
+- In PoE 2 mode, trade whispers, the overlay's trade requests, the stash highlight, the chat scanner, the phone screen and Twitch work as before. Trade fair-price hints and stash values use PoE 2 prices. The Browser page and Trading page link to the PoE 2 trade site, currency exchange, poe.ninja, wiki and poe2db.
+- Pages built on PoE 1 data (shopping list, progress, trees, build tools, campaign, maps, atlas, League, crafting, craft lab and loot filter) are hidden in PoE 2 mode. The Build page notes that Path of Building for PoE 2 comes next.
+- The Windows test run now checks that a line in PoE 2's log switches the app and that a real PoE 2 price check returns listings in exalted orbs.
+
 ## [1.41.0] - 2026-11-23
 
 ### Added

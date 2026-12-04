@@ -57,8 +57,12 @@ const VERSION = app.getVersion();
 /* ---------------- config ---------------- */
 const DEFAULTS = {
   inAppBrowser: true,           // open trade, wiki and poe.ninja links inside the app
-  logPath: null,
-  league: null,                 // trade league id, auto-detected when null
+  logPath: null,                // PoE1 Client.txt
+  logPath2: null,               // PoE2 Client.txt
+  game: "poe1",                 // "poe1" or "poe2": which game price checks, trade links and leagues use
+  gameAuto: true,               // switch game automatically when the other game's Client.txt gets new lines
+  leagueByGame: {},             // the inactive game's league settings ({league, lastChallenge, leaguePinned}) kept here
+  league: null,                 // trade league id (of the active game), auto-detected when null
   contact: "",                  // optional email/handle sent in the User-Agent (GGG and poe.ninja ask for one)
   // Price checks run only when you press the price hotkey: GGG allows reading the clipboard once per manual key press,
   // so the app no longer watches the clipboard on a timer (the old "automatic on Ctrl+C" mode was removed in 1.22).
@@ -235,7 +239,7 @@ function showPrice(text, reused) {
   const x = Math.min(Math.max(wa.x, pt.x + 24), wa.x + wa.width - w);
   const y = Math.min(Math.max(wa.y, pt.y - 60), wa.y + wa.height - h);
   priceWin.setPosition(Math.round(x), Math.round(y));
-  const send = () => priceWin.webContents.send("price:item", { text, league: cfg.league, reused: !!reused });
+  const send = () => priceWin.webContents.send("price:item", { text, league: cfg.league, game: cfg.game, reused: !!reused });
   if (priceWin.webContents.isLoading()) priceWin.webContents.once("did-finish-load", send); else send();
   priceWin.showInactive();
   // Escape closes the popup while it is open (released again on hide)
@@ -541,27 +545,68 @@ const ignoreClip = (t) => clipWatch.expect(t);
 // No background clipboard polling (GGG: clipboard reads only once per manual key press). Kept as a no-op for startup order.
 async function startClipboardWatch() {}
 
-/* ---------------- live log ---------------- */
-let tail = null;
-function startLog() {
-  if (tail) { tail.stop(); tail = null; }
-  if (!cfg.logPath) {
-    const found = detectLogPaths();
-    if (found.length) { cfg.logPath = found[0].path; saveCfg(); }
+/* ---------------- live log (PoE1 and PoE2) ---------------- */
+// Both games write the same Client.txt format. We follow both files; whichever gets new lines is the game being played,
+// and (with gameAuto on) the app switches to it. Only the log is read, never the game.
+const GAMES = ["poe1", "poe2"];
+const logKey = (g) => (g === "poe2" ? "logPath2" : "logPath");
+const activeLog = () => cfg[logKey(cfg.game)] || null;
+const gameName = (g) => (g === "poe2" ? "Path of Exile 2" : "Path of Exile");
+const LEAGUE_KEYS = ["league", "lastChallenge", "leaguePinned"];
+function setGame(g, why) {
+  g = g === "poe2" ? "poe2" : "poe1";
+  if (g === cfg.game) return false;
+  const by = { ...(cfg.leagueByGame || {}) };
+  by[cfg.game] = Object.fromEntries(LEAGUE_KEYS.map((k) => [k, cfg[k] ?? null]));
+  const next = by[g] || {};
+  for (const k of LEAGUE_KEYS) cfg[k] = next[k] ?? (k === "leaguePinned" ? false : null);
+  delete by[g];
+  cfg.leagueByGame = by; cfg.game = g; saveCfg();
+  LOG.info("game", `${g} (${why})`);
+  const st = activeLog();
+  sendMain("game:changed", { game: g, league: cfg.league, why, logPath: st });
+  for (const w of [overlayWin, priceWin]) if (w && !w.isDestroyed()) w.webContents.send("game:changed", { game: g });
+  detectLeague().then((l) => sendMain("game:changed", { game: g, league: l, why, logPath: st })).catch(() => {});
+  return true;
+}
+const tails = {};
+let tail = null; // the active game's tail (kept for code that only needs "is the log running")
+function onLogText(g, text) {
+  if (g !== cfg.game) {
+    if (!cfg.gameAuto) return;
+    // a real line from the other game: it was launched
+    if (!/\[(INFO|DEBUG|WARN)/.test(text)) return;
+    setGame(g, "log");
   }
-  if (!cfg.logPath) { sendMain("log:status", { ok: false, message: "Client.txt not found. Choose it under Settings → Desktop tools." }); return; }
-  tail = new Tail(cfg.logPath,
-    (text) => {
-      const ev = parseEvents(text);
+  const ev = parseEvents(text);
       if (!ev.length) return;
       sendMain("log:events", ev);
       for (const e of ev) {
         if (e.type === "whisper" && e.dir === "in" && e.trade) notify({ kind: "trades", title: `Trade: ${e.name}`, body: `${e.trade.item} for ${e.trade.amount} ${e.trade.currency}${e.trade.tab ? ` (tab "${e.trade.tab}", left ${e.trade.left}, top ${e.trade.top})` : ""}` });
       }
       if (overlayWin && ev.some((e) => e.type === "whisper" || e.type === "join")) overlayWin.webContents.send("overlay:trades", ev.filter((e) => e.type === "whisper" || e.type === "join"));
-    },
-    (err) => sendMain("log:status", { ok: false, message: "Can't read Client.txt: " + err.message }));
-  if (tail.start()) sendMain("log:status", { ok: true, path: cfg.logPath });
+}
+function startLog() {
+  for (const g of GAMES) { if (tails[g]) { tails[g].stop(); delete tails[g]; } }
+  tail = null;
+  let changed = false;
+  for (const g of GAMES) {
+    const k = logKey(g);
+    if (!cfg[k]) { const found = detectLogPaths(undefined, g); if (found.length) { cfg[k] = found[0].path; changed = true; } }
+  }
+  if (changed) saveCfg();
+  // first run with only PoE2 installed: start in PoE2
+  if (cfg.gameAuto && !cfg.logPath && cfg.logPath2 && cfg.game !== "poe2") setGame("poe2", "only PoE2 found");
+  for (const g of GAMES) {
+    const file = cfg[logKey(g)];
+    if (!file) continue;
+    const t = new Tail(file, (text) => onLogText(g, text),
+      (err) => { if (g === cfg.game) sendMain("log:status", { ok: false, message: `Can't read ${gameName(g)}'s Client.txt: ` + err.message }); });
+    if (t.start()) tails[g] = t;
+  }
+  tail = tails[cfg.game] || null;
+  if (!activeLog()) { sendMain("log:status", { ok: false, message: `${gameName(cfg.game)}'s Client.txt not found. Choose it under Settings → Desktop tools.` }); return; }
+  if (tail) sendMain("log:status", { ok: true, path: activeLog(), game: cfg.game });
 }
 
 
@@ -755,9 +800,11 @@ async function http({ url, method = "GET", body = null, cacheMs = 0, text = fals
 const { pickLeague } = require("./lib/league");
 async function detectLeague() {
   try {
-    const r = await http({ url: "https://www.pathofexile.com/api/trade/data/leagues", cacheMs: 3600e3 });
+    const p2 = cfg.game === "poe2", game = cfg.game;
+    const r = await http({ url: `https://www.pathofexile.com/api/${p2 ? "trade2" : "trade"}/data/leagues`, cacheMs: 3600e3 });
+    if (game !== cfg.game) return cfg.league; // switched while waiting
     const list = ((r.data && r.data.result) || []).map((l) => ({ id: l.id, realm: l.realm }));
-    const d = pickLeague(list, { current: cfg.league, lastChallenge: cfg.lastChallenge, pinned: !!cfg.leaguePinned });
+    const d = pickLeague(list, { current: cfg.league, lastChallenge: cfg.lastChallenge, pinned: !!cfg.leaguePinned, realm: p2 ? "poe2" : "pc" });
     if (d.challenge && d.challenge !== cfg.lastChallenge) { cfg.lastChallenge = d.challenge; saveCfg(); }
     if (d.league && d.league !== cfg.league) {
       const from = cfg.league; cfg.league = d.league; saveCfg();
@@ -771,6 +818,7 @@ async function detectLeague() {
 /* ---------------- IPC ---------------- */
 ipcMain.handle("cfg:get", () => ({ ...cfg, version: VERSION }));
 ipcMain.handle("cfg:set", (e, patch) => {
+  if (patch && "game" in patch) { patch = { ...patch }; const g = patch.game; delete patch.game; if (g !== cfg.game) setGame(g, "chosen"); }
   const before = { ...cfg };
   cfg = { ...cfg, ...patch }; saveCfg();
   if (["priceHotkey", "overlayHotkey", "interactHotkey", "copyHotkey", "wikiHotkey", "pageHotkey", "widgetHotkey", "cheatHotkey", "pinHotkey", "mediaHotkey", "mediaPlayHotkey", "mediaClickHotkey", "stashHotkey"].some((k) => before[k] !== cfg[k])) registerHotkeys();
@@ -778,18 +826,21 @@ ipcMain.handle("cfg:set", (e, patch) => {
   if (before.nowPlaying !== cfg.nowPlaying) { if (cfg.nowPlaying === false) { mediaBridge.stop(); broadcastNow({ off: true }); } else pollNow(); }
   if (pinWin && before.pinOpacity !== cfg.pinOpacity) pinWin.setOpacity(Math.min(1, Math.max(0.4, +cfg.pinOpacity || 1)));
   if (before.streamEnabled !== cfg.streamEnabled || before.streamPort !== cfg.streamPort) startStream();
-  if (before.logPath !== cfg.logPath) startLog();
+  if (before.logPath !== cfg.logPath || before.logPath2 !== cfg.logPath2) startLog();
   if (overlayWin && before.overlayOpacity !== cfg.overlayOpacity) overlayWin.setOpacity(cfg.overlayOpacity);
   if (before.discordAppId !== cfg.discordAppId || before.discordEnabled !== cfg.discordEnabled) startDiscord();
   return { ...cfg };
 });
-ipcMain.handle("log:detect", () => detectLogPaths());
-ipcMain.handle("log:choose", async () => {
-  const r = await dialog.showOpenDialog(mainWin, { title: "Choose Client.txt", properties: ["openFile"], filters: [{ name: "Client.txt", extensions: ["txt"] }] });
+ipcMain.handle("log:detect", (e, game) => detectLogPaths(undefined, game === "poe2" || game === "poe1" ? game : cfg.game));
+ipcMain.handle("log:choose", async (e, game) => {
+  const g = game === "poe2" || game === "poe1" ? game : cfg.game;
+  const r = await dialog.showOpenDialog(mainWin, { title: `Choose ${gameName(g)}'s Client.txt`, properties: ["openFile"], filters: [{ name: "Client.txt", extensions: ["txt"] }] });
   if (r.canceled || !r.filePaths[0]) return null;
-  cfg.logPath = r.filePaths[0]; saveCfg(); startLog(); return cfg.logPath;
+  cfg[logKey(g)] = r.filePaths[0]; saveCfg(); startLog(); return cfg[logKey(g)];
 });
-ipcMain.handle("log:tail", (e, mb) => { if (!cfg.logPath) return null; try { return readTail(cfg.logPath, Math.min(+mb || 20, 200)); } catch (err) { return { error: err.message }; } });
+ipcMain.handle("log:tail", (e, mb) => { const f = activeLog(); if (!f) return null; try { return readTail(f, Math.min(+mb || 20, 200)); } catch (err) { return { error: err.message }; } });
+ipcMain.handle("game:get", () => ({ game: cfg.game, auto: cfg.gameAuto !== false, league: cfg.league, logs: { poe1: cfg.logPath || null, poe2: cfg.logPath2 || null } }));
+ipcMain.handle("game:set", (e, g) => { setGame(g, "chosen"); return { game: cfg.game, league: cfg.league }; });
 ipcMain.handle("http", (e, req) => http(req));
 ipcMain.handle("league:detect", () => detectLeague());
 ipcMain.on("overlay:publish", (e, data) => { lastOverlayData = data; if (overlayWin) overlayWin.webContents.send("overlay:data", data); });
@@ -813,7 +864,7 @@ ipcMain.handle("diag:get", () => {
     os: `${os.type()} ${os.release()} (${os.arch()})`, locale: app.getLocale(), displays,
     memoryMB: Math.round(process.memoryUsage().rss / 1048576), uptimeMin: Math.round(process.uptime() / 60),
     cfg: sanitizeCfg(cfg, ctx), update: updateState && { state: updateState.state, version: updateState.version, message: updateState.message && redact(updateState.message, ctx) },
-    log: { set: !!cfg.logPath, exists: !!(cfg.logPath && fs.existsSync(cfg.logPath)) },
+    log: { game: cfg.game, set: !!activeLog(), exists: !!(activeLog() && fs.existsSync(activeLog())), poe1: !!cfg.logPath, poe2: !!cfg.logPath2 },
     errors: clean(DIAG.errors), warnings: clean(DIAG.warnings), logTail: LOG.tail(60), safe: SAFE,
     redactCtx: { home: ctx.home, user: ctx.user },
   };
@@ -1378,6 +1429,24 @@ async function runSmoke() {
       fs.appendFileSync(cfg.logPath, "2026/11/22 12:00:09 4 ab [INFO Client 1] $<GLD> SmokeSeller: WTS smoketestword 5 chaos\r\n");
       for (let i = 0; i < 20; i++) { await wait(500); const h = await js(mainWin.webContents, "chatCfg().hits.map(x=>x.name).join()"); if (h === "SmokeSeller") return { info: "caught SmokeSeller" }; }
       return { ok: false, info: "no match arrived" };
+    });
+    // PoE 2: a line in PoE 2's Client.txt switches the app; then a real PoE 2 price check against GGG and poe.ninja
+    await run("PoE 2: its game log switches the app, and a price check uses PoE 2's trade site", async () => {
+      const f2 = path.join(app.getPath("userData"), "Client2.txt");
+      fs.writeFileSync(f2, "2026/12/03 12:00:00 1 ab [INFO Client 1] Start\r\n");
+      cfg.logPath2 = f2; cfg.gameAuto = true; startLog(); await wait(1500);
+      fs.appendFileSync(f2, "2026/12/03 12:00:05 2 ab [INFO Client 1] : You have entered Clearfell.\r\n");
+      let ui = "";
+      for (let i = 0; i < 20 && cfg.game !== "poe2"; i++) await wait(500);
+      for (let i = 0; i < 20; i++) { await wait(500); ui = await js(mainWin.webContents, "document.documentElement.dataset.game+'|'+$('brandSub').textContent+'|'+tabBtn('atlas').hidden"); if (/^poe2\|PoE 2 · .+\|true$/.test(ui)) break; }
+      if (cfg.game !== "poe2" || !/^poe2\|PoE 2 · .+\|true$/.test(ui)) return { ok: false, info: `game ${cfg.game}, window ${ui}` };
+      const ring = "Item Class: Rings\r\nRarity: Rare\r\nSmoke Knuckle\r\nGold Ring\r\n--------\r\nItem Level: 80\r\n--------\r\n+14% to [Resistances|Lightning Resistance]\r\n+19 to [Intelligence|Intelligence]\r\n";
+      showPrice(ring);
+      let out = "";
+      for (let i = 0; i < 60; i++) { await wait(1000); out = await js(priceWin.webContents, "document.getElementById('main').innerText+' || '+document.getElementById('foot').textContent"); if (/Cheapest listed|No listings|rate-limiting|failed/i.test(out)) break; }
+      const back = setGame("poe1", "smoke"); await wait(800);
+      const ok2 = /Cheapest listed/.test(out) && / ex\b/.test(out) && /PoE2/.test(out);
+      return { ok: ok2 && back && cfg.game === "poe1", info: `${ui} · price window: ${out.replace(/\s+/g, " ").slice(0, 220)}` };
     });
     // Windows media controls ("now playing"): must answer; nothing playing is fine
     await run("Windows media bridge answers", async () => {

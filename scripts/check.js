@@ -690,6 +690,70 @@ try {
   ok("fonts bundled (no Google Fonts requests), with their licenses");
 } catch (e) { fail("fonts: " + e.message); }
 
+// PoE 1 / PoE 2: logs, leagues, rate-limit groups, and a full PoE 2 price check against recorded API shapes
+pending.push((async () => {
+  try {
+    const { candidateLogPaths } = require("../lib/logtail");
+    const two = candidateLogPaths({}, "poe2"), one = candidateLogPaths({});
+    assert(two.every((p) => /Path of Exile 2[\\/]/.test(p)) && one.every((p) => !/Path of Exile 2/.test(p)), "each game looks in its own folders");
+    const { pickLeague } = require("../lib/league");
+    const L2 = [{ id: "Forbidden Rites", realm: "poe2" }, { id: "HC Forbidden Rites", realm: "poe2" }, { id: "Standard", realm: "poe2" }];
+    assert(pickLeague(L2, { realm: "poe2" }).league === "Forbidden Rites" && pickLeague(L2, {}).league === null, "PoE 2 leagues are read from the poe2 realm only");
+    const { groupOf } = require("../lib/ratelimit");
+    assert(groupOf("https://www.pathofexile.com/api/trade2/search/poe2/X") === "trade2-search" && groupOf("https://www.pathofexile.com/api/trade2/fetch/a") === "trade2-fetch" && groupOf("https://www.pathofexile.com/api/trade/search/X") === "trade-search", "PoE 2 trade requests are paced on their own");
+    const m = fs.readFileSync(path.join(root, "main.js"), "utf8");
+    assert(/function setGame\(/.test(m) && /cfg\.leagueByGame = by/.test(m) && /game: cfg\.game, reused/.test(m) && /api\/\$\{p2 \? "trade2" : "trade"\}\/data\/leagues/.test(m), "main keeps a league per game and tells the price check which game");
+    const idx = readIndex();
+    assert(/id="gameSwitch"/.test(idx) && /function applyGameMode\(/.test(idx) && /POE1_ONLY_TABS/.test(idx), "top-bar switch and PoE 1-only pages");
+
+    // run price.html's script in a sandbox with recorded PoE 2 responses
+    const h = fs.readFileSync(path.join(root, "app", "price.html"), "utf8");
+    const code = h.slice(h.indexOf('<script>\n"use strict";') + 8, h.lastIndexOf("</script>"));
+    const els = {};
+    const el = (id) => els[id] || (els[id] = { id, innerHTML: "", textContent: "", className: "", dataset: {}, style: {}, querySelectorAll: () => [], onclick: null });
+    const calls = [];
+    const rings = [{ amount: 1, currency: "alch" }, { amount: 2, currency: "exalted" }, { amount: 1, currency: "divine" }];
+    const http = async ({ url, method, body }) => {
+      calls.push({ url, method, body });
+      if (/poe\.ninja\/poe2\/api\/economy\/leagues/.test(url)) return { status: 200, data: [{ id: "Forbidden Rites", name: "Forbidden Rites" }] };
+      if (/poe\.ninja\/poe2\/api\/economy\/exchange\/current\/overview.*type=Currency/.test(url)) return { status: 200, data: { core: { primary: "divine", secondary: "chaos", rates: { exalted: 400, chaos: 12.5 }, items: [{ id: "divine", name: "Divine Orb" }, { id: "exalted", name: "Exalted Orb" }, { id: "alch", name: "Orb of Alchemy" }] }, lines: [{ id: "exalted", primaryValue: 0.0025 }, { id: "alch", primaryValue: 0.01, sparkline: { totalChange: 7 } }] } };
+      if (/poe\.ninja\/poe2\/api\/economy\/exchange/.test(url)) return { status: 200, data: { core: { primary: "divine", rates: { chaos: 12.5 }, items: [] }, lines: [] } };
+      if (/poe\.ninja\/poe2\/api\/economy\/stash\/current\/item\/overview.*UniqueAccessories/.test(url)) return { status: 200, data: { core: { primary: "divine", rates: { chaos: 12.5 } }, lines: [{ name: "The Gnashing Sash", baseType: "Wide Belt", primaryValue: 2 }] } };
+      if (/\/api\/trade2\/data\/stats/.test(url)) return { status: 200, data: { result: [{ id: "explicit", entries: [{ id: "explicit.stat_328541901", text: "# to Intelligence" }, { id: "explicit.stat_1671376347", text: "#% to Lightning Resistance" }, { id: "explicit.stat_736967255", text: "#% increased Chaos Damage" }] }, { id: "implicit", entries: [{ id: "implicit.stat_3917489142", text: "#% increased Rarity of Items found" }] }] } };
+      if (/\/api\/trade2\/search\/poe2\/Forbidden%20Rites$/.test(url)) return { status: 200, data: { id: "Q1", total: 3, result: ["a", "b", "c"] } };
+      if (/\/api\/trade2\/fetch\/a,b,c\?query=Q1$/.test(url)) return { status: 200, data: { result: rings.map((p) => ({ listing: { price: { type: "~b/o", ...p }, account: { name: "x" }, indexed: new Date().toISOString() }, item: {} })) } };
+      return { status: 404, data: null };
+    };
+    let onItem = null; const opened = [];
+    const D = { http, onPriceItem: (cb) => { onItem = cb; }, closePrice() {}, openExternal: (u) => opened.push(u), detectLeague: async () => "Forbidden Rites", tradeWait: async () => 0, pobCompare: async () => { throw new Error("PoB must not run for PoE 2 yet"); } };
+    const ctx = { window: { exileDesktop: D }, document: { getElementById: el, addEventListener() {}, documentElement: { style: {}, dataset: {} }, querySelectorAll: () => [] }, console, setTimeout, clearTimeout, URLSearchParams, Date, Math, JSON, Promise, encodeURIComponent, localStorage: { getItem: () => null, setItem() {} } };
+    ctx.window.document = ctx.document; ctx.window.localStorage = ctx.localStorage;
+    vm.runInNewContext(code, ctx);
+    assert(typeof onItem === "function", "price window listens for items");
+    const wait = async (re) => { for (let i = 0; i < 100; i++) { await new Promise((r) => setTimeout(r, 10)); if (re.test(el("main").innerHTML)) return true; } return false; };
+    const ring = "Item Class: Rings\nRarity: Rare\nOblivion Knuckle\nGold Ring\n--------\nRequires: Level 33\n--------\nItem Level: 80\n--------\n11% increased [ItemRarity|Rarity of Items] found (implicit)\n--------\n20% increased [Chaos] Damage\n+19 to [Intelligence|Intelligence]\n+14% to [Resistances|Lightning Resistance]\n";
+    onItem({ text: ring, league: "Forbidden Rites", game: "poe2" });
+    assert(await wait(/Cheapest listed/), "PoE 2 rare gets listings: " + el("main").innerHTML.slice(0, 200));
+    const search = calls.find((c) => c.method === "POST");
+    assert(search && /\/api\/trade2\/search\/poe2\//.test(search.url), "searches the PoE 2 trade site");
+    const ids = JSON.stringify(search.body);
+    assert(/explicit\.stat_328541901/.test(ids) && /explicit\.stat_1671376347/.test(ids), "PoE 2 mod text (with [Tag|Text] markup) matches trade stats: " + ids);
+    const html = el("main").innerHTML;
+    // 1 alch = 0.01 div = 4 ex; listings shown in exalted orbs
+    assert(/>4 ex</.test(html) && /≈ exalted/.test(html), "PoE 2 prices shown in exalted orbs: " + html.replace(/<[^>]+>/g, " ").slice(0, 300));
+    assert(calls.some((c) => /poe\.ninja\/poe2\//.test(c.url)) && !calls.some((c) => /poe\.ninja\/poe1\//.test(c.url) || /\/api\/trade\//.test(c.url)), "no PoE 1 requests in PoE 2 mode");
+    // unique belt: poe.ninja PoE 2 value (2 div = 800 ex)
+    onItem({ text: "Item Class: Belts\nRarity: Unique\nThe Gnashing Sash\nWide Belt\n--------\nItem Level: 80\n", league: "Forbidden Rites", game: "poe2" });
+    assert(await wait(/poe\.ninja value/), "PoE 2 unique gets a poe.ninja value");
+    assert(/800 ex/.test(el("main").innerHTML), "unique value converted from divines: " + el("main").innerHTML.replace(/<[^>]+>/g, " ").slice(0, 200));
+    // currency
+    onItem({ text: "Item Class: Stackable Currency\nRarity: Currency\nOrb of Alchemy\n--------\nStack Size: 3/20\n--------\n", league: "Forbidden Rites", game: "poe2" });
+    assert(await wait(/bulk/), "PoE 2 currency uses the exchange rate");
+    assert(/12 ex/.test(el("main").innerHTML), "3 alchs = 12 ex: " + el("main").innerHTML.replace(/<[^>]+>/g, " ").slice(0, 200));
+    ok("PoE 1 / PoE 2: own log folders, leagues and rate limits; PoE 2 price check uses trade2 and poe.ninja PoE 2, priced in exalted orbs");
+  } catch (e) { fail("PoE 1 / PoE 2: " + e.message); }
+})());
+
 // price popup: a newer check makes older ones stale; inside check() every render goes through the guard
 try {
   const h = fs.readFileSync(path.join(root, "app", "price.html"), "utf8");

@@ -60,7 +60,8 @@ function buildOverlayPayload(){
   const lvl=(S.logInfo&&S.logInfo.level)||(C||G).level;
   const campaignDone=!!S.progress.p1;
   let mode;
-  if(z&&isMapId(z.id)) mode="maps";
+  if(isP2()) mode="poe2";
+  else if(z&&isMapId(z.id)) mode="maps";
   else if(z&&isCampId(z.id)) mode="campaign";
   else if(z&&LIVE.map&&!isTownOrHideout(z.id)) mode="maps";
   else mode=campaignDone?"maps":"campaign";
@@ -70,7 +71,13 @@ function buildOverlayPayload(){
   p.trades=TRADES.filter(t=>Date.now()-t.t<20*60e3).slice(0,3).map(t=>({name:t.name,item:t.item,price:`${t.amount} ${t.currency}`,where:t.tab?`"${t.tab}" left ${t.left}, top ${t.top}`:"",joined:t.joined,cmds:tradeCmds(t)}));
   const c=LIVE.cfg||{};
   p.hint=`${keyName(c.pageHotkey||"Ctrl+Shift+P")}: pages · ${keyName(c.interactHotkey||"Ctrl+Shift+I")}: click mode · ${keyName(c.copyHotkey||"Ctrl+Shift+F")}: copy search · ${keyName(c.overlayHotkey||"Ctrl+Shift+O")}: hide`;
-  if(mode==="campaign"){
+  if(mode==="poe2"){
+    // PoE 2: zone, level, trades and the session count; the PoE 1 campaign steps and map strategies don't apply
+    const maps=S.session.maps,timed=maps.filter(m=>m.dur),mapMs=timed.reduce((a,m)=>a+m.dur,0);
+    p.mode="maps";
+    p.maps={current:z&&LIVE.map&&!isTownOrHideout(z.id)?LIVE.map:null,session:{count:maps.length,avgMs:timed.length?mapMs/timed.length:0,div:null,goal:null},avoid:[],strat:null,next:null,cards:[]};
+    p.regex="";p.regexLabel="";
+  } else if(mode==="campaign"){
     const act=z&&z.act&&z.act<=10?z.act:(S.campAct||1);
     const A=CAMPAIGN[act-1];
     const steps=A.steps.map((s,i)=>({key:act+"-"+i,text:s.t,tag:s.k,done:!!(S.camp||{})[act+"-"+i]})).filter(s=>!s.done).slice(0,4);
@@ -105,15 +112,20 @@ function renderDesktop(){
   if(!DESK) return;
   const c=LIVE.cfg||{};
   const st=LIVE.status;
+  const other=isP2()?"poe1":"poe2",otherPath=c[other==="poe2"?"logPath2":"logPath"];
   $("deskLog").innerHTML=`<h2>Live game log</h2>
-    <div class="row"><span class="pill ${st&&st.ok?"good":"warn"}">${st&&st.ok?"Connected":"Not connected"}</span><span class="small muted" style="word-break:break-all">${esc(st&&st.ok?st.path:(st&&st.message)||"Looking for Client.txt…")}</span></div>
-    <div class="row"><button class="btn" id="dkDetect">Find Client.txt</button><button class="btn ghost" id="dkChoose">Choose file…</button></div>
+    <div class="row"><span class="pill">${gameShort(curGame())}</span><span class="pill ${st&&st.ok?"good":"warn"}">${st&&st.ok?"Connected":"Not connected"}</span><span class="small muted" style="word-break:break-all">${esc(st&&st.ok?st.path:(st&&st.message)||"Looking for Client.txt…")}</span></div>
+    <div class="row"><button class="btn" id="dkDetect">Find ${gameShort(curGame())}'s Client.txt</button><button class="btn ghost" id="dkChoose">Choose file…</button></div>
+    <div class="row small"><span class="muted">${gameShort(other)}:</span><span class="muted" style="word-break:break-all">${otherPath?esc(otherPath):"not found yet"}</span><button class="btn ghost small" id="dkChooseOther">Choose…</button></div>
+    <label class="row small"><input type="checkbox" id="dkGameAuto"${c.gameAuto!==false?" checked":""}> Switch to the game I launch (watches both games' Client.txt)</label>
     ${LIVE.detected?`<ul class="clean small">${LIVE.detected.length?LIVE.detected.map(d=>`<li class="row" style="justify-content:space-between"><span style="word-break:break-all">${esc(d.path)}</span><button class="btn ghost small" data-uselog="${esc(d.path)}">Use</button></li>`).join(""):"<li class='muted'>No Client.txt found in the usual places. Use Choose file.</li>"}</ul>`:""}
     <p class="small" style="margin:0">The app follows the log as you play: zone changes move the overlay to the right act, level-ups update your level, and finished maps land in your map log automatically.</p>
     ${LIVE.zone?`<p class="small muted" style="margin:0">Now in: ${esc(LIVE.zone.name)} (area level ${LIVE.zone.lvl})</p>`:""}`;
-  $("dkDetect").onclick=async()=>{LIVE.detected=await DESK.detectLogs();renderDesktop()};
-  $("dkChoose").onclick=async()=>{await DESK.chooseLog()};
-  document.querySelectorAll("[data-uselog]").forEach(b=>b.onclick=async()=>{LIVE.cfg=await DESK.setConfig({logPath:b.dataset.uselog});LIVE.detected=null;renderDesktop()});
+  $("dkDetect").onclick=async()=>{LIVE.detected=await DESK.detectLogs(curGame());renderDesktop()};
+  $("dkChoose").onclick=async()=>{await DESK.chooseLog(curGame())};
+  $("dkChooseOther").onclick=async()=>{const p=await DESK.chooseLog(other);if(p){LIVE.cfg=await DESK.getConfig();renderDesktop()}};
+  $("dkGameAuto").onchange=async e=>{LIVE.cfg=await DESK.setConfig({gameAuto:e.target.checked});renderDesktop()};
+  document.querySelectorAll("[data-uselog]").forEach(b=>b.onclick=async()=>{const k=isP2()?"logPath2":"logPath";LIVE.cfg=await DESK.setConfig({[k]:b.dataset.uselog});LIVE.detected=null;renderDesktop()});
   const hk=(id,label,key)=>`<label class="f" for="${id}">${label}<input type="text" id="${id}" value="${esc(c[key]||"")}" data-cfg="${key}" placeholder="e.g. Ctrl+Shift+O"></label>`;
   $("deskOverlay").innerHTML=`<h2>Overlay</h2>
     <div class="row"><button class="btn primary" id="dkOvl">${LIVE.overlayVisible?"Hide overlay":"Show overlay"}</button><button class="btn" id="dkInt">${LIVE.interactive?"Back to click-through":"Click mode (move, tick, copy)"}</button><button class="btn ghost" id="dkReset">Reset position</button></div>
@@ -222,10 +234,11 @@ function syncDiff(a,b){
 /* ---------- prices from poe.ninja (for net worth & stash finds) ---------- */
 let NINJA=null;
 async function ninjaPrices(force){
-  if(NINJA&&!force&&Date.now()-NINJA.at<15*60e3) return NINJA;
+  if(NINJA&&!force&&NINJA.game===curGame()&&Date.now()-NINJA.at<15*60e3) return NINJA;
   const lg=await ninjaLeagueId();
-  const P={at:Date.now(),cur:{chaos:1,"Chaos Orb":1},items:{},ex:{},trend:{},div:null,league:lg};
+  const P={at:Date.now(),cur:{chaos:1,"Chaos Orb":1},items:{},ex:{},trend:{},div:null,league:lg,game:curGame()};
   const get=async u=>{try{const r=await DESK.http({url:u,cacheMs:15*60e3});return r&&r.data}catch(e){return null}};
+  if(P.game==="poe2"){await ninjaPrices2(P,lg,get);NINJA=P;return P}
   for(const t of ["Currency","Fragment"]){const d=await get(`https://poe.ninja/poe1/api/economy/stash/current/currency/overview?league=${encodeURIComponent(lg)}&type=${t}`);(d&&d.lines||[]).forEach(l=>{P.cur[l.currencyTypeName]=l.chaosEquivalent;const tr=trendOf(l);if(tr)P.trend[l.currencyTypeName]=tr})}
   P.div=P.cur["Divine Orb"]||null;
   for(const t of ["DivinationCard","Essence","Oil","Fossil","Resonator","DeliriumOrb","Omen","Tattoo","Artifact","Thread","AllflameEmber","Astrolabe","Runegraft","DjinnCoin"]){
@@ -244,9 +257,27 @@ async function ninjaPrices(force){
   }
   NINJA=P;return P;
 }
+// PoE 2 (poe.ninja's exchange API): values come in core.primary (divine); core.rates.chaos converts to the chaos values the app keeps.
+async function ninjaPrices2(P,lg,get){
+  const base="https://poe.ninja/poe2/api/economy";
+  for(const t of ["Currency","Fragments","Runes","Essences","SoulCores","Idols","Abyss","UncutGems","LineageSupportGems","Ritual","Expedition","Delirium","Breach"]){
+    const d=await get(`${base}/exchange/current/overview?league=${encodeURIComponent(lg)}&type=${t}`);
+    if(!d||!d.lines||!d.core)continue;
+    const k=d.core.primary==="chaos"?1:(d.core.rates&&d.core.rates.chaos)||null;if(!k)continue;
+    const names={};(d.core.items||[]).forEach(x=>{if(x&&x.id)names[x.id]=x.name});
+    if(d.core.primary==="divine")P.div=k;
+    d.lines.forEach(l=>{const nm=names[l.id];if(!nm||l.primaryValue==null)return;const v=l.primaryValue*k;(t==="Currency"?P.cur:P.ex)[nm]=v;P.cur[l.id]=P.cur[l.id]??v;const tr=trendOf(l);if(tr)P.trend[nm]=tr});
+  }
+  P.cur["Divine Orb"]=P.div||P.cur["Divine Orb"]||null;
+  for(const t of ["UniqueWeapons","UniqueArmours","UniqueAccessories","UniqueFlasks","UniqueCharms","UniqueJewels","UniqueSanctumRelics","UniqueTablets"]){
+    const d=await get(`${base}/stash/current/item/overview?league=${encodeURIComponent(lg)}&type=${t}`);
+    const k=d&&d.core?(d.core.primary==="chaos"?1:(d.core.rates&&d.core.rates.chaos)||P.div):P.div;
+    (d&&d.lines||[]).forEach(l=>{if(l.chaosValue==null&&l.primaryValue!=null&&k)l.chaosValue=l.primaryValue*k;l.__type=t;(P.items[l.name]=P.items[l.name]||[]).push(l)});
+  }
+}
 async function ninjaLeagueId(){
   const want=S.league||(LIVE.cfg&&LIVE.cfg.league)||"";
-  try{const r=await DESK.http({url:"https://poe.ninja/poe1/api/economy/leagues",cacheMs:3600e3});const l=Array.isArray(r.data)?r.data:[];const hit=l.find(x=>x.id===want||x.name===want);return hit?hit.id:(want||(l[0]&&l[0].id)||"Standard")}catch(e){return want||"Standard"}
+  try{const r=await DESK.http({url:`https://poe.ninja/${isP2()?"poe2":"poe1"}/api/economy/leagues`,cacheMs:3600e3});const l=Array.isArray(r.data)?r.data:[];const hit=l.find(x=>x.id===want||x.name===want);return hit?hit.id:(want||(l[0]&&l[0].id)||"Standard")}catch(e){return want||"Standard"}
 }
 function priceApiItem(raw,P){
   const it=apiItem(raw,"x");const qty=raw.stackSize||1;
@@ -823,3 +854,49 @@ async function initAccount(){
 
 
 /* ================= QOL: recaps, level timing, alerts, sales, notes, sync, stream ================= */
+
+/* ---------------- PoE 1 / PoE 2 ---------------- */
+// One app for both games. The desktop app switches by itself when the other game's Client.txt gets new lines
+// (Settings → "Switch automatically"); the toggle in the top bar switches by hand. In PoE 2 mode the price check,
+// trade links and leagues use PoE 2's trade site and poe.ninja's PoE 2 prices, and pages built on PoE 1 data are hidden.
+const POE1_ONLY_TABS=["shop","progress","trees","buildtools","campaign","maps","atlas","league","craft","craftlab","filter"];
+const curGame=()=>((DESK?(LIVE.cfg&&LIVE.cfg.game):S.game)==="poe2"?"poe2":"poe1");
+const isP2=()=>curGame()==="poe2";
+const gameShort=g=>g==="poe2"?"PoE 2":"PoE 1";
+// trade site addresses for the game in use
+const tradeBase=()=>isP2()?"https://www.pathofexile.com/trade2/search/poe2":"https://www.pathofexile.com/trade/search";
+const tradeApi=()=>isP2()?"https://www.pathofexile.com/api/trade2":"https://www.pathofexile.com/api/trade";
+const tradeSearchApi=lg=>`${tradeApi()}/search/${isP2()?"poe2/":""}${encodeURIComponent(lg)}`;
+function applyGameMode(){
+  const g=curGame(),p2=g==="poe2";
+  document.documentElement.dataset.game=g;
+  POE1_ONLY_TABS.forEach(t=>{const b=tabBtn(t);if(b)b.hidden=p2});
+  // a section with nothing left to show hides its button
+  document.querySelectorAll("#groups [data-group]").forEach(b=>{const any=[...document.querySelectorAll(`#tabs button[data-g="${b.dataset.group}"]`)].some(t=>!t.hidden);b.hidden=!any});
+  document.querySelectorAll("#gameSwitch [data-game]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.game===g)));
+  const n=$("p2Note");if(n)n.hidden=!p2;
+  if(!tabVisible(CUR_TAB))showTab("home");else syncNav();
+  showGameLabel();
+}
+async function chooseGame(g,quiet){
+  g=g==="poe2"?"poe2":"poe1";
+  if(g===curGame())return;
+  if(DESK&&DESK.setConfig){LIVE.cfg=await DESK.setConfig({game:g});if(LIVE.cfg.league){S.league=LIVE.cfg.league}}
+  else{const by=S.leagueByGame=S.leagueByGame||{};by[curGame()]=S.league||null;S.game=g;S.league=by[g]||(g==="poe2"?"Standard":null)}
+  save();applyGameMode();renderAll();
+  if(!quiet)toast(`Now set up for ${g==="poe2"?"Path of Exile 2":"Path of Exile"}${S.league?` · ${S.league}`:""}`);
+}
+function onGameChanged(x){
+  if(!x||!x.game)return;
+  const was=curGame();
+  LIVE.cfg=Object.assign(LIVE.cfg||{},{game:x.game});
+  if(x.league){LIVE.cfg.league=x.league;S.league=x.league}
+  save();
+  if(was!==x.game){applyGameMode();renderAll();if(x.why==="log")toast(`${x.game==="poe2"?"Path of Exile 2":"Path of Exile"} started: switched to ${gameShort(x.game)}`)}
+  else{showGameLabel();renderDesktop()}
+}
+function bindGameSwitch(){
+  document.querySelectorAll("#gameSwitch [data-game]").forEach(b=>b.onclick=()=>chooseGame(b.dataset.game));
+  if(DESK&&DESK.onGameChanged)DESK.onGameChanged(onGameChanged);
+  applyGameMode();
+}

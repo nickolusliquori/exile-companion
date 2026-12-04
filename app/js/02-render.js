@@ -428,7 +428,7 @@ function modWant(text){
   if(nums.length===1&&+nums[0]>=4){const v=+nums[0];const min=v>=20?Math.floor(v*0.8/5)*5:Math.floor(v*0.8);return {prio,want:`aim for ${min}+ (guide: ${v})`}}
   return {prio,want:""};
 }
-function tradeUrl(q){const lg=encodeURIComponent(S.league||"Covens of Umbra");return `https://www.pathofexile.com/trade/search/${lg}?q=${encodeURIComponent(JSON.stringify({query:{...q,status:{option:"online"}}}))}`}
+function tradeUrl(q){const lg=encodeURIComponent(S.league||(isP2()?"Standard":"Covens of Umbra"));return `${tradeBase()}/${lg}?q=${encodeURIComponent(JSON.stringify({query:{...q,status:{option:"online"}}}))}`}
 function gemTags(g){
   const t=[];
   if(/^Awakened/i.test(g.name)) t.push(["Awakened · late upgrade","warn"]);

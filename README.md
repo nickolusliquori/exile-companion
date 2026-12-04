@@ -2,7 +2,7 @@
 
 <h1 align="center">Exile Companion</h1>
 
-<p align="center"><b>A free companion app for Path of Exile 3.30 on Windows.</b><br>
+<p align="center"><b>A free companion app for Path of Exile 3.30 and Path of Exile 2 on Windows.</b><br>
 Follow your build guide, level faster, map smarter, price-check and trade, craft with real odds and edit your loot filter, all in one place.</p>
 
 <p align="center"><a href="https://github.com/nickolusliquori/exile-companion/releases/latest"><b>Download the latest version</b></a> · <a href="CHANGELOG.md">What's new</a> · <a href="#how-it-follows-gggs-rules">GGG rules</a> · <a href="#roadmap">Roadmap</a> · <a href="SECURITY.md">Security</a></p>
@@ -25,6 +25,8 @@ You import the **build guide you're following** (your goal) and **your character
 - **Crafting and build tools:** every mod that can roll on a base with real odds, an emulator and simulator, timeless and cluster jewel helpers and gem levelling profit.
 - **Loot filter:** a FilterBlade-style editor for your NeverSink filter.
 - **Extras:** an in-app browser (also pinnable over the game), a YouTube/Twitch mini player, "now playing" controls, three themes and a phone-friendly web version.
+
+- **Path of Exile 2:** a PoE 1 / PoE 2 switch in the top bar. The app switches by itself to the game you launch. In PoE 2 mode the price check, trade whispers, stash highlight, chat scanner, overlay, phone screen and Twitch use PoE 2's trade site and poe.ninja's PoE 2 prices (in exalted orbs). Build, campaign, atlas, crafting and filter pages are PoE 1 only for now.
 
 The app **reads** your game log and, only when you press a hotkey, the clipboard. It **never** presses keys, clicks, reads game memory or touches game files. See [How it follows GGG's rules](#how-it-follows-gggs-rules).
 
@@ -57,7 +59,7 @@ A two-minute **setup wizard** walks you through:
 
 1. **Your goal build:** paste the Path of Building code or pobb.in link from your guide.
 2. **Your current character:** the same, from Path of Building's "Import from website", or skip and use live character sync later.
-3. **The game log:** the app finds `Client.txt` for you.
+3. **The game log:** the app finds `Client.txt` for you (PoE 1's and PoE 2's, if you have both).
 4. **The overlay and price check:** press the overlay hotkey to confirm it works, then try a price check (Ctrl+C on an item, then Ctrl+D).
 
 No build yet? The first step links to guide sites (Maxroll, Mobalytics, poe.ninja) and explains where to find the Path of Building code, or you can choose **Just leveling for now**: the campaign route, overlay, price checks and maps all work without a build.
@@ -185,6 +187,8 @@ Shipped so far: the loot filter editor (1.8), in-app browser (1.9), trading tool
 | Version | Feature |
 |---|---|
 | Pending GGG | **Sign in with your GGG account (OAuth)** to replace the POESESSID, and upload edited loot filters straight to your account, once GGG issues a client ID. |
+| 1.43 | **Path of Building for PoE 2:** build numbers for price-checked PoE 2 items, a PoE 2 build slot and the upgrade finder on PoE 2's trade site. |
+| After PoE 2 1.0 (Dec 11) | Check everything against the new league's data: leagues, item text, trade stats, poe.ninja and Path of Building. |
 | Next | Ideas welcome: open a feature request on GitHub or use Settings → Report a problem.|
 
 Not planned: anything that sends input to the game (auto-typed whispers, chat macros, auto-setting stash notes), reads game memory, or watches the screen or clipboard in the background.
