@@ -568,7 +568,7 @@ async function check(text){
     (item.rarity==="rare"||item.rarity==="unique"||item.rarity==="magic")?upgradeCheck(item).catch(()=>null):null]).then(([ex,up])=>{if(!live())return;EXTRA=ex;UPG=up;if(LAST_STATE)render(LAST_STATE)});
   if(!P2()&&D&&D.pobCompare&&(item.rarity==="rare"||item.rarity==="unique"||item.rarity==="magic")){PBX={loading:true};
     D.pobCompare(text).then(r=>{if(!live())return;PBX=r&&!r.skip&&!r.off?r:null;if(LAST_STATE)render(LAST_STATE)}).catch(()=>{if(live()){PBX=null;if(LAST_STATE)render(LAST_STATE)}})}
-  if(!league){const l=await D.detectLeague();if(!live())return;league=l;$("foot").textContent=`League: ${league||"unknown"} · Esc closes`}
+  if(!league){const l=await D.detectLeague();if(!live())return;league=l;$("foot").textContent=footLeague()}
   if(!league){R({status:"Couldn't detect the league. Set it on the Desktop tab of the companion.",statusCls:"err"});return}
   try{await loadRates()}catch(e){}
   if(!live())return;
@@ -632,7 +632,8 @@ async function check(text){
 
 $("close").onclick=()=>D&&D.closePrice();
 document.addEventListener("keydown",e=>{if(e.key==="Escape")D&&D.closePrice()});
-function setWait(sec){const f=$("foot");if(!f)return;f.dataset.wait=sec?"1":"";if(sec)f.textContent=`Waiting about ${sec}s for the trade site's rate limit… · Esc closes`;else if(f.textContent.startsWith("Waiting"))f.textContent=`League: ${league||"unknown"} · Esc closes`}
+function setWait(sec){const f=$("foot");if(!f)return;f.dataset.wait=sec?"1":"";if(sec)f.textContent=`Waiting about ${sec}s for the trade site's rate limit… · Esc closes`;else if(f.textContent.startsWith("Waiting"))f.textContent=footLeague()}
+const footLeague=()=>`${P2()?"PoE2 · ":""}League: ${league||"unknown"} · Esc closes`;
 function footNote(msg){const f=$("foot");if(f)f.textContent=msg+" · Esc closes"}
 if(D){D.onPriceItem(({text,league:l,reused,game})=>{const g2=game==="poe2"?"poe2":"poe1";if(g2!==GAME){GAME=g2;statIndex=null;statLoose=null;CUR_TEXT=null;league=null}if(l)league=l;
   if(text===CUR_TEXT&&(reused||Date.now()-CUR_AT<60e3)){footNote(reused?"No new item copied: hover an item, press Ctrl+C, then Ctrl+D":"Same item as before (prices from a moment ago)");return}
