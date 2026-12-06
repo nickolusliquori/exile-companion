@@ -2,6 +2,16 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.48.0] - 2026-12-06
+
+### Added
+- **Overlays follow the game window:** the overlay moves with the Path of Exile window and keeps its place relative to it. All overlays (overlay, price window, stash grid, cheat sheet, alerts) step aside when you alt-tab to another program and come back when the game is in front again. The app only asks Windows which window is in front and where it is; it doesn't read anything from the game. Turn it off under Desktop tools → Overlay → Immersive mode.
+- **Hover to click:** hover a button, tab or search on the overlay and you can click it right away, without the click-mode hotkey. Everywhere else, clicks still go through to the game.
+- **In-game alerts:** trade requests, a buyer arriving, search-watch hits and chat matches slide in at the top of the game window in the game's style, with a button where it helps (e.g. copy whisper). They fade out by themselves and stay while you hover them. While you're not in the game they come as Windows notifications. Choose "always over the game" or "Windows notifications" in Desktop tools → Overlay, and try it with **Show a test alert**.
+
+### Fixed
+- **Price cache:** GitHub ran the "hourly" price job only every 6–9 hours, so prices fell back to asking poe.ninja directly. Each run now refreshes the prices every hour for about 6 hours. If the copy is ever older than 3 hours and poe.ninja can't be reached, the app uses the older copy (up to a day) instead of showing no prices.
+
 ## [1.47.0] - 2026-12-06
 
 ### Added
