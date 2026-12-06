@@ -825,7 +825,9 @@ async function fromPriceCache(url) {
   let hit = priceFiles.get(raw);
   if (!hit || Date.now() - hit.t > 10 * 60e3) {
     try {
-      const res = await fetch(raw, { headers: { "User-Agent": userAgent(), Accept: "application/json" } });
+      let res = await fetch(raw, { headers: { "User-Agent": userAgent(), Accept: "application/json" } });
+      // the hourly job replaces the branch in one push; a file can be missing for a moment while that happens
+      if (res.status === 404) { await new Promise((r) => setTimeout(r, 1500)); res = await fetch(raw, { headers: { "User-Agent": userAgent(), Accept: "application/json" } }); }
       hit = { t: Date.now(), json: res.ok ? await res.json() : null };
     } catch (e) { hit = { t: Date.now() - 9 * 60e3, json: null }; } // offline: try again in a minute
     priceFiles.set(raw, hit);

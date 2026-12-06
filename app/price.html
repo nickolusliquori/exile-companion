@@ -311,7 +311,10 @@ async function loadExchange(nl,types){
   }
 }
 async function loadRates2(nl){
-  await loadExchange(nl,["Currency","Fragments","Runes","Essences","SoulCores","Delirium","Breach","Ritual","Expedition","Abyss","Idols","UncutGems","LineageSupportGems"]);
+  const types=["Currency","Fragments","Runes","Essences","SoulCores","Delirium","Breach","Ritual","Expedition","Abyss","Idols","UncutGems","LineageSupportGems"];
+  await loadExchange(nl,types);
+  // the currency list is what turns listing prices into exalted orbs: if it didn't load, try it once more
+  if(!rates.exalted||!rates.__ex||!rates.__ex.Currency){await new Promise(r=>setTimeout(r,1500));await loadExchange(nl,["Currency"])}
   rates.chaos=1;
   return rates;
 }
@@ -847,7 +850,10 @@ async function check(text){
   if(!league){const l=await D.detectLeague();if(!live())return;league=l;$("foot").textContent=footLeague()}
   if(!league){R({status:"Couldn't detect the league. Set it on the Desktop tab of the companion.",statusCls:"err"});return}
   try{await loadRates()}catch(e){}
+  // no prices at all (poe.ninja unreachable): don't keep the empty set, so the next check asks again
+  const noRates=!rates||Object.keys(rates).filter(k=>!k.startsWith("__")).length<3;
   if(!live())return;
+  if(noRates)setTimeout(()=>{if(rates&&Object.keys(rates).filter(k=>!k.startsWith("__")).length<3)rates=null},0);
   await Promise.race([side,new Promise(r=>setTimeout(r,400))]);if(!live())return;
   F=null;MODS=null;NINJA_V=null;SR=null;OPEN_ROW=null;BASE_NOTE="";BULK_NOTE="";SPARK=null;
   if(INFO){await infoView(g);return}
