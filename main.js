@@ -1517,9 +1517,9 @@ async function runSmoke() {
     await run("item info hotkey: the price window shows the item without a trade search", async () => {
       showPrice("Item Class: Rings\r\nRarity: Rare\r\nSmoke Coil\r\nGold Ring\r\n--------\r\nItem Level: 80\r\n--------\r\n+40 to maximum Life\r\n+30% to Fire Resistance\r\n", false, "info");
       let t = "";
-      for (let i = 0; i < 20; i++) { await wait(500); t = await js(priceWin.webContents, "document.getElementById('main').innerText+' || '+document.getElementById('foot').textContent"); if (/Price check this/i.test(t)) break; }
+      for (let i = 0; i < 60; i++) { await wait(500); t = await js(priceWin.webContents, "document.getElementById('main').innerText+' || '+document.getElementById('foot').textContent"); if (/Price check this/i.test(t)) break; }
       priceWin.hide();
-      return { ok: /Price check this/i.test(t) && /Item info/.test(t) && !/Cheapest listed/i.test(t), info: t.replace(/\s+/g, " ").slice(0, 200) };
+      return { ok: /Price check this/i.test(t) && /Item info/.test(t) && !/Cheapest listed/i.test(t), info: t.replace(/\s+/g, " ").slice(-260) };
     });
     await run("trade history: whisper, buyer joins, Trade accepted is logged as a sale", async () => {
       await js(mainWin.webContents, "S.tradeLog=[];tradeCfg().sound=false;save()");

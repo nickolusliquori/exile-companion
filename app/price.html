@@ -894,7 +894,7 @@ async function check(text){
 $("close").onclick=()=>D&&D.closePrice();
 document.addEventListener("keydown",e=>{if(e.key==="Escape")D&&D.closePrice()});
 function setWait(sec){const f=$("foot");if(!f)return;f.dataset.wait=sec?"1":"";if(sec)f.textContent=`Waiting about ${sec}s for the trade site's rate limit… · Esc closes`;else if(f.textContent.startsWith("Waiting"))f.textContent=footLeague()}
-const footLeague=()=>`${P2()?"PoE2 · ":""}League: ${league||"unknown"} · Esc closes`;
+const footLeague=()=>`${INFO?"Item info (no trade search) · ":""}${P2()?"PoE2 · ":""}League: ${league||"unknown"} · Esc closes`;
 function footNote(msg){const f=$("foot");if(f)f.textContent=msg+" · Esc closes"}
 function showPin(on){const p=$("pin");if(p){p.setAttribute("aria-pressed",String(!!on));p.classList.toggle("on",!!on)}}
 if(D&&D.pricePin)$("pin").onclick=async()=>{const r=await D.pricePin($("pin").getAttribute("aria-pressed")!=="true");showPin(r&&r.pinned)};else{const p=$("pin");if(p)p.hidden=true}
