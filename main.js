@@ -71,6 +71,7 @@ const DEFAULTS = {
   interactHotkey: "Ctrl+Shift+I", // make overlay clickable / click-through
   copyHotkey: "Ctrl+Shift+F",     // copy the overlay's current search string
   wikiHotkey: "Ctrl+Alt+W",       // open the wiki page for the item you last copied
+  infoHotkey: "Ctrl+Alt+D",       // item info: tiers, value, Path of Building and links, without a trade search
   pageHotkey: "Ctrl+Shift+P",     // next overlay page
   widgetHotkey: "Ctrl+Shift+Space", // overlay Tools page (stash searches, stopwatch, notes) in click mode
   cheatHotkey: "Ctrl+Shift+H",    // show / cycle / hide cheat sheets
@@ -249,7 +250,7 @@ function rememberItem(text) {
   clipHistory.length = Math.min(clipHistory.length, 20);
   sendMain("clip:history", clipHistory.map(({ title, rarity, at }) => ({ title, rarity, at })));
 }
-function showPrice(text, reused) {
+function showPrice(text, reused, mode) {
   if (!priceWin) createPrice();
   sizePrice();
   lastPriceText = text;
@@ -260,7 +261,7 @@ function showPrice(text, reused) {
   const x = Math.min(Math.max(wa.x, pt.x + 24), wa.x + wa.width - w);
   const y = Math.min(Math.max(wa.y, pt.y - 60), wa.y + wa.height - h);
   priceWin.setPosition(Math.round(x), Math.round(y));
-  const send = () => priceWin.webContents.send("price:item", { text, league: cfg.league, game: cfg.game, reused: !!reused, pinned: pricePinned, autoHide: cfg.priceAutoHide !== false, account: (cfg.accountName || "") });
+  const send = () => priceWin.webContents.send("price:item", { text, league: cfg.league, game: cfg.game, reused: !!reused, mode: mode === "info" ? "info" : "price", pinned: pricePinned, autoHide: cfg.priceAutoHide !== false, account: (cfg.accountName || "") });
   if (priceWin.webContents.isLoading()) priceWin.webContents.once("did-finish-load", send); else send();
   priceWin.showInactive();
   priceStartWatch(pt);
@@ -297,6 +298,11 @@ function registerHotkeys() {
   bind(cfg.mediaHotkey, () => toggleMedia(), "media player");
   bind(cfg.mediaPlayHotkey, () => mediaPlayPause(), "play / pause");
   bind(cfg.mediaClickHotkey, () => setMediaClickThrough(!mediaClickThrough), "media click-through");
+  bind(cfg.infoHotkey, async () => {
+    const txt = await clipRead();
+    if (isItemText(txt)) showPrice(txt, false, "info"); else if (lastPriceText) showPrice(lastPriceText, true, "info");
+    else overlayWin && overlayWin.webContents.send("overlay:toast", "Hover an item in game and press Ctrl+C first");
+  }, "item info");
   bind(cfg.priceHotkey, async () => {
     const txt = await clipRead();
     if (isItemText(txt)) showPrice(txt); else if (lastPriceText) showPrice(lastPriceText, true);
@@ -311,7 +317,7 @@ function wikiUrlFor(text) {
   const rarity = lines[ri].slice(7).trim().toLowerCase();
   const a = lines[ri + 1], b = lines[ri + 2] && lines[ri + 2] !== "--------" ? lines[ri + 2] : null;
   const name = rarity === "unique" || rarity === "gem" || rarity === "currency" || rarity === "divination card" ? a : rarity === "rare" ? b || a : a;
-  return name ? "https://www.poewiki.net/wiki/" + encodeURIComponent(name.replace(/^(Superior|Synthesised) /, "").replace(/ /g, "_")) : null;
+  return name ? (cfg.game === "poe2" ? "https://www.poe2wiki.net/wiki/" : "https://www.poewiki.net/wiki/") + encodeURIComponent(name.replace(/^(Superior|Synthesised) /, "").replace(/ /g, "_")) : null;
 }
 
 /* ---------------- stream page for OBS (local only) ---------------- */
@@ -897,7 +903,7 @@ ipcMain.handle("cfg:set", (e, patch) => {
   if (patch && "game" in patch) { patch = { ...patch }; const g = patch.game; delete patch.game; if (g !== cfg.game) setGame(g, "chosen"); }
   const before = { ...cfg };
   cfg = { ...cfg, ...patch }; saveCfg();
-  if (["priceHotkey", "overlayHotkey", "interactHotkey", "copyHotkey", "wikiHotkey", "pageHotkey", "widgetHotkey", "cheatHotkey", "pinHotkey", "mediaHotkey", "mediaPlayHotkey", "mediaClickHotkey", "stashHotkey"].some((k) => before[k] !== cfg[k])) registerHotkeys();
+  if (["priceHotkey", "infoHotkey", "overlayHotkey", "interactHotkey", "copyHotkey", "wikiHotkey", "pageHotkey", "widgetHotkey", "cheatHotkey", "pinHotkey", "mediaHotkey", "mediaPlayHotkey", "mediaClickHotkey", "stashHotkey"].some((k) => before[k] !== cfg[k])) registerHotkeys();
   if (mediaWin && before.mediaOpacity !== cfg.mediaOpacity) mediaWin.setOpacity(Math.min(1, Math.max(0.3, +cfg.mediaOpacity || 1)));
   if (before.nowPlaying !== cfg.nowPlaying) { if (cfg.nowPlaying === false) { mediaBridge.stop(); broadcastNow({ off: true }); } else pollNow(); }
   if (pinWin && before.pinOpacity !== cfg.pinOpacity) pinWin.setOpacity(Math.min(1, Math.max(0.4, +cfg.pinOpacity || 1)));
@@ -1507,6 +1513,13 @@ async function runSmoke() {
       fs.appendFileSync(f, `${t} 2 ab [DEBUG Client 1] Generating level 1 area "1_1_1" with seed 1\r\n${t} 3 ab [INFO Client 1] : You have entered The Twilight Strand.\r\n`);
       for (let i = 0; i < 20; i++) { await wait(500); const z = await js(mainWin.webContents, "LIVE.zone&&LIVE.zone.id"); if (z === "1_1_1") return { info: "zone 1_1_1 seen" }; }
       return { ok: false, info: "the zone never arrived" };
+    });
+    await run("item info hotkey: the price window shows the item without a trade search", async () => {
+      showPrice("Item Class: Rings\r\nRarity: Rare\r\nSmoke Coil\r\nGold Ring\r\n--------\r\nItem Level: 80\r\n--------\r\n+40 to maximum Life\r\n+30% to Fire Resistance\r\n", false, "info");
+      let t = "";
+      for (let i = 0; i < 20; i++) { await wait(500); t = await js(priceWin.webContents, "document.getElementById('main').innerText+' || '+document.getElementById('foot').textContent"); if (/Price check this/i.test(t)) break; }
+      priceWin.hide();
+      return { ok: /Price check this/i.test(t) && /Item info/.test(t) && !/Cheapest listed/i.test(t), info: t.replace(/\s+/g, " ").slice(0, 200) };
     });
     await run("trade history: whisper, buyer joins, Trade accepted is logged as a sale", async () => {
       await js(mainWin.webContents, "S.tradeLog=[];tradeCfg().sound=false;save()");

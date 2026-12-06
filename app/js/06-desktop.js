@@ -6,11 +6,16 @@ const DESK=window.exileDesktop||null;
 const LIVE={zone:null,map:null,status:null,cfg:null,overlayVisible:true,interactive:false,refreshAt:0,warn:null,detected:null};
 const isMapId=id=>/^Map/i.test(id)&&!/hideout/i.test(id);
 const isCampId=id=>/^\d_\d{1,2}_/.test(id)&&(AREAS[id]?AREAS[id][1]<=10:true);
-function xpInfo(pl,al){
+// zone level and experience: PoE 1's formula (monsters above level 70 count as a lower "effective" level);
+// PoE 2 shows the level gap only, as its formula differs and isn't published the same way
+function xpInfo(pl,al,p2){
   if(!pl||!al) return null;
-  const safe=3+Math.floor(pl/16), diff=Math.max(0,Math.abs(pl-al)-safe);
+  const safe=3+Math.floor(pl/16);
+  if(p2){const gap=pl-al,off=Math.abs(gap)>safe;return {pct:null,cls:off?"warn":"good",label:off?`Area ${al}: ${Math.abs(gap)} levels ${gap>0?"below":"above"} you`:`Area ${al}: right level`}}
+  const eff=al>70?-0.03*al*al+5.17*al-144.9:al;
+  const diff=Math.max(0,Math.abs(pl-eff)-safe);
   const pct=Math.round(Math.pow((pl+5)/(pl+5+Math.pow(diff,2.5)),1.5)*100);
-  return {pct,cls:pct>=99?"good":pct>=70?"warn":"bad",label:pct>=99?"Full XP":`XP ${pct}%: you're ${pl>al?"over":"under"}levelled here`};
+  return {pct,cls:pct>=99?"good":pct>=70?"warn":"bad",label:pct>=99?`Area ${al}: full XP`:`Area ${al}: XP ${pct}% (you're ${pl>eff?"over":"under"}levelled)`};
 }
 const keyName=a=>String(a||"").replace(/CommandOrControl|CmdOrCtrl/g,"Ctrl").replace(/\+/g,"+");
 function onLiveEvents(evs){
@@ -66,7 +71,7 @@ function buildOverlayPayload(){
   else if(z&&LIVE.map&&!isTownOrHideout(z.id)) mode="maps";
   else mode=campaignDone?"maps":"campaign";
   const eta=nextLevelEta();
-  const p={mode,zone:z?{name:z.name,lvl:z.lvl,id:z.id}:null,char:{name:S.logInfo&&S.logInfo.name,level:lvl},xp:z&&z.lvl&&mode==="campaign"?xpInfo(lvl,z.lvl):null,eta:eta&&lvl<100?eta.left:null};
+  const p={mode,zone:z?{name:z.name,lvl:z.lvl,id:z.id}:null,char:{name:S.logInfo&&S.logInfo.name,level:lvl},xp:z&&z.lvl&&!isTownOrHideout(z.id)?xpInfo(lvl,z.lvl,typeof isP2==="function"&&isP2()):null,eta:eta&&lvl<100?eta.left:null};
   p.pages=overlayPages();
   p.trades=TRADES.filter(t=>Date.now()-t.t<20*60e3).slice(0,3).map(t=>({name:t.name,item:t.item,price:`${t.amount} ${t.currency}`,where:t.tab?`"${t.tab}" left ${t.left}, top ${t.top}`:"",joined:t.joined,cmds:tradeCmds(t)}));
   const c=LIVE.cfg||{};

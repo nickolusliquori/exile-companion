@@ -2,6 +2,24 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.46.0] - 2026-12-06
+
+### Added
+- **Item info hotkey (Ctrl+Alt+D, after Ctrl+C):** the price window shows the item without searching the trade site:
+  - its mods (with tiers when you copy with Ctrl+Alt+C) and the crafting panel (PoE 1)
+  - poe.ninja's value and 7-day chart for uniques, currency and cards
+  - Path of Building numbers and the map/waystone check
+  - links to the wiki, poedb and Craft of Exile
+  - **Price check this** runs the normal price check.
+  Change the key under Settings → General → Hotkeys.
+- **PoE 2 waystone check:** price-checking a waystone marks common dangerous mods (lower max resistances, less recovery, Temporal Chains and other curses, extra elemental or chaos damage, extra projectiles, monster crits and more) and shows rarity, pack size and waystone chance. Click a mod to mark it yourself, warning → danger → clear. PoE 2 marks are kept apart from PoE 1's.
+- **PoE 2 waystone search** (Economy → Trading in PoE 2 mode): tick mods to avoid, set minimum rarity, pack size and waystone chance, or add your own words, then copy a stash search that hides the bad waystones. It counts against the game's 250-character limit.
+- **Zone level and XP everywhere:** the overlay shows the area level in maps and in PoE 2 too, not just in the campaign. PoE 1 shows your XP % (monsters above level 70 count at their lower effective level); PoE 2 shows how many levels the area is above or below you.
+
+### Fixed
+- The wiki hotkey opens the PoE 2 wiki in PoE 2 mode.
+- Waystones and maps no longer get an item-level filter chip.
+
 ## [1.45.0] - 2026-12-06
 
 ### Added

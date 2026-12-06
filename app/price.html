@@ -228,28 +228,39 @@ function craftHtml(it){
 /* ---------- map checker ----------
    Mods you mark here (warning / danger) are remembered by their wording, for every map. Your build's avoid list
    (from the Maps page) counts as danger too. */
-const MARK_KEY="ec330.mapMarks";
+const MARK_KEY_BASE="ec330.mapMarks";
+const MARK_KEY_FOR=()=>MARK_KEY_BASE+(P2()?".poe2":"");
+// PoE 2 waystone mods that are dangerous for most builds (danger) or worth a look (warn). Matched by a piece of the text,
+// so they still fit when numbers change; your own marks (click a mod) take priority. Checked again after PoE 2 1.0.
+const W2_AVOID=[["maximum player resistances","Lower max resistances","danger"],["less recovery","Less life/ES recovery","danger"],["reduced recovery","Less life/ES recovery","danger"],
+  ["temporal chains","Temporal Chains curse","danger"],["enfeeble","Enfeeble curse","warn"],["elemental weakness","Elemental Weakness curse","warn"],["cursed with","Players are cursed","warn"],
+  ["extra fire","Extra fire damage","warn"],["extra cold","Extra cold damage","warn"],["extra lightning","Extra lightning damage","warn"],["extra chaos","Extra chaos damage","warn"],
+  ["additional projectile","More monster projectiles","warn"],["chain","Monster skills chain","warn"],["break armour","Monsters break armour","warn"],
+  ["critical hit chance","Monster crits","warn"],["critical damage bonus","Monster crit damage","warn"],["accuracy","Monster accuracy","warn"],
+  ["chance to poison","Monsters poison","warn"],["chance to bleed","Monsters cause bleeding","warn"],["patches of","Burning, chilled or shocked ground","warn"],
+  ["reduced flask","Fewer flask charges","warn"],["reduced charm","Fewer charm charges","warn"],["energy shield","Monsters have extra energy shield","warn"],["stun buildup","Monster stun buildup","warn"]];
 const markOf=t=>String(t).toLowerCase().replace(/\d+(\.\d+)?/g,"#").replace(/\s+/g," ").trim();
-function getMarks(){try{return JSON.parse(localStorage.getItem(MARK_KEY)||"{}")||{}}catch(e){return {}}}
-function setMark(t,v){const m=getMarks();const k=markOf(t);if(v)m[k]={v,text:t,at:Date.now()};else delete m[k];try{localStorage.setItem(MARK_KEY,JSON.stringify(m))}catch(e){}}
+function getMarks(){try{return JSON.parse(localStorage.getItem(MARK_KEY_FOR())||"{}")||{}}catch(e){return {}}}
+function setMark(t,v){const m=getMarks();const k=markOf(t);if(v)m[k]={v,text:t,at:Date.now()};else delete m[k];try{localStorage.setItem(MARK_KEY_FOR(),JSON.stringify(m))}catch(e){}}
 function mapVerdict(lines,avoid,marks){
   const rows=lines.map(t=>{const a=avoid.find(x=>x.frag&&t.toLowerCase().includes(x.frag.toLowerCase()));const mk=marks[markOf(t)];
-    return {t,level:mk?mk.v:a?"danger":null,why:a?a.label:null,own:!!mk}});
+    return {t,level:mk?mk.v:a?(a.level||"danger"):null,why:a?a.label:null,own:!!mk}});
   const d=rows.filter(r=>r.level==="danger").length,w=rows.filter(r=>r.level==="warn").length;
   return {rows,danger:d,warn:w,verdict:d?["Reroll it","bad"]:w?["Careful","warn"]:null};
 }
 async function mapHtml(it){
-  if(it.cls!=="Maps") return "";
-  const gear=D.getGear?await D.getGear():null;
-  const avoid=(gear&&gear.avoid)||[];
+  const way=P2()&&/^Waystones?$/.test(it.cls);
+  if(it.cls!=="Maps"&&!way) return "";
+  const gear=!way&&D.getGear?await D.getGear():null;
+  const avoid=way?W2_AVOID.map(([frag,label,level])=>({frag,label,level})):(gear&&gear.avoid)||[];
   const lines=[...it.implicits,...it.mods].filter(m=>m.kind!=="implicit").map(m=>m.text);
   const v=mapVerdict(lines,avoid,getMarks());
   const verdict=v.verdict||(it.rarity==="normal"?["Roll it first","warn"]:["Run it","good"]);
-  const props=Object.entries(it.props).filter(([k])=>/Quantity|Rarity|Pack Size|Atlas|Scarab|Thread|Currency|Maps|Monster|Delirious|Divination|Quality/i.test(k));
-  return `<div class="up mapbox"><div class="row" style="justify-content:space-between;align-items:center"><h3>Map check${it.mapTier?` · T${it.mapTier}`:""}</h3><span class="pill ${verdict[1]}">${verdict[0]}</span></div>
+  const props=Object.entries(it.props).filter(([k])=>/Quantity|Rarity|Pack Size|Atlas|Scarab|Thread|Currency|Maps|Monster|Delirious|Divination|Quality|Waystone|Experience/i.test(k));
+  return `<div class="up mapbox"><div class="row" style="justify-content:space-between;align-items:center"><h3>${way?"Waystone":"Map"} check${it.mapTier?` · T${it.mapTier}`:""}</h3><span class="pill ${verdict[1]}">${verdict[0]}</span></div>
     ${props.length?`<div class="deltas">${props.map(([k,val])=>`<span class="pos">${/^\d/.test(String(val))?"+":""}${esc(String(val))}% ${esc(k)}</span>`).join("")}</div>`:""}
     <div class="mapmods">${v.rows.map((r,i)=>`<button class="mm ${r.level||""}" data-mm="${i}" title="Click to mark: warning, then danger, then clear">${r.level==="danger"?"⛔":r.level==="warn"?"⚠":"·"} ${esc(r.t)}${r.why&&!r.own?` <i>(${esc(r.why)})</i>`:""}</button>`).join("")}</div>
-    <p class="status" style="margin:0;font-size:11px">${lines.length} mods${it.corrupted?" · corrupted":""}. Click a mod to mark it for every map (warning → danger → clear). Your build's avoid list comes from the Maps page.</p></div>`;
+    <p class="status" style="margin:0;font-size:11px">${lines.length} mods${it.corrupted?" · corrupted":""}. Click a mod to mark it for every ${way?"waystone":"map"} (warning → danger → clear). ${way?"Common dangerous waystone mods are marked for you; your own marks win.":"Your build's avoid list comes from the Maps page."}</p></div>`;
 }
 function bindMapMods(it){
   document.querySelectorAll("[data-mm]").forEach(b=>b.onclick=async()=>{
@@ -561,7 +572,7 @@ function defaultsFor(it){
   if(it.rarity==="unique")f.name=true;
   f.base="type";
   f.rarity=it.rarity==="unique"?null:(it.rarity==="rare"||it.rarity==="magic")?"nonunique":it.rarity==="normal"?"normal":null;
-  if(it.ilvl&&/^(rare|magic|normal)$/.test(it.rarity))f.ilvl={on:it.rarity==="normal",min:it.ilvl};
+  if(it.ilvl&&!it.mapTier&&/^(rare|magic|normal)$/.test(it.rarity))f.ilvl={on:it.rarity==="normal",min:it.ilvl};
   if(it.quality&&/^(rare|magic|normal|unique|gem)$/.test(it.rarity))f.quality={on:it.rarity==="gem",min:it.quality};
   if(it.rarity==="gem"&&it.gemLevel)f.gem={on:true,min:it.gemLevel};
   if(it.mapTier)f.tier={on:true,min:it.mapTier};
@@ -678,6 +689,7 @@ function render(state){
   if(state.ninja!=null)h+=`<div class="est"><div class="stat"><div class="k">poe.ninja value</div><div class="v">${cur(state.ninja*(item.stack||1))}</div></div><div class="stat"><div class="k">${item.stack>1?"Each":"In divines"}</div><div class="v">${item.stack>1?cur(state.ninja):(rates&&rates.divine?(state.ninja/rates.divine).toFixed(2):"–")}</div></div></div>`;
   if(TREND!=null||SPARK)h+=`<div class="trendrow">${sparkSvg(SPARK)}${TREND!=null?trendTxt(TREND):""}</div>`;
   if(state.sum)h+=`<div class="est"><div class="stat"><div class="k">Cheapest listed</div><div class="v">${cur(state.sum.min)}</div></div><div class="stat"><div class="k">Typical (low 5)</div><div class="v">${cur(state.sum.typical)}</div></div></div>`;
+  if(state.info)h+=infoHtml();
   if(state.bulk!==undefined||state.exchange)h+=tradeOptsHtml(true);
   else if(F)h+=chipsHtml()+tradeOptsHtml(false);
   if(state.mods)h+=modsHtml(state);
@@ -694,6 +706,8 @@ function render(state){
   $("poedb").onclick=()=>D.openExternal((P2()?"https://poe2db.tw/us/search?q=":"https://poedb.tw/us/search?q=")+encodeURIComponent(item.rarity==="unique"||item.rarity==="gem"||item.rarity==="divination card"?item.name:item.base));
   const cb=$("craft");if(cb)cb.onclick=()=>D.toCraft({base:item.base,ilvl:item.ilvl,flags:item.flags||[],mods:item.mods.map(m=>({text:m.text,crafted:m.kind==="crafted"}))});
   bindMapMods(item);
+  const ip=$("infoPrice");if(ip)ip.onclick=()=>{INFO=false;check(CUR_TEXT)};
+  const ic=$("infoCoe");if(ic)ic.onclick=()=>D.openExternal(P2()?"https://www.craftofexile.com/?game=poe2":"https://www.craftofexile.com/");
   const ox=$("openEx");if(ox)ox.onclick=()=>D.openExternal(EXCHANGE_WEB(league)+(state.bulk&&state.bulk.id?"/"+state.bulk.id:""));
   bindFilters(state);
   const ag=$("again");if(ag)ag.onclick=()=>runSearch(false);
@@ -788,6 +802,29 @@ async function runBulk(){
 const UNIQUE_TYPE2=c=>/Ring|Amulet|Belt/i.test(c)?"UniqueAccessories":/Flask/i.test(c)?"UniqueFlasks":/Charm/i.test(c)?"UniqueCharms":/Jewel/i.test(c)?"UniqueJewels":/Relic/i.test(c)?"UniqueSanctumRelics":/Tablet/i.test(c)?"UniqueTablets":/Body Armour|Helmet|Gloves|Boots|Shield|Buckler|Focus|Quiver/i.test(c)?"UniqueArmours":"UniqueWeapons";
 const UNIQUE_TYPE=c=>P2()?UNIQUE_TYPE2(c):/Ring|Amulet|Belt/i.test(c)?"UniqueAccessory":/Flask/i.test(c)?"UniqueFlask":/Jewel/i.test(c)?"UniqueJewel":/Map/i.test(c)?"UniqueMap":/Body Armour|Helmet|Gloves|Boots|Shield|Quiver/i.test(c)?"UniqueArmour":"UniqueWeapon";
 
+/* ---------- item info (its own hotkey, like Awakened's Alt+D): everything about the item without a trade search ---------- */
+let INFO=false;
+async function infoView(g){
+  try{
+    if(item.rarity==="unique"){const lines=await ninjaItem(UNIQUE_TYPE(item.cls));const cand=lines.filter(l=>l.name===item.name&&(!l.baseType||l.baseType===item.base));
+      const pick=cand.find(l=>(l.links||0)===(item.links>=5?item.links:0)&&!!l.corrupted===item.corrupted)||cand.find(l=>(l.links||0)===(item.links>=5?item.links:0))||cand[0];
+      NINJA_V=pick?pick.chaosValue:null;SPARK=sparkOf(pick);TREND=SPARK&&SPARK.ch!=null?SPARK.ch:null}
+    else if(item.rarity==="currency"||item.rarity==="divination card"||/Stackable Currency|Fragment|Omen|Socketable|Rune|Soul Core|Essence|Catalyst|Scarab|Tattoo|Oil|Fossil|Resonator|Delirium|Splinter|Uncut/i.test(item.cls)){
+      if(!P2())await loadExchange(await ninjaLeague(),EX1);
+      NINJA_V=item.name==="Chaos Orb"&&!P2()?1:(rates&&rates.__names?rates.__names[item.name]??null:null);SPARK=rates&&rates.__spark?rates.__spark[item.name]||null:null;TREND=SPARK&&SPARK.ch!=null?SPARK.ch:null}
+  }catch(e){}
+  renderIf(g,{info:true,ninja:NINJA_V});
+}
+function infoHtml(){
+  const kinds=[...(item.implicits||[]),...(item.mods||[])];
+  const craftShown=!P2()&&item.advanced&&EXTRA&&/Crafting/.test(EXTRA);
+  const tierOf=t=>{const n=s=>String(s).toLowerCase().replace(/\s+/g," ").trim();const c=(item.craft||[]).find(c=>c.lines.some(l=>n(l.text)===n(t)));return c};
+  return `<div class="up"><h3>Item</h3>
+    <div class="small muted">${[item.cls,item.ilvl?`item level ${item.ilvl}`:"",item.quality?`quality ${item.quality}%`:"",item.links>=2&&!P2()?`${item.links}-link`:"",item.sockets&&P2()?`${item.sockets} socket${item.sockets>1?"s":""}`:"",item.corrupted?"corrupted":"",item.unid?"unidentified":""].filter(Boolean).map(esc).join(" · ")}</div>
+    ${kinds.length&&!craftShown?`<div style="display:grid;gap:2px;margin-top:4px">${kinds.map(m=>{const c=tierOf(m.text);return `<div class="small">${c&&c.tier?`<span class="tier${c.tier===1?" t1":c.tier<=3?" t2":""}">${c.kind==="prefix"?"P":c.kind==="suffix"?"S":""}${c.tier}</span>`:""}${esc(m.text)}${m.kind!=="explicit"?` <i class="muted">(${esc(m.kind)})</i>`:""}</div>`}).join("")}</div>`:""}
+    ${item.advanced||!kinds.length?"":`<p class="small muted" style="margin:4px 0 0">Copy with <b>Ctrl+Alt+C</b> to see each mod's tier and roll.</p>`}</div>
+    <div class="row"><button class="b p" id="infoPrice">Price check this</button><button class="b sm" id="infoCoe">Craft of Exile</button></div>`;
+}
 let CUR_TEXT="",CUR_AT=0;
 async function check(text){
   const g=++GEN,live=()=>g===GEN,R=st=>renderIf(g,st);
@@ -800,9 +837,10 @@ async function check(text){
   $("nm").className="nm "+cls;$("hdr").className="h-"+(item.rarity==="divination card"?"divination":item.rarity);$("nm").textContent=item.name||"Unknown item";
   $("base").textContent=[item.base!==item.name?item.base:"",item.cls,item.ilvl?`ilvl ${item.ilvl}`:"",item.gemLevel?`level ${item.gemLevel}/${item.quality}%`:"",item.mapTier?`tier ${item.mapTier}`:"",item.stack>1?`stack ${item.stack}`:"",item.corrupted?"corrupted":""].filter(Boolean).join(" · ");
   $("foot").textContent=`${P2()?"PoE2 · ":""}League: ${league||"detecting…"} · Esc closes`;
-  R({status:"Checking prices…"});
+  R({status:INFO?"":"Checking prices…"});
+  if(INFO)$("foot").textContent=`Item info (no trade search) · ${P2()?"PoE2 · ":""}League: ${league||"detecting…"} · Esc closes`;
   // map marks, crafting links and the upgrade check run alongside, not in front of, the price
-  const side=P2()?Promise.resolve():Promise.all([mapHtml(item).then(h=>h+craftHtml(item)).catch(()=>""),
+  const side=P2()?mapHtml(item).catch(()=>"").then(h=>{if(!live())return;EXTRA=h;if(LAST_STATE)render(LAST_STATE)}):Promise.all([mapHtml(item).then(h=>h+craftHtml(item)).catch(()=>""),
     (item.rarity==="rare"||item.rarity==="unique"||item.rarity==="magic")?upgradeCheck(item).catch(()=>null):null]).then(([ex,up])=>{if(!live())return;EXTRA=ex;UPG=up;if(LAST_STATE)render(LAST_STATE)});
   if(D&&D.pobCompare&&(item.rarity==="rare"||item.rarity==="unique"||item.rarity==="magic")){PBX={loading:true};
     D.pobCompare(text).then(r=>{if(!live())return;PBX=r&&!r.skip&&!r.off?r:null;if(LAST_STATE)render(LAST_STATE)}).catch(()=>{if(live()){PBX=null;if(LAST_STATE)render(LAST_STATE)}})}
@@ -812,6 +850,7 @@ async function check(text){
   if(!live())return;
   await Promise.race([side,new Promise(r=>setTimeout(r,400))]);if(!live())return;
   F=null;MODS=null;NINJA_V=null;SR=null;OPEN_ROW=null;BASE_NOTE="";BULK_NOTE="";SPARK=null;
+  if(INFO){await infoView(g);return}
   OPTS.pct=1-PC.range/100;OPTS.pseudo=OPTS.pseudo||false;
   try{
     // currency and other stackables trade in bulk: poe.ninja's rate plus who is selling on the bulk exchange
@@ -860,7 +899,7 @@ function footNote(msg){const f=$("foot");if(f)f.textContent=msg+" · Esc closes"
 function showPin(on){const p=$("pin");if(p){p.setAttribute("aria-pressed",String(!!on));p.classList.toggle("on",!!on)}}
 if(D&&D.pricePin)$("pin").onclick=async()=>{const r=await D.pricePin($("pin").getAttribute("aria-pressed")!=="true");showPin(r&&r.pinned)};else{const p=$("pin");if(p)p.hidden=true}
 if(D&&D.onPriceNote)D.onPriceNote(m=>footNote(String(m||"")));
-if(D){D.onPriceItem(({text,league:l,reused,game,pinned,account})=>{showPin(pinned);if(account)ACCOUNT=account;const g2=game==="poe2"?"poe2":"poe1";if(g2!==GAME){GAME=g2;statIndex=null;statLoose=null;CUR_TEXT=null;league=null}if(l)league=l;
+if(D){D.onPriceItem(({text,league:l,reused,game,pinned,account,mode})=>{showPin(pinned);if(account)ACCOUNT=account;const wantInfo=mode==="info";if(wantInfo!==INFO){INFO=wantInfo;CUR_TEXT=null}const g2=game==="poe2"?"poe2":"poe1";if(g2!==GAME){GAME=g2;statIndex=null;statLoose=null;CUR_TEXT=null;league=null}if(l)league=l;
   if(text===CUR_TEXT&&(reused||Date.now()-CUR_AT<60e3)){footNote(reused?"No new item copied: hover an item, press Ctrl+C, then Ctrl+D":"Same item as before (prices from a moment ago)");return}
   check(text)})}
 window.__parseItem=parseItem; // for testing

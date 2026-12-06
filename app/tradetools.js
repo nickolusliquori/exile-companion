@@ -29,6 +29,39 @@ function avoidTokens(chosen,all){
   }
   return {tokens:picked,missed:[...left]};
 }
+/* ---------- PoE 2 waystone search: highlight the waystones to run in your stash (no input to the game: you paste it) ---------- */
+// [piece of the mod text used in the search, label] — short pieces that only match that mod
+const W2_MODS=[["temporal","Players cursed with Temporal Chains"],["enfeeb","Players cursed with Enfeeble"],["elemental weak","Players cursed with Elemental Weakness"],
+  ["maximum player res","Lower maximum player resistances"],["less recov","Less life and energy shield recovery"],["extra fire","Monsters deal extra fire damage"],
+  ["extra cold","Monsters deal extra cold damage"],["extra light","Monsters deal extra lightning damage"],["extra chaos","Monsters deal extra chaos damage"],
+  ["additional proj","Monsters fire additional projectiles"],["chain","Monster skills chain"],["break armour","Monsters break armour"],
+  ["critical hit ch","Monsters have increased critical hit chance"],["accuracy","Monsters have increased accuracy"],["to poison","Monsters poison on hit"],
+  ["to bleed","Monsters cause bleeding"],["patches of","Burning, chilled or shocked ground"],["reduced flask","Fewer flask charges gained"],
+  ["maximum energy sh","Monsters gain extra energy shield"],["stun buil","Monsters have more stun buildup"]];
+const W2_PROPS=[["rar","Item rarity","rity: \\+"],["pack","Monster pack size","size: \\+"],["way","Waystone drop chance","ance: \\+"]];
+function renderWaystone(){
+  const el=document.getElementById("ttWay");if(!el)return;
+  const st=S.waySearch||(S.waySearch={avoid:[],min:{},custom:""});
+  const parts=[];const av=[...st.avoid.map(i=>(W2_MODS[i]||[])[0]).filter(Boolean),...String(st.custom||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean)];
+  if(av.length)parts.push(`"!${av.join("|")}"`);
+  W2_PROPS.forEach(([k,,re])=>{const n=+st.min[k];if(n>0)parts.push(`"${re}${geq(n)}%"`)});
+  const out=parts.join(" ");
+  el.innerHTML=`<h2>Waystone search</h2>
+    <p class="small" style="margin:0">Tick the waystone mods you won't run and set the minimums you want, then paste the search into your stash. Waystones with those mods are hidden; the rest light up.</p>
+    <input id="wsOut" readonly value="${esc2(out)}" placeholder="Nothing selected yet" style="width:100%;font-family:ui-monospace,monospace" aria-label="Stash search">
+    <div class="row"><button class="btn primary small" id="wsCopy"${out?"":" disabled"}>Copy search</button><span class="small muted">${out.length}/250 characters</span><button class="btn ghost small" id="wsClear">Clear</button></div>
+    <div class="row">${W2_PROPS.map(([k,l])=>`<label class="small" style="display:grid;gap:2px">${l} at least<input type="number" min="0" data-wsm="${k}" value="${esc2(st.min[k]??"")}" placeholder="any" style="width:110px"></label>`).join("")}</div>
+    <details open class="small"><summary style="cursor:pointer"><b>Mods to avoid</b> (${st.avoid.length} ticked)</summary>
+      <div style="display:grid;gap:3px;margin-top:6px">${W2_MODS.map(([f,l],i)=>`<label class="row" style="gap:6px"><input type="checkbox" data-wsa="${i}"${st.avoid.includes(i)?" checked":""}> ${esc2(l)}</label>`).join("")}</div></details>
+    <label class="small" for="wsCustom">More words to avoid (comma-separated, any part of a mod)</label><input id="wsCustom" value="${esc2(st.custom||"")}" placeholder="e.g. reflect, ignite">
+    <p class="small muted" style="margin:0">Mod wording can change with patches (PoE 2 1.0 arrives Dec 11). If a search stops matching, untick it or type a word from the mod instead.</p>`;
+  const save2=()=>{save();renderWaystone()};
+  el.querySelectorAll("[data-wsa]").forEach(c=>c.onchange=()=>{const i=+c.dataset.wsa;st.avoid=c.checked?[...new Set([...st.avoid,i])]:st.avoid.filter(x=>x!==i);save2()});
+  el.querySelectorAll("[data-wsm]").forEach(c=>c.onchange=()=>{st.min[c.dataset.wsm]=c.value===""?null:Math.max(0,+c.value);save2()});
+  document.getElementById("wsCustom").onchange=e=>{st.custom=e.target.value.slice(0,120);save2()};
+  document.getElementById("wsClear").onclick=()=>{S.waySearch={avoid:[],min:{},custom:""};save2()};
+  document.getElementById("wsCopy").onclick=()=>{if(out.length>250){toast("That search is over the game's 250-character limit. Untick a few mods.");return}if(DESK&&DESK.copy)DESK.copy(out);else navigator.clipboard&&navigator.clipboard.writeText(out);toast("Copied. Paste it into your stash search with Ctrl+V.")};
+}
 // regex for "a whole number at least n"
 function geq(n){n=Math.max(0,Math.floor(n));if(!n)return "\\d+";const s=String(n),parts=[`\\d{${s.length+1},}`];
   for(let i=0;i<s.length;i++){const d=+s[i],pre=s.slice(0,i);if(i===s.length-1)parts.push(pre+(d===9?"9":`[${d}-9]`));else if(d<9)parts.push(pre+(d+1===9?"9":`[${d+1}-9]`)+"\\d".repeat(s.length-i-1))}
@@ -136,7 +169,9 @@ async function render(){
     root.innerHTML=`<div class="card hl"><h2>PoE 2 trading</h2>
       <p class="small" style="margin:0">Price checks (Ctrl+C then your price key), trade whispers in the overlay and the stash highlight all work in PoE 2 mode. The other tools on this page use PoE 1 data, so they're hidden here.</p>
       <div class="row"><button class="btn primary" data-p2link="https://www.pathofexile.com/trade2/search/poe2/${lg}">Trade site</button><button class="btn" data-p2link="https://www.pathofexile.com/trade2/exchange/poe2/${lg}">Currency exchange</button><button class="btn ghost" data-p2link="https://poe.ninja/poe2/economy">poe.ninja (PoE 2)</button></div></div>
+      <div class="card" id="ttWay"></div>
       <div class="card" id="ttSaved"></div>`;
+    renderWaystone();
     root.querySelectorAll("[data-p2link]").forEach(b=>b.onclick=()=>{const u=b.dataset.p2link;if(DESK&&DESK.openExternal)DESK.openExternal(u);else window.open(u,"_blank","noopener")});
     renderSaved();return;
   }
