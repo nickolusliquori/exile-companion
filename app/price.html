@@ -504,12 +504,20 @@ async function bulkSearch(name){
   let r=await post(url,body);setWait(0);
   if(g!==GEN)throw new Error(STALE);
   if(r.status===404&&P2()){url=`${API()}/exchange/${lg}`;r=await post(url,body)}
+  // PoE 2: most currency trades in the in-game Currency Exchange, so few online sellers list it here; then show everyone
+  let anyStatus=false;
+  if(r.status===200&&r.data&&!r.data.total){const w2=await tradeWaitMs(url);if(g!==GEN)throw new Error(STALE);if(w2<4000){if(w2>1500)setWait(Math.ceil(w2/1000));body.query.status.option="any";const r2=await post(url,body);setWait(0);if(g!==GEN)throw new Error(STALE);if(r2.status===200&&r2.data&&r2.data.total){r=r2;anyStatus=true}}}
   if(r.status===429)throw new Error(`The trade site is rate-limiting requests. Try again in ${r.retryAfter||10}s.`);
   if(r.status>=400||!r.data)throw new Error((r.data&&r.data.error&&r.data.error.message)||`Bulk exchange search failed (${r.status}).`);
   const res=r.data.result;const arr=Array.isArray(res)?res:Object.values(res||{});
-  const offers=arr.filter(Boolean).map(x=>{const L=x.listing||{},o=(L.offers||[])[0]||{},a=L.account||{};
-    return {pay:o.exchange&&o.exchange.amount,payCur:o.exchange&&o.exchange.currency,get:o.item&&o.item.amount,stock:o.item&&o.item.stock,seller:a.name||"",ign:a.lastCharacterName||"",online:onlineOf(a),indexed:L.indexed,whisper:L.whisper||"",mine:!!(ACCOUNT&&a.name===ACCOUNT)}}).filter(o=>o.pay&&o.get);
-  return {want,have,id:r.data.id,total:r.data.total||offers.length,offers};
+  // the whisper the trade site would copy: the listing's template filled with the item's and the payment's wording
+  const fill=(t,n)=>String(t||"").replace("{0}",n);
+  const offers=arr.filter(Boolean).map(x=>{const L=x.listing||{},o=(L.offers||[])[0]||{},a=L.account||{},ex=o.exchange||{},it=o.item||{};
+    const wh=L.whisper&&it.whisper&&ex.whisper?fill(L.whisper,fill(it.whisper,it.amount)).replace("{1}",fill(ex.whisper,ex.amount)):(L.whisper||"");
+    return {pay:ex.amount,payCur:ex.currency,get:it.amount,stock:it.stock,seller:a.name||"",ign:a.lastCharacterName||"",online:onlineOf(a),indexed:L.indexed,whisper:wh,mine:!!(ACCOUNT&&a.name===ACCOUNT)}}).filter(o=>o.pay&&o.get);
+  // online sellers first
+  offers.sort((x,y)=>(x.online==="offline")-(y.online==="offline")||x.pay/x.get-y.pay/y.get);
+  return {want,have,id:r.data.id,total:r.data.total||offers.length,offers,anyStatus};
 }
 /* ---------- 7-day price chart (poe.ninja) ---------- */
 let SPARK=null;
@@ -636,9 +644,10 @@ function listingsHtml(state){
 function bulkHtml(b){
   if(!b)return "";if(!b.offers.length)return `<p class="status warn" style="margin:0">Nobody online is selling this for ${esc(b.have)} right now.</p>`;
   const each=b.offers.map(o=>o.pay/o.get);
-  const best=each.filter((v,i)=>!b.offers[i].mine).sort((x,y)=>x-y)[0];
+  const best=each.filter((v,i)=>!b.offers[i].mine&&(b.anyStatus||b.offers[i].online!=="offline")).sort((x,y)=>x-y)[0]??each.filter((v,i)=>!b.offers[i].mine).sort((x,y)=>x-y)[0];
   const r=v=>String(v>=100?Math.round(v):+v.toFixed(v>=10?1:v>=1?2:3));
-  return `<div class="est"><div class="stat"><div class="k">Best ratio</div><div class="v">${best!=null?`${r(best)} ${esc(b.have)}`:"–"}</div></div><div class="stat"><div class="k">${best&&best<1?`Per 1 ${esc(b.have)}`:"Sellers online"}</div><div class="v">${best&&best<1?`${r(1/best)}`:b.total}</div></div></div>
+  const note=b.anyStatus?`<p class="status warn" style="margin:0">No online sellers on the trade site, so this includes offline ones (grey dot). ${P2()?"In PoE 2 most currency trades in the in-game Currency Exchange; poe.ninja's value above is the better guide.":""}</p>`:"";
+  return `${note}<div class="est"><div class="stat"><div class="k">Best ratio</div><div class="v">${best!=null?`${r(best)} ${esc(b.have)}`:"–"}</div></div><div class="stat"><div class="k">${best&&best<1?`Per 1 ${esc(b.have)}`:b.anyStatus?"Sellers":"Sellers online"}</div><div class="v">${best&&best<1?`${r(1/best)}`:b.total}</div></div></div>
     <table class="listings"><thead><tr><th>Each</th><th>Offer</th><th>Stock</th><th>Listed</th><th>Seller</th></tr></thead><tbody>${b.offers.slice(0,20).map((o,i)=>`<tr class="${o.mine?"mine":""}"><td>${r(o.pay/o.get)} ${esc(o.payCur||b.have)}</td><td class="muted">${esc(o.get)} for ${esc(o.pay)}</td><td>${o.stock??"–"}</td><td>${ago(o.indexed)}</td><td class="sel">${dot(o.online)}${sellerName(o)}${o.whisper?` <button class="b sm" data-bwh="${i}" title="Copy a whisper to buy">Whisper</button>`:""}</td></tr>`).join("")}</tbody></table>`;
 }
 function modReason(x){
