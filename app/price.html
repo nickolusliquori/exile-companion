@@ -445,12 +445,13 @@ function tradeExtras(query){
   return query;
 }
 /* ---------- trade search: search, then fetch 10 at a time ("Show more" fetches the next 10) ---------- */
-let SR=null;
+let SR=null,LAST_QUERY=null;
 const MAX_FETCH=50;
 async function tradeWaitMs(url){try{return D&&D.tradeWait?(+await D.tradeWait(url))||0:0}catch(e){return 0}}
 async function tradeSearch(query){
   const g=GEN;
   const body={query:{status:{option:PC[pcKey("listing")]||(P2()?"available":"online")},...tradeExtras(query)},sort:{price:"asc"}};
+  LAST_QUERY=JSON.parse(JSON.stringify(body));
   const surl=SEARCH_API(league);
   const w=await tradeWaitMs(surl);if(g!==GEN)throw new Error(STALE);
   if(w>1500)setWait(Math.ceil(w/1000));
@@ -680,7 +681,7 @@ function render(state){
   if(state.bulk!==undefined||state.exchange)h+=tradeOptsHtml(true);
   else if(F)h+=chipsHtml()+tradeOptsHtml(false);
   if(state.mods)h+=modsHtml(state);
-  if(F&&state.bulk===undefined&&!state.exchange)h+=`<div class="row"><button class="b" id="again">Search again</button>${lastSearchId?`<button class="b" id="open">Open on trade site</button>`:""}</div>`;
+  if(F&&state.bulk===undefined&&!state.exchange)h+=`<div class="row"><button class="b" id="again">Search again</button>${lastSearchId?`<button class="b" id="open">Open on trade site</button>`:""}${lastSearchId&&LAST_QUERY&&D&&D.watchSearch?`<button class="b" id="watch" title="Get an alert when new listings appear in this search">Watch</button>`:""}</div>`;
   if(state.status)h+=`<p class="status ${state.statusCls||""}">${esc(state.status)}</p>`;
   if(state.total!=null&&state.listings)h+=`<p class="status" style="margin:0">${state.total} listed${state.sum?divTxt(state.sum.typical):""}${SR&&SR.listings.length?` · showing ${SR.listings.length}`:""}</p>`;
   h+=listingsHtml(state);
@@ -696,6 +697,7 @@ function render(state){
   const ox=$("openEx");if(ox)ox.onclick=()=>D.openExternal(EXCHANGE_WEB(league)+(state.bulk&&state.bulk.id?"/"+state.bulk.id:""));
   bindFilters(state);
   const ag=$("again");if(ag)ag.onclick=()=>runSearch(false);
+  const wb=$("watch");if(wb)wb.onclick=()=>{D.watchSearch({name:item.name&&item.name!==item.base?`${item.name} (${item.base})`:item.base||item.name,game:GAME,league,query:LAST_QUERY.query,sort:LAST_QUERY.sort});wb.disabled=true;wb.textContent="Watching"};
   m.querySelectorAll("tr.lr").forEach(tr=>{const go=()=>{const i=+tr.dataset.row;OPEN_ROW=OPEN_ROW===i?null:i;render(state)};tr.onclick=e=>{if(!e.target.closest("button"))go()};tr.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}}});
   m.querySelectorAll("[data-wh]").forEach(b=>b.onclick=()=>{const l=state.listings[+b.dataset.wh];if(l&&D&&D.copy){D.copy(l.whisper);footNote("Whisper copied: paste it in game chat with Ctrl+V")}});
   m.querySelectorAll("[data-bwh]").forEach(b=>b.onclick=()=>{const o=state.bulk.offers[+b.dataset.bwh];if(o&&D&&D.copy){D.copy(o.whisper);footNote("Whisper copied: paste it in game chat with Ctrl+V")}});
@@ -857,6 +859,7 @@ const footLeague=()=>`${P2()?"PoE2 · ":""}League: ${league||"unknown"} · Esc c
 function footNote(msg){const f=$("foot");if(f)f.textContent=msg+" · Esc closes"}
 function showPin(on){const p=$("pin");if(p){p.setAttribute("aria-pressed",String(!!on));p.classList.toggle("on",!!on)}}
 if(D&&D.pricePin)$("pin").onclick=async()=>{const r=await D.pricePin($("pin").getAttribute("aria-pressed")!=="true");showPin(r&&r.pinned)};else{const p=$("pin");if(p)p.hidden=true}
+if(D&&D.onPriceNote)D.onPriceNote(m=>footNote(String(m||"")));
 if(D){D.onPriceItem(({text,league:l,reused,game,pinned,account})=>{showPin(pinned);if(account)ACCOUNT=account;const g2=game==="poe2"?"poe2":"poe1";if(g2!==GAME){GAME=g2;statIndex=null;statLoose=null;CUR_TEXT=null;league=null}if(l)league=l;
   if(text===CUR_TEXT&&(reused||Date.now()-CUR_AT<60e3)){footNote(reused?"No new item copied: hover an item, press Ctrl+C, then Ctrl+D":"Same item as before (prices from a moment ago)");return}
   check(text)})}

@@ -2,6 +2,23 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.45.0] - 2026-12-06
+
+### Added
+- **Trade history and profit** (Economy → Trading):
+  - Finished whisper trades are logged by themselves. A sale is logged when the game says "Trade accepted" after a buyer from your trade requests joins you; a purchase after you visit a seller you whispered.
+  - Shows sold, bought and net for today, 7 days or all time, your best sellers and the list of trades.
+  - Add or remove trades yourself, and export everything as CSV. PoE 1 sales worked out from stash snapshots are included (the separate Sales card is merged in).
+  - The overlay's Trades page shows today's totals.
+- **Search watch:** press **Watch** in a price check (or on a saved trade search) and the app re-runs that search every 3–30 minutes. You get an alert on the overlay, a Windows notification and a sound when new listings appear, with the newest item, its price and a copy-whisper button. Up to 5 searches. It's the normal trade search within GGG's rate limits (it waits when the limit is close), with no sign-in or live feed.
+- **Trade requests:**
+  - Sounds for new requests, with a different one for bulk offers and one when the buyer arrives, with their own volume.
+  - **Ignore** a player.
+  - **Mark sold** for trades the log can't see.
+
+### Changed
+- **Live trading moved to Economy → Trading:** trade requests, stash highlight, trade history, search watch, price alerts and the chat scanner, above the search tools, with "On this page" links. Desktop tools keeps the setup (game log, overlay, price check, Path of Building, streaming, phone).
+
 ## [1.44.0] - 2026-12-06
 
 ### Changed

@@ -45,8 +45,11 @@ contextBridge.exposeInMainWorld("exileDesktop", {
     finally { try { window.dispatchEvent(new CustomEvent("ec-busy", { detail: -1 })); } catch (e) { /* no page */ } }
   },
   onPriceItem: on("price:item"),
+  onPriceNote: on("price:note"),
   closePrice: () => ipcRenderer.send("price:close"),
   pricePin: (on) => ipcRenderer.invoke("price:pin", on),
+  watchSearch: (w) => ipcRenderer.send("watch:add", w),
+  onWatchAdd: on("watch:add"),
   priceAutoHide: (on) => ipcRenderer.invoke("price:autohide", on),
   testPrice: (text) => ipcRenderer.send("price:test", text),
   // account (GGG)

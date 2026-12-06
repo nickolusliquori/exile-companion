@@ -148,7 +148,7 @@ function pageHtml(){
       <section><h3>Stopwatch</h3><div class="sw"><b id="swT">${sw.text}</b><span class="np-c" style="display:flex"><button data-sw="go">${sw.running?"Pause":"Start"}</button><button data-sw="lap">Lap</button><button data-sw="reset">Reset</button></span></div>${sw.laps.length?`<p class="sub" style="margin:2px 0 0">${sw.laps.map((l,i)=>`#${i+1} ${l}`).join(" · ")}</p>`:""}</section>
       <section><h3>Notes</h3><textarea id="notes" rows="4" placeholder="Anything to remember: map plans, trades, crafts…">${esc(NOTES())}</textarea></section>`}
   if(page==="trades"){const t=P.trades||{};const tr=data.trades||[];
-    return (tr.length?"":'<p class="empty">No trade requests in the last 20 minutes.</p>')+(t.alerts&&t.alerts.length?`<section><h3>Price alerts hit</h3><ul>${t.alerts.map(a=>`<li>• ${esc(a)}</li>`).join("")}</ul></section>`:"")+(t.sold&&t.sold.length?`<section><h3>Recently sold</h3><ul>${t.sold.map(a=>`<li>• ${esc(a)}</li>`).join("")}</ul></section>`:"")}
+    return (tr.length?"":'<p class="empty">No trade requests in the last 20 minutes.</p>')+(t.alerts&&t.alerts.length?`<section><h3>Price alerts hit</h3><ul>${t.alerts.map(a=>`<li>• ${esc(a)}</li>`).join("")}</ul></section>`:"")+(t.today?`<section><h3>Today</h3><p style="margin:0">${esc(t.today)}</p></section>`:"")+(t.sold&&t.sold.length?`<section><h3>Recently sold</h3><ul>${t.sold.map(a=>`<li>• ${esc(a)}</li>`).join("")}</ul></section>`:"")}
   return null;
 }
 

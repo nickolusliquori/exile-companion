@@ -929,6 +929,13 @@ ipcMain.on("overlay:toggle", (e, v) => toggleOverlay(v));
 ipcMain.on("overlay:interactive", (e, v) => setOverlayInteractive(v));
 ipcMain.on("overlay:reset", () => { cfg.overlayBounds = null; saveCfg(); if (overlayWin) overlayWin.setBounds(defaultOverlayBounds()); });
 ipcMain.on("price:close", () => priceWin && priceWin.hide());
+// "Watch" in the price window: the main window keeps the watch list
+ipcMain.on("watch:add", (e, w) => {
+  if (!w || typeof w !== "object" || !w.query || typeof w.query !== "object") return;
+  const s = JSON.stringify(w.query); if (s.length > 20000) return;
+  sendMain("watch:add", { name: String(w.name || "").slice(0, 60), game: w.game === "poe2" ? "poe2" : "poe1", league: String(w.league || cfg.league || "").slice(0, 60), query: JSON.parse(s), sort: w.sort && typeof w.sort === "object" ? w.sort : { price: "asc" } });
+  if (priceWin && !priceWin.isDestroyed()) priceWin.webContents.send("price:note", "Watching this search: you'll get an alert when new listings appear.");
+});
 ipcMain.on("price:test", (e, text) => showPrice(text));
 ipcMain.on("clip:write", (e, t) => { ignoreClip(t); clipWrite(t); });
 ipcMain.handle("diag:get", () => {
@@ -1500,6 +1507,19 @@ async function runSmoke() {
       fs.appendFileSync(f, `${t} 2 ab [DEBUG Client 1] Generating level 1 area "1_1_1" with seed 1\r\n${t} 3 ab [INFO Client 1] : You have entered The Twilight Strand.\r\n`);
       for (let i = 0; i < 20; i++) { await wait(500); const z = await js(mainWin.webContents, "LIVE.zone&&LIVE.zone.id"); if (z === "1_1_1") return { info: "zone 1_1_1 seen" }; }
       return { ok: false, info: "the zone never arrived" };
+    });
+    await run("trade history: whisper, buyer joins, Trade accepted is logged as a sale", async () => {
+      await js(mainWin.webContents, "S.tradeLog=[];tradeCfg().sound=false;save()");
+      const d0 = new Date(), p2 = (n) => String(n).padStart(2, "0");
+      const T = `${d0.getFullYear()}/${p2(d0.getMonth() + 1)}/${p2(d0.getDate())} ${p2(d0.getHours())}:${p2(d0.getMinutes())}:0`;
+      fs.appendFileSync(cfg.logPath, `${T}1 5 ab [INFO Client 1] @From SmokeBuyer: Hi, I would like to buy your Smoke Ring Gold Ring listed for 7 chaos in Standard (stash tab "S"; position: left 2, top 3)\r\n`);
+      await wait(1200);
+      fs.appendFileSync(cfg.logPath, `${T}3 6 ab [INFO Client 1] : SmokeBuyer has joined the area.\r\n${T}6 7 ab [INFO Client 1] : Trade accepted.\r\n`);
+      let h = "";
+      for (let i = 0; i < 20; i++) { await wait(500); h = await js(mainWin.webContents, "JSON.stringify(tradeLog().map(x=>[x.kind,x.item,x.amount,x.currency,x.who]))"); if (/SmokeBuyer/.test(h)) break; }
+      const ui = await js(mainWin.webContents, "showTab('trading');renderHistory();$('deskHistory').innerText.slice(0,200)");
+      await js(mainWin.webContents, "S.tradeLog=[];save()");
+      return { ok: /\["sold","Smoke Ring Gold Ring",7,"chaos","SmokeBuyer"\]/.test(h) && /Trade history/i.test(ui), info: h + " · " + ui.replace(/\s+/g, " ").slice(0, 120) };
     });
     await run("chat scanner: a trade chat line with a keyword is caught", async () => {
       await js(mainWin.webContents, "Object.assign(chatCfg(),{on:true,words:['smoketestword'],ch:{trade:true},overlay:false,notify:false,sound:false,hits:[]});save()");

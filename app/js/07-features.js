@@ -115,6 +115,8 @@ function recordSales(listed,P){
 }
 function renderSales(){
   const el=$("acctSales");if(!el) return;
+  // sales now show in Economy → Trading → Trade history, together with whisper trades
+  el.hidden=true;if(typeof renderHistory==="function")renderHistory();return;
   const s=(S.sales||[]).slice().reverse();
   const sum=ms=>s.filter(x=>Date.now()-x.t<ms).reduce((a,x)=>a+(x.chaos||0),0);
   el.innerHTML=`<h2>Sales</h2>
@@ -707,7 +709,7 @@ function overlayPages(){
       ...(typeof LEVEL_RX!=="undefined"?LEVEL_RX.map(([l,x])=>({name:l,text:x})):[]),
       {name:"Chaos recipe pieces",text:'"rarity: rare" "item level: (6\\d|7[0-4])"'},{name:"Regal recipe pieces",text:'"rarity: rare" "item level: (7[5-9]|8\\d)"'},{name:"Unidentified rares",text:'"rarity: rare" unidentified'}].slice(0,24)};
     pages.session={goal:goalState(),maps:maps.length,mapMs:ms,div:ms>60000&&profit?profit/(ms/3.6e6)/S.divine:null,profit,net:S.netLatest&&S.netLatest.div?S.netLatest.total/S.netLatest.div:null,sales:(S.sales||[]).filter(x=>Date.now()-x.t<86400e3).reduce((a,x)=>a+(x.chaos||0),0),recap:live?recapLine(live):null};
-    pages.trades={alerts:Object.values(S.watch||{}).filter(w=>w.last!=null&&w.last<=w.target).map(w=>`${w.name}: ${fmt(w.last)}c (≤ ${fmt(w.target)}c)`),sold:(S.sales||[]).slice(-3).reverse().map(x=>`${x.name}: ${x.amount} ${x.cur}`)};
+    pages.trades={alerts:Object.values(S.watch||{}).filter(w=>w.last!=null&&w.last<=w.target).map(w=>`${w.name}: ${fmt(w.last)}c (≤ ${fmt(w.target)}c)`),sold:(typeof allTrades==="function"?allTrades(typeof curGame==="function"?curGame():"poe1").filter(x=>x.kind==="sold").slice(0,3).map(x=>`${x.item}: ${x.amount} ${x.currency}`):[]),today:(typeof tradeTotals==="function"?(()=>{const T=tradeTotals(Date.now()-864e5,typeof curGame==="function"?curGame():"poe1");return T.n?`${T.ns} sold · ${T.nb} bought · net ${fmt(T.net)}c`:""})():"")};
   }catch(e){console.error(e)}
   return pages;
 }

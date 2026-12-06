@@ -26,6 +26,7 @@ You import the **build guide you're following** (your goal) and **your character
 - **Loot filter:** a FilterBlade-style editor for your NeverSink filter.
 - **Extras:** an in-app browser (also pinnable over the game), a YouTube/Twitch mini player, "now playing" controls, three themes and a phone-friendly web version.
 
+- **Trading:** trade requests with stash highlight, quick replies, sounds and an ignore list; **trade history and profit** logged from your game log (CSV export); **search watch** alerts when new listings appear in a saved search; price alerts and a chat scanner.
 - **Path of Exile 2:** a PoE 1 / PoE 2 switch in the top bar. The app switches by itself to the game you launch. In PoE 2 mode the price check, trade whispers, stash highlight, chat scanner, overlay, phone screen and Twitch use PoE 2's trade site and poe.ninja's PoE 2 prices (in exalted orbs). Your PoE 2 build gets its own Build page with **Path of Building for PoE 2** numbers in the price check and a PoE 2 upgrade finder. Campaign, atlas, crafting and filter pages are PoE 1 only for now.
 
 The app **reads** your game log and, only when you press a hotkey, the clipboard. It **never** presses keys, clicks, reads game memory or touches game files. See [How it follows GGG's rules](#how-it-follows-gggs-rules).

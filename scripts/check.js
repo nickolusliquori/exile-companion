@@ -67,7 +67,13 @@ try {
   assert.strictEqual(chats.map((c) => c.ch + ":" + c.name).join(","), "trade:Seller_1,global:Talker,party:Partyguy,guild:Guildie,local:LocalDude", "chat channels: " + JSON.stringify(chats));
   assert.strictEqual(chats[0].text, "WTS Mageblood 150 div");
   assert(ev.some((e) => e.type === "whisper" && e.name === "Buyer") && ev.some((e) => e.type === "system"), "whispers and system lines unchanged");
-  ok("chat lines: trade, global, party, guild and local chat; debug lines aren't chat");
+  const td = parseEvents([T + "[INFO Client 9] : Trade accepted.", T + "[INFO Client 9] : Trade cancelled.", T + "[INFO Client 9] : Buyer has joined the area."].join("\n"));
+  assert(td[0].type === "tradeDone" && td[1].type === "tradeCancel" && td[2].type === "join", "trade window results: " + JSON.stringify(td));
+  // trade history: a sale is the buyer who joined, then Trade accepted; a purchase follows a seller you met
+  const d6 = fs.readFileSync(path.join(root, "app", "js", "06-desktop.js"), "utf8");
+  assert(/function onTradeAccepted\(at\)/.test(d6) && /e\.type==="tradeDone"/.test(d6) && /function watchTick\(\)/.test(d6) && /setInterval\(watchTick,45e3\)/.test(d6), "trade history and search watch are wired");
+  assert(/tradeWait\(url\)[^;]*;if\(w>2000\)return/.test(d6), "search watch waits for room under the rate limit");
+  ok("chat lines: trade, global, party, guild and local chat; debug lines aren't chat; trade accepted/cancelled");
 } catch (e) { fail("chat lines: " + e.message); }
 
 try {

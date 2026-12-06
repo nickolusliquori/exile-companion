@@ -157,6 +157,7 @@ function renderDesktop(){
 async function initDesktop(){
   if(!DESK) return;
   $("deskTabBtn").hidden=false;if(DESK.mediaToggle)$("mediaTabBtn").hidden=false;syncNav();
+  {const lt=$("liveTrading");if(lt)lt.hidden=false}
   LIVE.cfg=await DESK.getConfig();
   LIVE.overlayVisible=LIVE.cfg.overlayVisible!==false;
   if(LIVE.cfg.league){S.league=LIVE.cfg.league;save()}
@@ -655,11 +656,17 @@ function renderChatCard(){
   const cl=$("chClear");if(cl)cl.onclick=()=>{const prev=c.hits;c.hits=[];save();renderChatCard();toast("Matches cleared.",()=>{c.hits=prev;save();renderChatCard()})};
 }
 function onTradeEvents(evs){
-  let changed=false;
+  let changed=false;const tc=tradeCfg();
   for(const e of evs){
-    if(e.type==="whisper"&&e.trade&&e.dir==="in"){TRADES.unshift({name:e.name,t:e.t,...e.trade,dir:"in",joined:false,state:"new"});changed=true}
+    if(e.type==="whisper"&&e.trade&&e.dir==="in"){
+      if(tc.ignore.some(n=>n.toLowerCase()===String(e.name).toLowerCase()))continue;
+      TRADES.unshift({name:e.name,t:e.t,...e.trade,dir:"in",joined:false,state:"new"});changed=true;
+      if(tc.sound)SND.cue(e.trade.bulk?"bulk":"trade",tc.vol)}
     else if(e.type==="whisper"&&e.trade&&e.dir==="out"){if(!BUYS.some(x=>x.name===e.name&&x.item===e.trade.item&&Date.now()-x.t<10*60e3)){BUYS.unshift({name:e.name,t:e.t,...e.trade,dir:"out"});changed=true}}
-    else if(e.type==="join"){const tr=TRADES.find(x=>x.name===e.name&&Date.now()-x.t<30*60e3);if(tr){tr.joined=true;changed=true;if(S.stashAuto!==false&&STASH_ST.calibrated&&tr.tab&&tr.left)stashShow(tr,true);DESK.notify({kind:"trades",title:`${e.name} is here`,body:`Buyer for ${tr.item} joined your area.`})}}
+    else if(e.type==="join"){const tr=TRADES.find(x=>x.name===e.name&&Date.now()-x.t<30*60e3);if(tr){tr.joined=true;tr.joinedAt=e.t||Date.now();changed=true;if(tc.sound)SND.cue("arrive",tc.vol);if(S.stashAuto!==false&&STASH_ST.calibrated&&tr.tab&&tr.left)stashShow(tr,true);DESK.notify({kind:"trades",title:`${e.name} is here`,body:`Buyer for ${tr.item} joined your area.`})}
+      else{const b=BUYS.find(x=>x.name===e.name&&Date.now()-x.t<30*60e3);if(b){b.met=e.t||Date.now();changed=true}}}
+    else if(e.type==="leave"){const b=BUYS.find(x=>x.name===e.name&&x.met);if(b)b.leftAt=e.t||Date.now()}
+    else if(e.type==="tradeDone"){if(onTradeAccepted(e.t||Date.now()))changed=true}
   }
   TRADES.splice(12);BUYS.splice(8);
   if(changed){renderTrades();publishOverlay();if(DESK&&typeof ninjaPrices==="function")ninjaPrices(false).then(P=>{[...TRADES,...BUYS].forEach(t=>{if(t.hint===undefined)t.hint=fairHint(t,P)});renderTrades()}).catch(()=>{})}
@@ -703,7 +710,7 @@ if(DESK&&DESK.stashStatus){
 function tradeLi(t,i,list){return `<li class="sg"><div class="row" style="justify-content:space-between"><b>${esc(t.name)}</b>${t.joined?'<span class="pill good">in your area</span>':`<span class="muted">${new Date(t.t).toLocaleTimeString()}</span>`}</div>
   <div>${esc(t.item)} · <b>${esc(t.amount)} ${esc(t.currency)}</b>${t.tab?` <span class="muted">· "${esc(t.tab)}" left ${t.left}, top ${t.top}</span>`:""}</div>
   ${t.hint?`<div class="small" style="color:var(--${t.hint.cls==="bad"?"bad":t.hint.cls==="warn"?"warn":t.hint.cls==="good"?"good":"muted"})">${esc(t.hint.text)}</div>`:""}
-  <div class="row" style="margin-top:4px">${tradeCmds(t).map(([l,c],j)=>`<button class="btn ghost small" data-tc="${list}:${i}:${j}" title="${esc(c)}">${esc(l)}</button>`).join("")}${list==="in"&&t.tab&&t.left?`<button class="btn small" data-tsh="${i}" title="Outline it on the stash grid over the game (${esc(keyName((LIVE.cfg&&LIVE.cfg.stashHotkey)||"Ctrl+Shift+G"))})">Show in stash</button>`:""}<button class="btn ghost small" data-tx="${list}:${i}">Dismiss</button></div></li>`}
+  <div class="row" style="margin-top:4px">${tradeCmds(t).map(([l,c],j)=>`<button class="btn ghost small" data-tc="${list}:${i}:${j}" title="${esc(c)}">${esc(l)}</button>`).join("")}${list==="in"&&t.tab&&t.left?`<button class="btn small" data-tsh="${i}" title="Outline it on the stash grid over the game (${esc(keyName((LIVE.cfg&&LIVE.cfg.stashHotkey)||"Ctrl+Shift+G"))})">Show in stash</button>`:""}${list==="in"&&!t.logged?`<button class="btn ghost small" data-tsold="${i}" title="Log it in your trade history now">Mark sold</button>`:""}${list==="in"?`<button class="btn ghost small" data-tig="${i}" title="Hide trade requests from ${esc(t.name)}">Ignore</button>`:""}<button class="btn ghost small" data-tx="${list}:${i}">Dismiss</button></div></li>`}
 function renderTrades(){
   renderStashCard();renderChatCard();
   const el=$("deskTrades");if(!el) return;
@@ -714,7 +721,11 @@ function renderTrades(){
     <p class="small muted" style="margin:0">Buttons copy the command; paste it in game chat with Enter, Ctrl+V, Enter. The app never sends anything for you. Price hints compare with poe.ninja where it has a price.</p>
     <details class="small"><summary style="cursor:pointer">Quick replies</summary>
       <div class="rep-list">${reps.map((r,i)=>`<div class="row" style="flex-wrap:nowrap"><input type="text" value="${esc(r.l)}" data-repl="${i}" aria-label="Button label" style="width:110px"><input type="text" value="${esc(r.t)}" data-rept="${i}" aria-label="Message" style="flex:1"><button class="btn ghost small" data-repx="${i}" aria-label="Remove">✕</button></div>`).join("")}</div>
-      <div class="row"><button class="btn ghost small" id="repAdd">Add reply</button><span class="muted">Use {name}, {item} and {price} in the message.</span></div></details>`;
+      <div class="row"><button class="btn ghost small" id="repAdd">Add reply</button><span class="muted">Use {name}, {item} and {price} in the message.</span></div></details>
+    <details class="small"><summary style="cursor:pointer">Sounds and ignored players</summary>
+      <label class="row"><input type="checkbox" id="tsSnd"${tradeCfg().sound?" checked":""}> Play a sound for new requests (a different one for bulk) and when a buyer arrives</label>
+      <div class="vol small"><label for="tsVol">Volume</label><input type="range" id="tsVol" min="0" max="100" step="5" value="${Math.round(tradeCfg().vol*100)}"><button class="btn ghost small" id="tsTest">Test</button></div>
+      ${tradeCfg().ignore.length?`<p style="margin:0">Ignoring: ${tradeCfg().ignore.map((n,i)=>`${esc(n)} <button class="btn ghost small" data-tun="${i}" aria-label="Stop ignoring ${esc(n)}">×</button>`).join(" ")}</p>`:'<p class="muted" style="margin:0">Nobody ignored. Use Ignore on a request to hide that player\'s requests.</p>'}</details>`;
   const listOf=k=>k==="out"?BUYS:TRADES;
   el.querySelectorAll("[data-tsh]").forEach(b=>b.onclick=()=>stashShow(TRADES[+b.dataset.tsh]));
   el.querySelectorAll("[data-tc]").forEach(b=>b.onclick=()=>{const [k,i,j]=b.dataset.tc.split(":");const t=listOf(k)[+i];DESK.copy(tradeCmds(t)[+j][1]);b.textContent="Copied"});
@@ -724,6 +735,12 @@ function renderTrades(){
   el.querySelectorAll("[data-rept]").forEach(x=>x.onchange=()=>setReps(r=>{r[+x.dataset.rept].t=x.value.slice(0,240)}));
   el.querySelectorAll("[data-repx]").forEach(x=>x.onclick=()=>{setReps(r=>r.splice(+x.dataset.repx,1));renderTrades();el.querySelector("details").open=true});
   $("repAdd").onclick=()=>{setReps(r=>r.push({l:"Reply",t:"@{name} "}));renderTrades();el.querySelector("details").open=true};
+  const tc=tradeCfg();
+  $("tsSnd").onchange=e=>{tc.sound=e.target.checked;save()};$("tsVol").onchange=e=>{tc.vol=(+e.target.value||0)/100;save()};$("tsTest").onclick=()=>SND.cue("trade",tc.vol);
+  el.querySelectorAll("[data-tsold]").forEach(b=>b.onclick=()=>{const t=TRADES[+b.dataset.tsold];if(!t)return;t.logged=true;t.state="sold";logTrade("sold",t);renderTrades();renderHistory();toast(`Logged: ${t.item} sold.`)});
+  el.querySelectorAll("[data-tig]").forEach(b=>b.onclick=()=>{const t=TRADES[+b.dataset.tig];if(!t)return;tc.ignore=[...new Set([...tc.ignore,t.name])].slice(0,200);for(let i=TRADES.length-1;i>=0;i--)if(TRADES[i].name===t.name)TRADES.splice(i,1);save();renderTrades();publishOverlay();toast(`Ignoring ${t.name}'s trade requests.`)});
+  el.querySelectorAll("[data-tun]").forEach(b=>b.onclick=()=>{tc.ignore.splice(+b.dataset.tun,1);save();renderTrades()});
+  renderHistory();renderWatch();
 }
 
 /* ---------- vendor recipes (chaos / regal) from stash snapshots ---------- */
@@ -901,4 +918,159 @@ function bindGameSwitch(){
   document.querySelectorAll("#gameSwitch [data-game]").forEach(b=>b.onclick=()=>chooseGame(b.dataset.game));
   if(DESK&&DESK.onGameChanged)DESK.onGameChanged(onGameChanged);
   applyGameMode();
+}
+
+
+/* ---------- trade history and profit ----------
+   A sale is logged when the game says "Trade accepted." shortly after a buyer from your trade requests joined your area.
+   A purchase is logged when it follows a seller you whispered (you visit their hideout, or they invite you). Only your
+   whisper trades are seen: merchant/async sales don't show in the log. You can also add or remove entries yourself. */
+function tradeCfg(){const c=S.tradeOpts||(S.tradeOpts={sound:true,vol:0.5,ignore:[]});c.ignore=c.ignore||[];if(c.vol==null)c.vol=0.5;return c}
+function tradeLog(){S.tradeLog=Array.isArray(S.tradeLog)?S.tradeLog:[];return S.tradeLog}
+function logTrade(kind,tr,at){
+  const L=tradeLog();
+  L.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),kind,t:at||Date.now(),item:String(tr.item||"").slice(0,120),amount:+String(tr.amount||0).replace(/,/g,"")||0,currency:String(tr.currency||"").slice(0,40),who:String(tr.name||"").slice(0,40),game:typeof curGame==="function"?curGame():"poe1",league:S.league||"",chaos:null});
+  L.splice(2000);save();
+  const e=L[0];if(typeof ninjaPrices==="function")ninjaPrices(false).then(P=>{const u=unitPrice(P,e.currency);if(u!=null){e.chaos=Math.round(e.amount*u*100)/100;save();renderHistory()}}).catch(()=>{});
+  return e;
+}
+function onTradeAccepted(at){
+  // the buyer who joined most recently (within 10 minutes) and hasn't been logged yet
+  const sale=TRADES.filter(x=>x.joined&&!x.logged&&at-(x.joinedAt||x.t)<10*60e3).sort((a,b)=>(b.joinedAt||b.t)-(a.joinedAt||a.t))[0];
+  if(sale){sale.logged=true;sale.state="sold";logTrade("sold",sale,at);toast(`Sold: ${sale.item} for ${sale.amount} ${sale.currency}`,()=>{removeTrade(tradeLog()[0].id);sale.logged=false},"Undo");renderHistory();return true}
+  const buy=BUYS.filter(x=>!x.logged&&x.met&&at-x.met<15*60e3).sort((a,b)=>b.met-a.met)[0];
+  if(buy){buy.logged=true;logTrade("bought",buy,at);toast(`Bought: ${buy.item} for ${buy.amount} ${buy.currency}`,()=>{removeTrade(tradeLog()[0].id);buy.logged=false},"Undo");renderHistory();return true}
+  return false;
+}
+function removeTrade(id){const L=tradeLog(),i=L.findIndex(x=>x.id===id);if(i>=0){L.splice(i,1);save();renderHistory()}}
+const DAY=864e5;
+// whisper trades plus sales worked out from stash snapshots (PoE 1, Account & stash); a stash sale already logged as a
+// whisper trade (same item within a day) counts once
+function allTrades(game){
+  const L=tradeLog().filter(x=>!game||x.game===game);
+  const stash=(game==="poe2"?[]:(S.sales||[])).filter(s=>!L.some(x=>x.kind==="sold"&&x.item.toLowerCase()===String(s.name).toLowerCase()&&Math.abs(x.t-s.t)<DAY))
+    .map(s=>({id:"s"+s.t+s.name,kind:"sold",t:s.t,item:s.name,amount:s.amount,currency:s.cur,who:"",game:"poe1",league:"",chaos:s.chaos??null,src:"stash"}));
+  return [...L,...stash].sort((a,b)=>b.t-a.t);
+}
+function tradeTotals(since,game){
+  const L=allTrades(game).filter(x=>x.t>=since);let sold=0,bought=0,ns=0,nb=0,unk=0;
+  L.forEach(x=>{if(x.chaos==null){unk++;return}if(x.kind==="sold"){sold+=x.chaos;ns++}else{bought+=x.chaos;nb++}});
+  return {sold,bought,net:sold-bought,ns,nb,unk,n:L.length};
+}
+// money in the game's usual unit: PoE 1 chaos/divine, PoE 2 exalted/divine
+function moneyTxt(c,P){if(c==null)return "–";const p2=typeof isP2==="function"&&isP2();
+  if(P&&P.div&&Math.abs(c)>=P.div)return (c/P.div).toFixed(Math.abs(c/P.div)>=10?1:2)+" div";
+  if(p2&&P&&P.cur&&P.cur["Exalted Orb"])return fmt(c/P.cur["Exalted Orb"])+" ex";return fmt(c)+"c"}
+let HIST_P=null,HIST_RANGE="7d";
+function renderHistory(){
+  const el=$("deskHistory");if(!el||!DESK)return;
+  const g=typeof curGame==="function"?curGame():"poe1",P=HIST_P;
+  const since=HIST_RANGE==="1d"?Date.now()-DAY:HIST_RANGE==="7d"?Date.now()-7*DAY:0;
+  const T=tradeTotals(since,g);
+  const L=allTrades(g).filter(x=>x.t>=since);
+  const best={};L.filter(x=>x.kind==="sold").forEach(x=>{const k=x.item.replace(/^\d+ /,"");const b=best[k]||(best[k]={item:k,n:0,c:0});b.n++;b.c+=x.chaos||0});
+  const top=Object.values(best).sort((a,b)=>b.c-a.c).slice(0,5);
+  const ago=t=>{const d=(Date.now()-t)/6e4;return d<60?Math.round(d)+"m":d<1440?Math.round(d/60)+"h":Math.round(d/1440)+"d"};
+  el.innerHTML=`<h2>Trade history and profit</h2>
+    <div class="row" style="justify-content:space-between"><div class="seg" role="group" aria-label="Range">${[["1d","Today"],["7d","7 days"],["all","All"]].map(([k,l])=>`<button aria-pressed="${HIST_RANGE===k}" data-hr="${k}">${l}</button>`).join("")}</div>
+      <span class="small muted">${g==="poe2"?"PoE 2":"PoE 1"} trades</span></div>
+    <div class="stats"><div class="stat"><div class="k">Sold</div><div class="v num">${moneyTxt(T.sold,P)}</div><div class="small muted">${T.ns} trade${T.ns===1?"":"s"}</div></div><div class="stat"><div class="k">Bought</div><div class="v num">${moneyTxt(T.bought,P)}</div><div class="small muted">${T.nb} trade${T.nb===1?"":"s"}</div></div><div class="stat"><div class="k">Net</div><div class="v num" style="color:var(--${T.net>=0?"good":"bad"})">${moneyTxt(T.net,P)}</div></div></div>
+    ${T.unk?`<p class="small muted" style="margin:0">${T.unk} trade${T.unk===1?"":"s"} paid in a currency poe.ninja has no price for aren't in the totals.</p>`:""}
+    ${top.length?`<h3>Best sellers</h3><ul class="clean small">${top.map(b=>`<li class="row" style="justify-content:space-between"><span>${esc(b.item)}${b.n>1?` <span class="muted">×${b.n}</span>`:""}</span><b class="num">${moneyTxt(b.c,P)}</b></li>`).join("")}</ul>`:""}
+    ${L.length?`<h3>Trades</h3><div class="tw" style="max-height:280px;overflow:auto"><table><thead><tr><th></th><th>Item</th><th>Price</th><th>With</th><th>When</th><th></th></tr></thead><tbody>${L.slice(0,100).map(x=>`<tr><td><span class="pill ${x.kind==="sold"?"good":""}">${x.kind==="sold"?"Sold":"Bought"}</span></td><td>${esc(x.item)}</td><td class="num">${esc(x.amount)} ${esc(x.currency)}</td><td class="small">${x.src==="stash"?'<span class="muted" title="Worked out from your stash snapshots">stash</span>':esc(x.who)}</td><td class="small muted">${ago(x.t)}</td><td>${x.src==="stash"?"":`<button class="btn ghost small" data-thx="${esc(x.id)}" aria-label="Remove this trade">×</button>`}</td></tr>`).join("")}</tbody></table></div>`
+      :`<p class="small muted" style="margin:0">Finished whisper trades show up here by themselves: the app sees "Trade accepted" in your game log after a buyer from your trade requests joins you, or after you visit a seller. Sales through a merchant or the currency exchange aren't in the log.</p>`}
+    <details class="small"><summary style="cursor:pointer">Add a trade yourself</summary>
+      <div class="row"><select id="thK" aria-label="Sold or bought"><option value="sold">Sold</option><option value="bought">Bought</option></select><input id="thI" placeholder="Item" aria-label="Item" style="flex:1;min-width:140px"><input id="thA" type="number" min="0" step="any" placeholder="Amount" aria-label="Amount" style="width:90px"><input id="thC" placeholder="${g==="poe2"?"exalted":"chaos"}" aria-label="Currency" style="width:100px"><button class="btn small" id="thGo">Add</button></div></details>
+    <div class="row"><button class="btn ghost small" id="thCsv"${tradeLog().length?"":" disabled"}>Export CSV</button></div>`;
+  el.querySelectorAll("[data-hr]").forEach(b=>b.onclick=()=>{HIST_RANGE=b.dataset.hr;renderHistory()});
+  el.querySelectorAll("[data-thx]").forEach(b=>b.onclick=()=>{const id=b.dataset.thx,L0=tradeLog(),i=L0.findIndex(x=>x.id===id),it=L0[i];removeTrade(id);toast("Trade removed.",()=>{L0.splice(i,0,it);save();renderHistory()})});
+  $("thCsv").onclick=()=>{const rows=[["kind","time","item","amount","currency","with","game","league","value_chaos"],...tradeLog().map(x=>[x.kind,new Date(x.t).toISOString(),x.item,x.amount,x.currency,x.who,x.game,x.league,x.chaos??""])];
+    const csv=rows.map(r=>r.map(v=>{const s=String(v);return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s}).join(",")).join("\n");
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`exile-companion-trades-${new Date().toISOString().slice(0,10)}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+  $("thGo").onclick=()=>{const item=$("thI").value.trim(),amt=+$("thA").value,cur=$("thC").value.trim()||$("thC").placeholder;if(!item||!(amt>0)){toast("Fill in the item and the amount.");return}
+    logTrade($("thK").value,{item,amount:amt,currency:cur,name:""});renderHistory()};
+  if(!HIST_P&&typeof ninjaPrices==="function")ninjaPrices(false).then(Pp=>{HIST_P=Pp;renderHistory()}).catch(()=>{});
+}
+
+/* ---------- search watch: get told when new items show up in a trade search ----------
+   Each watched search is re-run on PoE's trade site every few minutes (one search, like pressing Search yourself),
+   paced by the same rate limiter as price checks and skipped when the limit is close. No sign-in or live feed. */
+const WATCH_MAX=5;
+function watchList(){S.watches=Array.isArray(S.watches)?S.watches:[];return S.watches}
+function addWatch(w){
+  if(!w||!w.query||!w.league)return false;
+  const L=watchList();
+  if(L.length>=WATCH_MAX){toast(`You can watch up to ${WATCH_MAX} searches. Remove one first (Economy → Trading).`);return false}
+  L.unshift({id:Date.now().toString(36),name:String(w.name||"Trade search").slice(0,60),game:w.game==="poe2"?"poe2":"poe1",league:String(w.league).slice(0,60),query:w.query,sort:w.sort||{price:"asc"},every:5,on:true,seen:null,hits:[],created:Date.now()});
+  save();renderWatch();toast(`Watching "${L[0].name}". You'll get an alert when new listings appear.`,()=>showTab("trading"),"Open");
+  setTimeout(watchTick,1500);return true;
+}
+const tradeApiFor=g=>g==="poe2"?"https://www.pathofexile.com/api/trade2":"https://www.pathofexile.com/api/trade";
+let WATCH_BUSY=false;
+async function watchTick(){
+  if(!DESK||WATCH_BUSY)return;const now=Date.now();
+  const due=watchList().filter(w=>w.on&&w.query&&now-(w.last||0)>=Math.max(3,w.every||5)*60e3).sort((a,b)=>(a.last||0)-(b.last||0))[0];
+  if(!due)return;
+  const url=`${tradeApiFor(due.game)}/search/${due.game==="poe2"?"poe2/":""}${encodeURIComponent(due.league)}`;
+  WATCH_BUSY=true;
+  try{
+    if(DESK.tradeWait){const w=+await DESK.tradeWait(url)||0;if(w>2000)return}   // leave room for your price checks
+    due.last=now;
+    const r=await DESK.http({url,method:"POST",body:{query:due.query,sort:due.sort}});
+    if(r.status===429)return;
+    if(!r.data||!r.data.id){due.err=(r.data&&r.data.error&&r.data.error.message)||`The trade site answered ${r.status}.`;save();renderWatch();return}
+    due.err=null;due.total=r.data.total||0;due.searchId=r.data.id;
+    const ids=(r.data.result||[]).slice(0,20),seen=new Set(due.seen||[]);
+    const fresh=due.seen?ids.filter(x=>!seen.has(x)):[];          // the first run only learns what's listed now
+    due.seen=[...new Set([...ids,...(due.seen||[])])].slice(0,300);
+    if(fresh.length){
+      let items=[];
+      try{const f=await DESK.http({url:`${tradeApiFor(due.game)}/fetch/${fresh.slice(0,3).join(",")}?query=${r.data.id}`});
+        items=((f.data&&f.data.result)||[]).filter(Boolean).map(x=>{const it=x.item||{},pr=x.listing&&x.listing.price;const nm=[it.name,it.typeLine].filter(Boolean).join(" ").replace(/\[([^\]|]+)\|([^\]]+)\]/g,"$2").replace(/\[([^\]]+)\]/g,"$1");
+          return {name:nm,price:pr?`${pr.amount} ${pr.currency}`:"no price",seller:(x.listing&&x.listing.account&&x.listing.account.lastCharacterName)||"",whisper:(x.listing&&x.listing.whisper)||""}})}catch(e){}
+      due.hits=[{t:Date.now(),n:fresh.length,items},...(due.hits||[])].slice(0,10);due.unread=(due.unread||0)+fresh.length;
+      const first=items[0];const body=first?`${first.name} · ${first.price}${fresh.length>1?` (+${fresh.length-1} more)`:""}`:`${fresh.length} new listing${fresh.length===1?"":"s"}`;
+      if(DESK.overlayHint)DESK.overlayHint(`Watch "${due.name}": ${body}`);
+      if(DESK.notify)DESK.notify({kind:"trades",title:`New listing: ${due.name}`,body});
+      const tc=tradeCfg();if(tc.sound)SND.cue("watch",tc.vol);
+    }
+    save();renderWatch();
+  }catch(e){due.err=e.message;renderWatch()}
+  finally{WATCH_BUSY=false}
+}
+if(DESK){setInterval(watchTick,45e3);if(DESK.onWatchAdd)DESK.onWatchAdd(w=>addWatch(w))}
+// a saved trade-site link: read the search from the page once (the same page your browser loads)
+async function watchFromUrl(url,name){
+  const m=String(url).match(/pathofexile\.com\/(trade2?)\/search\/(?:(poe2)\/)?([^/?#]+)\/([A-Za-z0-9]+)/);
+  if(!m){toast("That isn't a trade-site search link.");return}
+  const game=m[1]==="trade2"?"poe2":"poe1",league=decodeURIComponent(m[3]);
+  try{const r=await DESK.http({url:`https://www.pathofexile.com/${m[1]}/search/${m[2]?"poe2/":""}${m[3]}/${m[4]}`,text:true,cacheMs:0});
+    const html=typeof r.data==="string"?r.data:"";const i=html.indexOf('"state":');
+    if(i<0)throw new Error("no search in the page");
+    // the JSON object that starts after "state":
+    let d=0,j=html.indexOf("{",i),k=j;for(;k<html.length;k++){const c=html[k];if(c==="{")d++;else if(c==="}"){d--;if(!d)break}else if(c==='"'){k++;while(k<html.length&&html[k]!=='"'){if(html[k]==="\\")k++;k++}}}
+    const state=JSON.parse(html.slice(j,k+1));
+    const query={...state};delete query.sort;
+    addWatch({name,game,league,query,sort:state.sort||{price:"asc"}});
+  }catch(e){toast("Couldn't read that search. Run the search from a price check and press Watch there instead.")}
+}
+function renderWatch(){
+  const el=$("deskWatch");if(!el||!DESK)return;const L=watchList();
+  const ago=t=>{if(!t)return "not yet";const d=(Date.now()-t)/6e4;return d<1?"just now":d<60?Math.round(d)+"m ago":Math.round(d/60)+"h ago"};
+  el.innerHTML=`<h2>Search watch</h2>
+    <p class="small" style="margin:0">Get an alert (overlay, Windows notification and a sound) when new items appear in a trade search. Press <b>Watch</b> in a price check, or on a saved search below. Each search is checked every few minutes, within the trade site's limits.</p>
+    ${L.length?`<ul class="clean small" style="display:grid;gap:6px">${L.map((w,i)=>`<li class="sg">
+      <div class="row" style="justify-content:space-between"><b>${esc(w.name)}</b><span class="muted">${w.game==="poe2"?"PoE 2":"PoE 1"} · ${esc(w.league)}</span></div>
+      <div class="row"><label class="row" style="gap:4px"><input type="checkbox" data-won="${i}"${w.on?" checked":""}> On</label>
+        <label class="row" style="gap:4px;flex-wrap:nowrap;white-space:nowrap">every <select data-wev="${i}" aria-label="How often">${[3,5,10,15,30].map(n=>`<option value="${n}"${(w.every||5)===n?" selected":""}>${n} min</option>`).join("")}</select></label>
+        <span class="muted">checked ${ago(w.last)}${w.total!=null?` · ${w.total} listed`:""}</span>${w.unread?`<span class="pill good">${w.unread} new</span>`:""}</div>
+      ${w.err?`<div class="small" style="color:var(--bad)">${esc(w.err)}</div>`:""}
+      ${(w.hits||[]).length?`<details${w.unread?" open":""}><summary style="cursor:pointer">Recent new listings</summary><ul class="clean">${w.hits.slice(0,5).map(h=>`<li class="muted">${new Date(h.t).toLocaleTimeString()}: ${h.items.length?h.items.map(x=>`<span style="color:var(--text)">${esc(x.name)}</span> ${esc(x.price)}`).join(", "):`${h.n} new`}${h.n>h.items.length?` +${h.n-h.items.length} more`:""}</li>`).join("")}</ul></details>`:""}
+      <div class="row"><button class="btn ghost small" data-wopen="${i}"${w.searchId?"":" disabled"}>Open on trade site</button>${(w.hits&&w.hits[0]&&w.hits[0].items[0]&&w.hits[0].items[0].whisper)?`<button class="btn ghost small" data-wwh="${i}">Copy whisper (newest)</button>`:""}<button class="btn ghost small" data-wx="${i}">Remove</button></div></li>`).join("")}</ul>`
+      :'<p class="small muted" style="margin:0">Nothing watched yet.</p>'}`;
+  el.querySelectorAll("[data-won]").forEach(c=>c.onchange=()=>{L[+c.dataset.won].on=c.checked;save()});
+  el.querySelectorAll("[data-wev]").forEach(c=>c.onchange=()=>{L[+c.dataset.wev].every=+c.value;save()});
+  el.querySelectorAll("[data-wopen]").forEach(b=>b.onclick=()=>{const w=L[+b.dataset.wopen];w.unread=0;save();renderWatch();DESK.openExternal(`https://www.pathofexile.com/${w.game==="poe2"?"trade2/search/poe2":"trade/search"}/${encodeURIComponent(w.league)}/${w.searchId}`)});
+  el.querySelectorAll("[data-wwh]").forEach(b=>b.onclick=()=>{const w=L[+b.dataset.wwh];DESK.copy(w.hits[0].items[0].whisper);w.unread=0;save();b.textContent="Copied"});
+  el.querySelectorAll("[data-wx]").forEach(b=>b.onclick=()=>{const i=+b.dataset.wx,w=L.splice(i,1)[0];save();renderWatch();toast(`Stopped watching "${w.name}".`,()=>{L.splice(i,0,w);save();renderWatch()})});
 }

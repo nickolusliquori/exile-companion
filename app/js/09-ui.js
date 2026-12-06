@@ -107,6 +107,8 @@ const HELP={
   deskOverlay:"A click-through panel over the game. It shows act steps in the campaign and map info in maps.",
   deskPrice:"Press Ctrl+C on an item in game, then the price hotkey (Ctrl+D): a price window opens with poe.ninja values and live listings. The clipboard is read once per hotkey press.",
   deskTrades:"Incoming trade whispers with the item, price and stash position. Buttons copy the reply for you to paste.",
+  deskHistory:"Your finished trades and profit. Whisper trades are logged when the game says Trade accepted after the buyer joins you (or after you visit a seller); PoE 1 stash snapshots add sales too. Export as CSV.",
+  deskWatch:"Re-runs up to 5 trade searches every few minutes and alerts you when new listings appear. It uses the normal trade search within GGG's rate limits; no sign-in needed.",
   deskAlerts:"Get a notification when an item drops to your target price.",
   deskCheats:"Your own reference images (Betrayal board, Lab layout) shown over the game with a hotkey.",
   deskNews:"New posts from pathofexile.com/news, such as patch notes.",
@@ -383,7 +385,7 @@ const CARD_ICONS={acctRecipe:"coins",ttSaved:"save",mediaNow:"bell",mediaPlayer:
   craftGearList:"sword",craftPlan:"hammer",craftProfit:"coins",craftCalc:"calc",craftRef:"news",
   sessTimer:"hourglass",sessGameLog:"news",sessAdd:"list",sessProfit:"coins",sessRecap:"clock",sessLog:"list",
   acctChar:"user",acctNet:"chest",acctFinds:"search",acctCx:"chart",acctSales:"trade",
-  deskLog:"news",deskOverlay:"monitor",deskPrice:"coins",deskTrades:"trade",deskAlerts:"bell",deskCheats:"image",deskNews:"news",deskRules:"scale",
+  deskLog:"news",deskOverlay:"monitor",deskPrice:"coins",deskTrades:"trade",deskAlerts:"bell",deskHistory:"chart",deskWatch:"bell",deskCheats:"image",deskNews:"news",deskRules:"scale",
   setGeneral:"gear",setHotkeys:"key",acctConn:"user",deskDiscord:"chat",deskUpdates:"refresh",deskBackup:"save",sessSync:"phone",deskStream:"video"};
 function ensureCardIcons(){
   for(const id in CARD_ICONS){const el=document.getElementById(id);if(!el||!el.firstElementChild)continue;const h=el.querySelector("h2");if(!h||h.querySelector(".ico-h"))continue;h.insertAdjacentHTML("afterbegin",svgIcon(CARD_ICONS[id],"ico-h"))}
@@ -471,7 +473,9 @@ const SND=(()=>{let ctx=null,lastWarn=0;
     g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(0.0002,peak),t+0.006);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g).connect(c.destination);o.start(t);o.stop(t+dur+0.02)};
   const vol=()=>UI.sound===false?0:Math.max(0,Math.min(1,UI.vol??0.4));
   return {click(){const v=vol();if(v)tone(1900,1200,0.035,"sine",0.06*v)},
-    warn(){const v=vol();if(!v||Date.now()-lastWarn<400)return;lastWarn=Date.now();tone(330,300,0.09,"triangle",0.16*v);tone(247,220,0.14,"triangle",0.16*v,0.1)}};
+    warn(){const v=vol();if(!v||Date.now()-lastWarn<400)return;lastWarn=Date.now();tone(330,300,0.09,"triangle",0.16*v);tone(247,220,0.14,"triangle",0.16*v,0.1)},
+    // trade cues (their own volume switch in the trade settings, so they work with interface sounds off)
+    cue(kind,v0){const v=v0??0.5;if(!v)return;if(kind==="trade"){tone(660,0,0.12,"sine",0.22*v);tone(880,0,0.18,"sine",0.22*v,0.12)}else if(kind==="bulk"){tone(523,0,0.12,"sine",0.2*v);tone(659,0,0.12,"sine",0.2*v,0.1);tone(784,0,0.2,"sine",0.2*v,0.2)}else if(kind==="arrive"){tone(988,0,0.1,"triangle",0.2*v);tone(988,0,0.14,"triangle",0.2*v,0.16)}else if(kind==="watch"){tone(740,0,0.1,"square",0.08*v);tone(1110,0,0.16,"square",0.08*v,0.11)}}};
 })();
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button,.btn,[role=tab],summary,.theme-opt");if(b&&!b.disabled&&!b.classList.contains("dis"))SND.click()},true);
 // a required field left empty: play the cue, shake the field once
