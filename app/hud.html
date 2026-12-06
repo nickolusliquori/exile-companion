@@ -94,7 +94,7 @@ function render(){
     const showIt=edit||(on&&b);
     return `<div class="w${id==="menu"?"":" f"}${w.y<.04?" low":""}${showIt?"":" gone"}${edit&&!on?" off":""}" data-w="${id}" style="left:${(w.x*100).toFixed(2)}%;top:${(w.y*100).toFixed(2)}%;transform:scale(${w.scale});opacity:${w.opacity}">
       <div class="tag">${esc(title)}<button data-t="on" title="Show or hide here">${on?"Shown":"Hidden"}</button><button data-t="smaller" title="Smaller">−</button><button data-t="bigger" title="Bigger">+</button><button data-t="fade" title="More see-through">Fade ${Math.round(w.opacity*100)}%</button></div>
-      ${b||`<div class="small muted">${esc(title)}${edit?" (nothing to show right now)":""}</div>`}</div>`}).join("");
+      ${b||(edit?`<div class="small muted">${esc(title)} (nothing to show right now)</div>`:"")}</div>`}).join("");
   bind();
 }
 let hov=false;const setHov=v=>{if(v!==hov){hov=v;if(D&&D.hudHover)D.hudHover(v)}};

@@ -1688,7 +1688,7 @@ async function runSmoke() {
     });
     await run("HUD widgets: sized to the game window, show the zone, hide on alt-tab, move mode", async () => {
       const wasVis = cfg.overlayVisible, wasStyle = cfg.overlayStyle;
-      cfg.overlayStyle = "hud"; cfg.overlayVisible = true;
+      cfg.overlayStyle = "hud"; panelForced = false; toggleOverlay(true);
       lastOverlayData = { mode: "maps", town: false, game: "poe1", zone: { name: "Smoke Strand", lvl: 81, id: "MapWorldsStrand" }, char: { name: "S", level: 90 }, maps: { current: { name: "Smoke Strand", start: Date.now() - 60000, deaths: 0 }, session: { count: 3, avgMs: 200000, div: 2 } }, trades: [], pages: {} };
       gameWatch._handle(JSON.stringify({ title: "Path of Exile", proc: "PathOfExileSteam", pid: 1, x: 120, y: 90, w: 1280, h: 720, min: false }));
       let txt = "";
@@ -1703,8 +1703,8 @@ async function runSmoke() {
       const editOn = await js(hudWin.webContents, "document.body.classList.contains('edit')");
       setHudEdit(false); hudWin.webContents.send("hud:editmode", false); await wait(300);
       const editOff = !(await js(hudWin.webContents, "document.body.classList.contains('edit')"));
-      GAMEWIN = { game: null, active: false, self: false, seen: false, rect: null }; cfg.overlayStyle = wasStyle; cfg.overlayVisible = wasVis; applyOverlayVisibility(); hudSync();
-      return { ok: /Smoke Strand/i.test(txt) && sized && panelHidden && !away && editOn && editOff, info: `text "${txt.replace(/\s+/g, " ").slice(0, 80)}" · bounds ${b ? [b.x, b.y, b.width, b.height].join(",") : "-"} vs game ${g ? [g.x, g.y, g.width, g.height].join(",") : "-"} · panel hidden ${panelHidden} · alt-tab ${away ? "still shown" : "hidden"} · move mode ${editOn}/${editOff}` };
+      GAMEWIN = { game: null, active: false, self: false, seen: false, rect: null }; cfg.overlayStyle = wasStyle; toggleOverlay(!!wasVis); applyOverlayVisibility();
+      return { ok: /Smoke Strand/i.test(txt) && !/Act steps/.test(txt) && sized && panelHidden && !away && editOn && editOff, info: `text "${txt.replace(/\s+/g, " ").slice(0, 80)}" · bounds ${b ? [b.x, b.y, b.width, b.height].join(",") : "-"} vs game ${g ? [g.x, g.y, g.width, g.height].join(",") : "-"} · panel hidden ${panelHidden} · alt-tab ${away ? "still shown" : "hidden"} · move mode ${editOn}/${editOff}` };
     });
     await run("item info hotkey: the price window shows the item without a trade search", async () => {
       showPrice("Item Class: Rings\r\nRarity: Rare\r\nSmoke Coil\r\nGold Ring\r\n--------\r\nItem Level: 80\r\n--------\r\n+40 to maximum Life\r\n+30% to Fire Resistance\r\n", false, "info");
