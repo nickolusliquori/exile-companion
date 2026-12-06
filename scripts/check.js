@@ -840,6 +840,28 @@ try {
   ok("immersive overlays: only the game's window counts, alt-tab hides, our own windows keep them, no memory/input/screen access");
 } catch (e) { fail("immersive overlays: " + e.message); }
 
+// HUD widgets: where each widget shows, layout defaults, saved layout stays small, edit mode is the only clickable state
+try {
+  const h = fs.readFileSync(path.join(root, "app", "hud.html"), "utf8").replace(/\r\n/g, "\n");
+  const js = h.slice(h.indexOf("const WIDGETS="), h.indexOf("function body("));
+  const f = new Function(js.replace("let data=null", "var data=null") + "; return {WIDGETS, CTX, ctxOf, lay, get L(){return L}, setL(v){L=v}};")();
+  assert.strictEqual(f.ctxOf({ mode: "campaign", town: false }), "campaign");
+  assert.strictEqual(f.ctxOf({ mode: "maps", town: false }), "maps");
+  assert.strictEqual(f.ctxOf({ mode: "poe2", town: false }), "maps");
+  assert.strictEqual(f.ctxOf({ mode: "campaign", town: true }), "town");
+  f.setL({ widgets: { zone: { x: 0.5, y: 0.5, scale: 1.2, opacity: 0.7, show: { campaign: 0, maps: 1, town: 0 } } } });
+  const l = f.lay();
+  assert(l.widgets.zone.x === 0.5 && l.widgets.zone.scale === 1.2 && l.widgets.zone.show.campaign === 0, "saved places are kept");
+  assert(f.WIDGETS.every(([id]) => l.widgets[id] && l.widgets[id].x >= 0 && l.widgets[id].x < 1 && l.widgets[id].y >= 0 && l.widgets[id].y < 1), "every widget gets a place on screen");
+  assert(JSON.stringify(l).length < 20000, "layout fits the save limit");
+  assert(/D\.hudHover\(v\)/.test(h) && /closest\("button"\)/.test(h) && /prefers-reduced-motion/.test(h), "hover to click on buttons only; reduced motion");
+  const m = fs.readFileSync(path.join(root, "main.js"), "utf8");
+  assert(/function createHud\(/.test(m) && /function hudSync\(/.test(m) && /function hudFollow\(/.test(m) && /hudWin\.setIgnoreMouseEvents\(true, \{ forward: true \}\)/.test(m) && /focusable: false/.test(m), "HUD window is click-through and never takes focus");
+  assert(/JSON\.stringify\(l\)\.length < 20000/.test(m), "main caps the saved layout");
+  assert(/p\.town=/.test(fs.readFileSync(path.join(root, "app", "js", "06-desktop.js"), "utf8")), "payload says when you're in town");
+  ok("HUD widgets: per-place layouts, saved places kept, click-through except buttons and edit mode");
+} catch (e) { fail("HUD widgets: " + e.message); }
+
 // price popup: a newer check makes older ones stale; inside check() every render goes through the guard
 try {
   const h = fs.readFileSync(path.join(root, "app", "price.html"), "utf8");

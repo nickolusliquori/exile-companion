@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self' file:">
+<title>Exile Companion HUD</title>
+<style>
+/* HUD widgets: a see-through layer over the game window. Clicks go through to the game except on widget buttons
+   (hover to click). "Move widgets" makes the layer clickable so you can drag, resize and hide widgets.
+   Fonts: see fonts/OFL-*.txt */
+@font-face{font-family:"Cinzel";src:url("fonts/Cinzel.woff") format("woff");font-weight:400 900}
+@font-face{font-family:"Source Sans 3";src:url("fonts/SourceSans3.ttf") format("truetype");font-weight:200 900}
+:root{--gold:#c9a45c;--gold-dim:#6e5430;--text:#e8dfcf;--muted:#a89a84;--good:#71c27a;--warn:#e2a63c;--bad:#e0584b;--bg:rgba(14,10,7,.86)}
+html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden;font-family:"Source Sans 3","Segoe UI",sans-serif;color:var(--text);font-size:13px;user-select:none}
+.w{position:absolute;min-width:150px;max-width:340px;transform-origin:top left;transition:opacity .25s ease,transform .25s ease}
+.w.gone{opacity:0!important;pointer-events:none;transform:translateY(-4px)}
+.f{background:linear-gradient(rgba(33,24,15,.92),var(--bg));border:1px solid var(--gold-dim);box-shadow:0 0 0 1px #000,0 4px 16px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,230,170,.10);border-radius:2px;padding:6px 9px 7px}
+.h{font-family:"Cinzel",Georgia,serif;font-size:11px;letter-spacing:.08em;color:#c8a96c;text-transform:uppercase;margin:0 0 3px;display:flex;justify-content:space-between;gap:8px}
+.big{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:#efd7a0;text-shadow:0 1px 0 #000}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pill{font-size:11px;padding:0 6px;border-radius:99px;border:1px solid rgba(255,255,255,.18);white-space:nowrap}
+.pill.good{color:var(--good);border-color:rgba(113,194,122,.45)}.pill.warn{color:var(--warn);border-color:rgba(226,166,60,.45)}.pill.bad{color:var(--bad);border-color:rgba(224,88,75,.5)}
+.muted{color:var(--muted)}.small{font-size:11.5px}
+ul{margin:0;padding-left:15px}li{margin:1px 0}
+button{font:inherit;font-size:11.5px;color:#efd7a0;background:linear-gradient(#3c2d1a,#211810);border:1px solid var(--gold-dim);border-radius:2px;padding:1px 7px;cursor:pointer}
+button:hover{border-color:#efd7a0}
+.trade{border-top:1px solid rgba(255,255,255,.08);padding-top:4px;margin-top:4px}
+.trade:first-of-type{border:0;margin:0;padding:0}
+/* edit mode */
+body.edit{background:rgba(0,0,0,.18)}
+body.edit .w{outline:1px dashed var(--gold);cursor:move;opacity:1!important}
+body.edit .w.gone{opacity:.45!important;pointer-events:auto;transform:none}
+body.edit .w.off{opacity:.25!important}
+.tag{display:none;position:absolute;top:-19px;z-index:2;left:0;font-size:11px;background:#1d1409;border:1px solid var(--gold-dim);padding:0 6px;color:#efd7a0;white-space:nowrap}
+body.edit .tag{display:flex;gap:6px;align-items:center}
+.w.low .tag{top:auto;bottom:-19px}
+.tag button{padding:0 5px;font-size:11px}
+#bar{display:none;position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:9;min-width:340px}
+body.edit #bar{display:block}
+#bar label{display:flex;gap:6px;align-items:center;font-size:12px}
+.guide{position:absolute;background:var(--gold);opacity:.7;display:none;z-index:8;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.w{transition:none}}
+</style>
+</head>
+<body>
+<div id="layer"></div>
+<div class="guide" id="gx" style="width:1px;top:0;bottom:0"></div><div class="guide" id="gy" style="height:1px;left:0;right:0"></div>
+<div id="bar" class="f">
+  <div class="h"><span>Move widgets</span><span class="muted" id="ctxName"></span></div>
+  <p class="small" style="margin:0 0 6px">Drag widgets anywhere; they snap to the edges and centre. Use the buttons on each widget to size it, change how see-through it is, or hide it here. Each place (campaign, maps, town) remembers which widgets it shows.</p>
+  <div class="row" id="ctxPick"></div>
+  <div class="row" style="margin-top:6px"><button id="reset">Reset this layout</button><button id="done" style="margin-left:auto">Done</button></div>
+</div>
+<script>
+"use strict";
+const D=window.exileDesktop,$=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hms=ms=>{const t=Math.max(0,Math.floor((+ms||0)/1000)),h=Math.floor(t/3600),m=Math.floor(t/60)%60,s=t%60;return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(s).padStart(2,"0")};
+// the widgets: id, title, where they show by default, default place (fractions of the game window)
+const WIDGETS=[
+  ["zone","Zone and level",{campaign:1,maps:1,town:0},{x:.79,y:.02}],
+  ["steps","Act steps",{campaign:1,maps:0,town:1},{x:.79,y:.22}],
+  ["tree","Next tree notables",{campaign:1,maps:0,town:1},{x:.79,y:.44}],
+  ["trades","Trade requests",{campaign:1,maps:1,town:1},{x:.79,y:.62}],
+  ["session","Session",{campaign:0,maps:1,town:1},{x:.015,y:.30}],
+  ["media","Now playing",{campaign:1,maps:1,town:1},{x:.015,y:.55}],
+  ["menu","Menu",{campaign:1,maps:1,town:1},{x:.42,y:.005}]];
+const CTX=[["campaign","Campaign"],["maps","Maps"],["town","Town & hideout"]];
+let data=null,now=null,L=null,edit=false,editCtx=null,dragging=false;
+function ctxOf(d){if(!d)return "town";if(d.town)return "town";return d.mode==="campaign"?"campaign":"maps"}
+function lay(){L=L||{};L.widgets=L.widgets||{};WIDGETS.forEach(([id,,show,pos])=>{const w=L.widgets[id]||(L.widgets[id]={});if(w.x==null){w.x=pos.x;w.y=pos.y}if(w.scale==null)w.scale=1;if(w.opacity==null)w.opacity=1;w.show=w.show||{...show}});return L}
+function body(id){
+  const d=data||{};
+  if(id==="zone"){const z=d.zone;const m=d.maps&&d.maps.current;if(!z&&!(d.char&&d.char.level))return null;
+    return `<div class="h"><span>${esc(z?z.name:"Waiting for the game")}</span>${d.char&&d.char.level?`<span>Lv ${d.char.level}</span>`:""}</div>
+      ${m&&m.start?`<div class="big" data-clock="${m.start}">${hms(Date.now()-m.start)}</div>`:""}
+      <div class="row">${d.xp?`<span class="pill ${d.xp.cls}">${esc(d.xp.label)}</span>`:z&&z.lvl?`<span class="pill">Area ${z.lvl}</span>`:""}${m&&m.deaths?`<span class="pill bad">${m.deaths} death${m.deaths>1?"s":""}</span>`:""}${d.eta!=null?`<span class="pill">next lvl ~${hms(d.eta)}</span>`:""}</div>`}
+  if(id==="steps"){const c=d.campaign;if(!c||!c.steps||!c.steps.length)return null;
+    return `<div class="h"><span>Act ${c.act}</span><span>target ${c.target[0]}–${c.target[1]}</span></div><ul>${c.steps.slice(0,3).map(s=>`<li>${esc(s.text)}</li>`).join("")}</ul>`}
+  if(id==="tree"){const t=d.pages&&d.pages.tree;if(!t||!t.next||!t.take.length)return null;
+    return `<div class="h"><span>Next tree</span><span>${esc(t.next.title)}</span></div><ul>${t.take.slice(0,5).map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`}
+  if(id==="trades"){const tr=d.trades||[];if(!tr.length)return null;
+    return `<div class="h"><span>Trade requests</span><span>${tr.length}</span></div>${tr.slice(0,3).map((t,i)=>`<div class="trade"><div class="row"><b>${esc(t.name)}</b>${t.joined?'<span class="pill good">here</span>':""}</div><div class="small">${esc(t.item)} · <b>${esc(t.price)}</b></div>${t.where?`<div class="small muted">${esc(t.where)}</div>`:""}<div class="row" style="margin-top:3px">${(t.cmds||[]).slice(0,4).map((c,j)=>`<button data-cmd="${i}:${j}" title="${esc(c[1])}">${esc(c[0])}</button>`).join("")}</div></div>`).join("")}`}
+  if(id==="session"){const s=d.maps&&d.maps.session,p=d.pages&&d.pages.trades;if(!s||(!s.count&&!(p&&p.today)))return null;
+    return `<div class="h"><span>Session</span></div><div class="row"><span class="pill">${s.count} map${s.count===1?"":"s"}</span>${s.avgMs?`<span class="pill">avg ${hms(s.avgMs)}</span>`:""}${s.div!=null?`<span class="pill good">${s.div.toFixed(1)} div/h</span>`:""}</div>${p&&p.today?`<div class="small muted" style="margin-top:3px">${esc(p.today)}</div>`:""}`}
+  if(id==="media"){if(!now||!now.title||now.error||now.off)return null;
+    return `<div class="row" style="flex-wrap:nowrap"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px">${now.status==="Playing"?"♪":"❚❚"} ${esc(now.title)}${now.artist?` · <span class="muted">${esc(now.artist)}</span>`:""}</span><button data-np="prev">⏮</button><button data-np="toggle">${now.status==="Playing"?"⏸":"▶"}</button><button data-np="next">⏭</button></div>`}
+  if(id==="menu")return `<div class="row"><button data-act="panel" title="Open the full overlay panel">Panel</button><button data-act="tools" title="Searches, stopwatch and notes">Tools</button><button data-act="edit" title="Move, size and hide widgets">Move widgets</button></div>`;
+  return null;
+}
+function render(){
+  const l=lay(),ctx=edit?(editCtx||ctxOf(data)):ctxOf(data),layer=$("layer");
+  layer.innerHTML=WIDGETS.map(([id,title])=>{const w=l.widgets[id],b=body(id),on=!!w.show[ctx];
+    const showIt=edit||(on&&b);
+    return `<div class="w${id==="menu"?"":" f"}${w.y<.04?" low":""}${showIt?"":" gone"}${edit&&!on?" off":""}" data-w="${id}" style="left:${(w.x*100).toFixed(2)}%;top:${(w.y*100).toFixed(2)}%;transform:scale(${w.scale});opacity:${w.opacity}">
+      <div class="tag">${esc(title)}<button data-t="on" title="Show or hide here">${on?"Shown":"Hidden"}</button><button data-t="smaller" title="Smaller">−</button><button data-t="bigger" title="Bigger">+</button><button data-t="fade" title="More see-through">Fade ${Math.round(w.opacity*100)}%</button></div>
+      ${b||`<div class="small muted">${esc(title)}${edit?" (nothing to show right now)":""}</div>`}</div>`}).join("");
+  bind();
+}
+let hov=false;const setHov=v=>{if(v!==hov){hov=v;if(D&&D.hudHover)D.hudHover(v)}};
+function bind(){
+  document.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.cmd.split(":").map(Number);const c=data.trades[i].cmds[j];if(c&&D)D.overlayAction({type:"copy",text:c[1]});b.textContent="Copied"});
+  document.querySelectorAll("[data-np]").forEach(b=>b.onclick=()=>D&&D.mediaCmd&&D.mediaCmd(b.dataset.np));
+  document.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{const a=b.dataset.act;if(a==="edit")setEdit(true);else if(D&&D.hudAction)D.hudAction(a)});
+  if(!edit)return;
+  document.querySelectorAll("[data-w]").forEach(el=>{
+    const id=el.dataset.w,w=L.widgets[id];
+    el.querySelectorAll("[data-t]").forEach(b=>b.onclick=e=>{e.stopPropagation();const t=b.dataset.t,ctx=editCtx||ctxOf(data);
+      if(t==="on")w.show[ctx]=!w.show[ctx];else if(t==="smaller")w.scale=Math.max(.6,+(w.scale-.1).toFixed(2));else if(t==="bigger")w.scale=Math.min(1.8,+(w.scale+.1).toFixed(2));else if(t==="fade")w.opacity=w.opacity<=.45?1:+(w.opacity-.15).toFixed(2);
+      save();render()});
+    el.onpointerdown=e=>{if(e.target.closest("button"))return;e.preventDefault();el.setPointerCapture(e.pointerId);dragging=true;
+      const W=innerWidth,H=innerHeight,r=el.getBoundingClientRect(),ox=e.clientX-r.left,oy=e.clientY-r.top;
+      el.onpointermove=m=>{let x=m.clientX-ox,y=m.clientY-oy;const sw=r.width,sh=r.height,SN=12;
+        // snap to the edges and the centre lines
+        let gx=null,gy=null;
+        [[0,0],[W-sw,W],[W/2-sw/2,W/2]].forEach(([p,g])=>{if(Math.abs(x-p)<SN){x=p;gx=g}});
+        [[0,0],[H-sh,H],[H/2-sh/2,H/2]].forEach(([p,g])=>{if(Math.abs(y-p)<SN){y=p;gy=g}});
+        x=Math.max(0,Math.min(W-40,x));y=Math.max(0,Math.min(H-20,y));
+        el.style.left=x/W*100+"%";el.style.top=y/H*100+"%";w.x=x/W;w.y=y/H;
+        $("gx").style.display=gx!=null?"block":"none";$("gx").style.left=(gx||0)+"px";$("gy").style.display=gy!=null?"block":"none";$("gy").style.top=(gy||0)+"px"};
+      el.onpointerup=()=>{el.onpointermove=null;el.onpointerup=null;dragging=false;$("gx").style.display=$("gy").style.display="none";save()}};
+  });
+}
+let saveT=null;function save(){clearTimeout(saveT);saveT=setTimeout(()=>D&&D.hudSave&&D.hudSave(L),250)}
+function setEdit(on){edit=!!on;document.body.classList.toggle("edit",edit);editCtx=edit?ctxOf(data):null;if(D&&D.hudEdit)D.hudEdit(edit);renderBar();render()}
+function renderBar(){$("ctxName").textContent="";$("ctxPick").innerHTML=`<span class="small muted">Layout for:</span>${CTX.map(([k,l])=>`<label><input type="radio" name="ctx" value="${k}"${(editCtx||ctxOf(data))===k?" checked":""}> ${l}</label>`).join("")}`;
+  document.querySelectorAll('[name=ctx]').forEach(r=>r.onchange=()=>{editCtx=r.value;render()})}
+$("done").onclick=()=>setEdit(false);
+$("reset").onclick=()=>{const ctx=editCtx||ctxOf(data);WIDGETS.forEach(([id,,show,pos])=>{const w=L.widgets[id];w.x=pos.x;w.y=pos.y;w.scale=1;w.opacity=1;w.show[ctx]=!!show[ctx]});save();render()};
+// hover to click outside edit mode: buttons take the click, everything else goes to the game
+document.addEventListener("mousemove",e=>{if(edit)return;setHov(!!(e.target&&e.target.closest&&e.target.closest("button")))});
+document.addEventListener("mouseleave",()=>{if(!edit)setHov(false)});
+document.addEventListener("keydown",e=>{if(edit&&e.key==="Escape")setEdit(false)});
+setInterval(()=>document.querySelectorAll("[data-clock]").forEach(el=>{el.textContent=hms(Date.now()- +el.dataset.clock)}),1000);
+if(D){
+  if(D.hudLayout)D.hudLayout().then(l=>{L=l||{};render()});
+  if(D.onOverlayData)D.onOverlayData(d=>{data=d;if(!dragging)render()});
+  if(D.onMediaNow)D.onMediaNow(n=>{const was=now&&now.title+now.status;now=n;if(!dragging&&was!==(n&&n.title+n.status))render()});
+  if(D.onHudEditMode)D.onHudEditMode(on=>setEdit(on));
+}
+window.__hud={render,setEdit,set:(d,n,l)=>{data=d;now=n;if(l)L=l;render()}};
+</script>
+</body>
+</html>

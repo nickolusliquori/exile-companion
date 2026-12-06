@@ -73,6 +73,7 @@ function buildOverlayPayload(){
   else mode=campaignDone?"maps":"campaign";
   const eta=nextLevelEta();
   const p={mode,zone:z?{name:z.name,lvl:z.lvl,id:z.id}:null,char:{name:S.logInfo&&S.logInfo.name,level:lvl},xp:z&&z.lvl&&!isTownOrHideout(z.id)?xpInfo(lvl,z.lvl,typeof isP2==="function"&&isP2()):null,eta:eta&&lvl<100?eta.left:null};
+  p.town=!!(z&&isTownOrHideout(z.id));p.game=isP2()?"poe2":"poe1";
   p.pages=overlayPages();
   p.trades=TRADES.filter(t=>Date.now()-t.t<20*60e3).slice(0,3).map(t=>({name:t.name,item:t.item,price:`${t.amount} ${t.currency}`,where:t.tab?`"${t.tab}" left ${t.left}, top ${t.top}`:"",joined:t.joined,cmds:tradeCmds(t)}));
   const c=LIVE.cfg||{};
@@ -134,7 +135,9 @@ function renderDesktop(){
   document.querySelectorAll("[data-uselog]").forEach(b=>b.onclick=async()=>{const k=isP2()?"logPath2":"logPath";LIVE.cfg=await DESK.setConfig({[k]:b.dataset.uselog});LIVE.detected=null;renderDesktop()});
   const hk=(id,label,key)=>`<label class="f" for="${id}">${label}<input type="text" id="${id}" value="${esc(c[key]||"")}" data-cfg="${key}" placeholder="e.g. Ctrl+Shift+O"></label>`;
   $("deskOverlay").innerHTML=`<h2>Overlay</h2>
-    <div class="row"><button class="btn primary" id="dkOvl">${LIVE.overlayVisible?"Hide overlay":"Show overlay"}</button><button class="btn" id="dkInt">${LIVE.interactive?"Back to click-through":"Click mode (move, tick, copy)"}</button><button class="btn ghost" id="dkReset">Reset position</button></div>
+    <div class="row small"><span>Style</span><div class="seg" role="group" aria-label="Overlay style">${[["hud","Widgets"],["panel","Panel"],["both","Both"]].map(([k,l])=>`<button aria-pressed="${(c.overlayStyle||"hud")===k}" data-ost="${k}">${l}</button>`).join("")}</div>
+      <span class="muted">${(c.overlayStyle||"hud")==="panel"?"The classic side panel with pages.":"Small widgets you place anywhere over the game; the Panel button on the menu widget opens the full panel."}</span></div>
+    <div class="row"><button class="btn primary" id="dkOvl">${LIVE.overlayVisible?"Hide overlay":"Show overlay"}</button>${(c.overlayStyle||"hud")!=="panel"?`<button class="btn" id="dkMove">${LIVE.hudEditing?"Done moving":"Move widgets"}</button>`:""}${(c.overlayStyle||"hud")!=="hud"?`<button class="btn" id="dkInt">${LIVE.interactive?"Back to click-through":"Panel click mode"}</button><button class="btn ghost" id="dkReset">Reset panel position</button>`:""}</div>
     <label class="f" for="dkOpacity">Opacity: ${Math.round((c.overlayOpacity||0.92)*100)}%<input type="range" id="dkOpacity" min="0.4" max="1" step="0.02" value="${c.overlayOpacity||0.92}"></label>
     <div class="sg" style="display:grid;gap:6px">
       <div class="row" style="justify-content:space-between"><b class="small">Immersive mode</b><span class="pill ${LIVE.gamewin&&LIVE.gamewin.active?"good":""}">${LIVE.gamewin&&LIVE.gamewin.seen?(LIVE.gamewin.active?"Game in front":"Game in the background"):"Game not seen yet"}</span></div>
@@ -145,8 +148,9 @@ function renderDesktop(){
     <p class="small muted" style="margin:0">Hotkeys: <b>${esc(keyName(c.overlayHotkey||"Ctrl+Shift+O"))}</b> show/hide · <b>${esc(keyName(c.interactHotkey||"Ctrl+Shift+I"))}</b> click mode · <b>${esc(keyName(c.copyHotkey||"Ctrl+Shift+F"))}</b> copy search. <a href="#settings">Change them in Settings</a>.</p>
     <p class="small muted" style="margin:0">Run Path of Exile in <b>Windowed Fullscreen</b> (Options → Graphics); true fullscreen hides overlays. In campaign zones the overlay shows the act's next steps, gem rewards and XP range. In maps it shows a map timer, deaths, your session rate and the map-mod search.</p>`;
   $("dkOvl").onclick=()=>DESK.toggleOverlay(!LIVE.overlayVisible);
-  $("dkInt").onclick=()=>DESK.setInteractive(!LIVE.interactive);
-  $("dkReset").onclick=()=>DESK.resetOverlay();
+  {const b=$("dkInt");if(b)b.onclick=()=>DESK.setInteractive(!LIVE.interactive);const r=$("dkReset");if(r)r.onclick=()=>DESK.resetOverlay();
+   const mv=$("dkMove");if(mv)mv.onclick=()=>{if(DESK.hudEdit)DESK.hudEdit(!LIVE.hudEditing)};
+   document.querySelectorAll("[data-ost]").forEach(x=>x.onclick=async()=>{LIVE.cfg=await DESK.setConfig({overlayStyle:x.dataset.ost});renderDesktop()})}
   $("dkOpacity").onchange=async e=>{LIVE.cfg=await DESK.setConfig({overlayOpacity:+e.target.value});renderDesktop()};
   $("dkFollow").onchange=async e=>{LIVE.cfg=await DESK.setConfig({overlayFollow:e.target.checked});renderDesktop()};
   $("dkHover").onchange=async e=>{LIVE.cfg=await DESK.setConfig({overlayHover:e.target.checked});renderDesktop()};
@@ -174,6 +178,7 @@ async function initDesktop(){
   if(!DESK) return;
   if(DESK.onGameWin)DESK.onGameWin(g=>{const was=LIVE.gamewin;LIVE.gamewin=g;if(!was||was.active!==g.active||was.seen!==g.seen){if(CUR_TAB==="desktop")renderDesktop()}});
   if(DESK.onGoto)DESK.onGoto(t=>{if(typeof t==="string")showTab(t)});
+  if(DESK.onHudEditing)DESK.onHudEditing(on=>{LIVE.hudEditing=!!on;if(CUR_TAB==="desktop")renderDesktop()});
   $("deskTabBtn").hidden=false;if(DESK.mediaToggle)$("mediaTabBtn").hidden=false;syncNav();
   {const lt=$("liveTrading");if(lt)lt.hidden=false}
   LIVE.cfg=await DESK.getConfig();

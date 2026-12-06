@@ -2,6 +2,15 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.49.0] - 2026-12-06
+
+### Added
+- **HUD widgets:** the overlay now comes as small widgets that sit right on the game window: zone and level (with the map timer, deaths and XP penalty), act steps, next tree notables, trade requests with Invite/Trade/Sold buttons, session stats, now playing, and a small menu. Clicks go through to the game except on widget buttons.
+- **Move widgets:** drag widgets anywhere (they snap to the edges and centre), make them bigger or smaller, more see-through, or hide them. Open it from the menu widget or Desktop tools → Overlay → Move widgets; Esc or Done to finish.
+- **Layouts per place:** campaign, maps, and town/hideout each remember which widgets they show, so the screen changes with what you're doing. Widgets with nothing to show fade away.
+- **Overlay style:** Desktop tools → Overlay → Style: Widgets (new default), Panel (the classic side panel with pages) or Both. In widget style the Panel button on the menu widget or the page hotkey still opens the full panel.
+- Game-style frames and fade animations on the widgets (calmer with Windows' reduce-motion setting).
+
 ## [1.48.0] - 2026-12-06
 
 ### Added

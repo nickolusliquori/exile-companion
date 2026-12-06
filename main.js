@@ -75,6 +75,8 @@ const DEFAULTS = {
   overlayHover: true,             // hover an overlay button to click it (no click-mode hotkey needed)
   alertStyle: "auto",             // "auto": in-game alerts while you play, Windows notifications otherwise; "game"; "windows"
   overlayRel: {},                 // overlay positions relative to the game window
+  overlayStyle: "hud",            // "hud": widgets placed over the game; "panel": the classic side panel; "both"
+  hud: null,                      // widget layout: positions (fractions of the game window), size, see-through, where each shows
   infoHotkey: "Ctrl+Alt+D",       // item info: tiers, value, Path of Building and links, without a trade search
   pageHotkey: "Ctrl+Shift+P",     // next overlay page
   widgetHotkey: "Ctrl+Shift+Space", // overlay Tools page (stash searches, stopwatch, notes) in click mode
@@ -174,7 +176,7 @@ function createOverlay() {
   overlayWin.setIgnoreMouseEvents(true, { forward: true });
   overlayWin.setOpacity(cfg.overlayOpacity);
   overlayWin.loadFile(path.join(__dirname, "app", "overlay.html"));
-  overlayWin.once("ready-to-show", () => { if (cfg.overlayVisible) overlayWin.showInactive(); if (lastOverlayData) overlayWin.webContents.send("overlay:data", lastOverlayData); });
+  overlayWin.once("ready-to-show", () => { if (cfg.overlayVisible && panelOn() && overlaysShouldShow()) overlayWin.showInactive(); hudSync(); if (lastOverlayData) overlayWin.webContents.send("overlay:data", lastOverlayData); });
   let t = null;
   const remember = () => { clearTimeout(t); t = setTimeout(() => { if (overlayWin) { cfg.overlayBounds = overlayWin.getBounds(); if (!followingNow) rememberRel("overlay", cfg.overlayBounds); saveCfg(); } }, 400); };
   overlayWin.on("moved", remember); overlayWin.on("resized", remember);
@@ -203,7 +205,7 @@ function applyOverlayVisibility() {
   const show = overlaysShouldShow();
   if (show === overlaysShown) return;
   overlaysShown = show;
-  if (overlayWin && !overlayWin.isDestroyed()) { if (show && cfg.overlayVisible) overlayWin.showInactive(); else if (!show) overlayWin.hide(); }
+  if (overlayWin && !overlayWin.isDestroyed()) { if (show && cfg.overlayVisible && panelOn()) overlayWin.showInactive(); else if (!show) overlayWin.hide(); }
   if (!show) {
     if (priceWin && !priceWin.isDestroyed() && priceWin.isVisible() && !pricePinned) priceWin.hide();
     if (typeof stashWin !== "undefined" && stashWin && !stashWin.isDestroyed() && stashWin.isVisible() && !stashCal) stashWin.hide();
@@ -224,6 +226,42 @@ function onGameWindow(st) {
   }
 }
 const gameWatch = createGameWatch({ onChange: onGameWindow });
+
+/* HUD widgets: one see-through window the size of the game window; widgets sit on it where you put them */
+let hudWin = null, hudEditing = false;
+function hudBounds() { const g = gameRect(); if (g) return { x: g.x, y: g.y, width: g.width, height: g.height }; const d = screen.getPrimaryDisplay(); return { ...d.workArea }; }
+function createHud() {
+  hudWin = new BrowserWindow({ ...hudBounds(), frame: false, transparent: true, resizable: false, movable: false, alwaysOnTop: true, skipTaskbar: true, hasShadow: false, show: false, focusable: false, webPreferences: prefs() });
+  hudWin.setAlwaysOnTop(true, "screen-saver");
+  hudWin.setIgnoreMouseEvents(true, { forward: true });
+  hudWin.loadFile(path.join(__dirname, "app", "hud.html"));
+  hudWin.webContents.once("did-finish-load", () => { if (lastOverlayData) hudWin.webContents.send("overlay:data", lastOverlayData); if (lastNow) hudWin.webContents.send("media:now", lastNow); });
+  hudWin.on("closed", () => { hudWin = null; hudEditing = false; });
+}
+function hudSync() {
+  const want = hudOn() && cfg.overlayVisible && (overlaysShouldShow() || hudEditing) && !SAFE;
+  if (want && !hudWin) createHud();
+  if (!hudWin || hudWin.isDestroyed()) return;
+  if (want) { hudFollow(); if (!hudWin.isVisible()) hudWin.showInactive(); } else if (hudWin.isVisible()) hudWin.hide();
+}
+function hudFollow() { if (hudWin && !hudWin.isDestroyed()) { const b = hudBounds(), c = hudWin.getBounds(); if (b.x !== c.x || b.y !== c.y || b.width !== c.width || b.height !== c.height) hudWin.setBounds(b); } }
+function setHudEdit(on) {
+  hudEditing = !!on;
+  if (hudEditing) { cfg.overlayVisible = true; if ((cfg.overlayStyle || "hud") === "panel") { cfg.overlayStyle = "both"; } saveCfg(); hudSync(); }
+  if (!hudWin) return;
+  hudWin.setIgnoreMouseEvents(!hudEditing, { forward: true });
+  hudWin.setFocusable(hudEditing);
+  if (hudEditing) { hudWin.showInactive(); hudWin.focus(); }
+  sendMain("hud:editing", hudEditing);
+}
+ipcMain.handle("hud:layout", () => cfg.hud || {});
+ipcMain.on("hud:save", (e, l) => { if (l && typeof l === "object" && JSON.stringify(l).length < 20000) { cfg.hud = l; saveCfg(); } });
+ipcMain.on("hud:hover", (e, on) => { if (hudWin && !hudWin.isDestroyed() && !hudEditing && cfg.overlayHover !== false) hudWin.setIgnoreMouseEvents(!on, { forward: true }); });
+ipcMain.on("hud:edit", (e, on) => { if (!!on !== hudEditing) { if (e.sender === (hudWin && hudWin.webContents)) setHudEdit(on); else if (hudWin) { setHudEdit(on); hudWin.webContents.send("hud:editmode", !!on); } else { setHudEdit(on); setTimeout(() => hudWin && hudWin.webContents.send("hud:editmode", !!on), 900); } } });
+ipcMain.on("hud:action", (e, a) => {
+  if (a === "panel") { panelForced = !(overlayWin && overlayWin.isVisible()); if (!overlayWin) createOverlay(); if (panelForced) overlayWin.showInactive(); else overlayWin.hide(); }
+  else if (a === "tools") toggleWidgets();
+});
 ipcMain.handle("gamewin:get", () => ({ ...GAMEWIN, follow: followOn(), hover: cfg.overlayHover !== false, alerts: cfg.alertStyle || "auto" }));
 
 /* in-game alerts: a see-through strip at the top of the game window */
@@ -267,18 +305,25 @@ function setOverlayInteractive(on) {
 // Tools menu: opens the overlay on its Tools page in click mode; pressing the hotkey again leaves click mode
 let widgetsOpen = false;
 function toggleWidgets() {
-  if (widgetsOpen && overlayWin && overlayWin.isVisible() && overlayInteractive) { widgetsOpen = false; setOverlayInteractive(false); return; }
+  if (widgetsOpen && overlayWin && overlayWin.isVisible() && overlayInteractive) { widgetsOpen = false; setOverlayInteractive(false); if (panelForced && (cfg.overlayStyle || "hud") === "hud") { panelForced = false; overlayWin.hide(); } return; }
+  panelForced = true;
   if (!overlayWin || !overlayWin.isVisible()) toggleOverlay(true);
   if (!overlayWin) return;
   overlayWin.webContents.send("overlay:page", "tools");
   widgetsOpen = true;
   setOverlayInteractive(true);
 }
+const panelOn = () => (cfg.overlayStyle || "hud") !== "hud" || panelForced;
+const hudOn = () => (cfg.overlayStyle || "hud") !== "panel";
+let panelForced = false;   // the HUD's Panel button opens the panel even in widget style
 function toggleOverlay(force) {
   if (!overlayWin) createOverlay();
-  const show = typeof force === "boolean" ? force : !overlayWin.isVisible();
-  if (show && overlaysShouldShow()) overlayWin.showInactive(); else if (!show) { overlayWin.hide(); setOverlayInteractive(false); }
+  const vis = overlayWin.isVisible() || !!(hudWin && hudWin.isVisible());
+  const show = typeof force === "boolean" ? force : !(cfg.overlayVisible && vis);
+  if (!show) panelForced = false;
+  if (show && overlaysShouldShow() && panelOn()) overlayWin.showInactive(); else { overlayWin.hide(); setOverlayInteractive(false); }
   cfg.overlayVisible = show; saveCfg();
+  hudSync();
   sendMain("overlay:visible", show);
 }
 
@@ -370,7 +415,7 @@ function registerHotkeys() {
     if (u) openLink(u); else overlayWin && overlayWin.webContents.send("overlay:toast", "Copy an item in game first (Ctrl+C)");
   }, "wiki lookup");
   bind(cfg.widgetHotkey, () => toggleWidgets(), "tools menu");
-  bind(cfg.pageHotkey, () => { if (!overlayWin) return; if (!overlayWin.isVisible()) toggleOverlay(true); overlayWin.webContents.send("overlay:page", "next"); }, "overlay page");
+  bind(cfg.pageHotkey, () => { if (!overlayWin) return; if (!overlayWin.isVisible()) { panelForced = true; toggleOverlay(true); } overlayWin.webContents.send("overlay:page", "next"); }, "overlay page");
   bind(cfg.cheatHotkey, () => cycleCheat(), "cheat sheets");
   bind(cfg.pinHotkey, () => togglePin(), "pinned browser");
   bind(cfg.stashHotkey, () => { if (stashWin && stashWin.isVisible() && !stashCal) stashWin.hide(); else sendMain("stash:hotkey", true); }, "stash highlight");
@@ -1008,6 +1053,8 @@ ipcMain.handle("cfg:set", (e, patch) => {
   if (pinWin && before.pinOpacity !== cfg.pinOpacity) pinWin.setOpacity(Math.min(1, Math.max(0.4, +cfg.pinOpacity || 1)));
   if (before.streamEnabled !== cfg.streamEnabled || before.streamPort !== cfg.streamPort) startStream();
   if (before.logPath !== cfg.logPath || before.logPath2 !== cfg.logPath2) startLog();
+  if (before.overlayStyle !== cfg.overlayStyle) { panelForced = false; toggleOverlay(!!cfg.overlayVisible); }
+  if (before.overlayFollow !== cfg.overlayFollow) { overlaysShown = !overlaysShown; applyOverlayVisibility(); hudSync(); }
   if (overlayWin && before.overlayOpacity !== cfg.overlayOpacity) overlayWin.setOpacity(cfg.overlayOpacity);
   if (before.discordAppId !== cfg.discordAppId || before.discordEnabled !== cfg.discordEnabled) startDiscord();
   return { ...cfg };
@@ -1024,7 +1071,7 @@ ipcMain.handle("game:get", () => ({ game: cfg.game, auto: cfg.gameAuto !== false
 ipcMain.handle("game:set", (e, g) => { setGame(g, "chosen"); return { game: cfg.game, league: cfg.league }; });
 ipcMain.handle("http", (e, req) => http(req));
 ipcMain.handle("league:detect", () => detectLeague());
-ipcMain.on("overlay:publish", (e, data) => { lastOverlayData = data; if (overlayWin) overlayWin.webContents.send("overlay:data", data); });
+ipcMain.on("overlay:publish", (e, data) => { lastOverlayData = data; if (overlayWin) overlayWin.webContents.send("overlay:data", data); if (hudWin && !hudWin.isDestroyed()) hudWin.webContents.send("overlay:data", data); });
 ipcMain.on("overlay:action", (e, a) => {
   if (a && a.type === "copy" && a.text) { ignoreClip(a.text); clipWrite(a.text); overlayWin && overlayWin.webContents.send("overlay:toast", "Copied: paste it with Ctrl+V"); return; }
   if (a && a.type === "interactive") { setOverlayInteractive(a.value); return; }
@@ -1318,6 +1365,7 @@ function broadcastNow(r) {
   lastNow = r;
   sendMain("media:now", r);
   if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send("media:now", r);
+  if (hudWin && !hudWin.isDestroyed()) hudWin.webContents.send("media:now", r);
 }
 async function pollNow() {
   clearTimeout(nowTimer);
@@ -1621,7 +1669,7 @@ async function runSmoke() {
       for (let i = 0; i < 30 && !gameWatch.alive(); i++) await wait(500);
       const alive = gameWatch.alive();
       if (!overlayWin) createOverlay();
-      const wasVis = cfg.overlayVisible; cfg.overlayVisible = true; overlaysShown = !overlaysShown; applyOverlayVisibility();
+      const wasVis = cfg.overlayVisible, wasStyle = cfg.overlayStyle; cfg.overlayVisible = true; cfg.overlayStyle = "both"; overlaysShown = !overlaysShown; applyOverlayVisibility();
       gameWatch._handle(JSON.stringify({ title: "Path of Exile", proc: "PathOfExileSteam", pid: 1, x: 100, y: 80, w: 1280, h: 720, min: false })); await wait(400);
       const inGame = overlayWin.isVisible();
       gameWatch._handle(JSON.stringify({ title: "Notepad", proc: "notepad", pid: 2, x: 0, y: 0, w: 800, h: 600, min: false })); await wait(400);
@@ -1633,9 +1681,30 @@ async function runSmoke() {
       for (let i = 0; i < 20; i++) { await wait(300); if (toastWin && toastWin.isVisible()) { shown = await js(toastWin.webContents, "document.getElementById('stack').innerText"); if (/Smoke alert/.test(shown)) break; } }
       const tb = toastWin ? toastWin.getBounds() : null;
       // leave things as they were: no game seen
-      GAMEWIN = { game: null, active: false, self: false, seen: false, rect: null }; applyOverlayVisibility(); cfg.overlayVisible = wasVis;
+      GAMEWIN = { game: null, active: false, self: false, seen: false, rect: null }; applyOverlayVisibility(); cfg.overlayVisible = wasVis; cfg.overlayStyle = wasStyle;
       if (overlayWin && !wasVis) overlayWin.hide();
+      hudSync();
       return { ok: alive && inGame && !away && back && /Smoke alert/.test(shown), info: `watcher ${alive ? "running" : "NOT running"} · in game ${inGame} · alt-tab ${away ? "still shown" : "hidden"} · back ${back} · alert "${shown.replace(/\s+/g, " ")}" at ${tb ? tb.x + "," + tb.y : "-"}` };
+    });
+    await run("HUD widgets: sized to the game window, show the zone, hide on alt-tab, move mode", async () => {
+      const wasVis = cfg.overlayVisible, wasStyle = cfg.overlayStyle;
+      cfg.overlayStyle = "hud"; cfg.overlayVisible = true;
+      lastOverlayData = { mode: "maps", town: false, game: "poe1", zone: { name: "Smoke Strand", lvl: 81, id: "MapWorldsStrand" }, char: { name: "S", level: 90 }, maps: { current: { name: "Smoke Strand", start: Date.now() - 60000, deaths: 0 }, session: { count: 3, avgMs: 200000, div: 2 } }, trades: [], pages: {} };
+      gameWatch._handle(JSON.stringify({ title: "Path of Exile", proc: "PathOfExileSteam", pid: 1, x: 120, y: 90, w: 1280, h: 720, min: false }));
+      let txt = "";
+      for (let i = 0; i < 30; i++) { await wait(300); if (hudWin && hudWin.isVisible()) { hudWin.webContents.send("overlay:data", lastOverlayData); await wait(200); txt = await js(hudWin.webContents, "document.getElementById('layer').innerText"); if (/Smoke Strand/i.test(txt)) break; } }
+      const b = hudWin ? hudWin.getBounds() : null, g = gameRect();
+      const sized = !!(b && g && b.x === g.x && b.y === g.y && b.width === g.width && b.height === g.height);
+      const panelHidden = !(overlayWin && overlayWin.isVisible());
+      gameWatch._handle(JSON.stringify({ title: "Notepad", proc: "notepad", pid: 2, x: 0, y: 0, w: 800, h: 600, min: false })); await wait(400);
+      const away = !!(hudWin && hudWin.isVisible());
+      gameWatch._handle(JSON.stringify({ title: "Path of Exile", proc: "PathOfExileSteam", pid: 1, x: 120, y: 90, w: 1280, h: 720, min: false })); await wait(400);
+      setHudEdit(true); hudWin.webContents.send("hud:editmode", true); await wait(500);
+      const editOn = await js(hudWin.webContents, "document.body.classList.contains('edit')");
+      setHudEdit(false); hudWin.webContents.send("hud:editmode", false); await wait(300);
+      const editOff = !(await js(hudWin.webContents, "document.body.classList.contains('edit')"));
+      GAMEWIN = { game: null, active: false, self: false, seen: false, rect: null }; cfg.overlayStyle = wasStyle; cfg.overlayVisible = wasVis; applyOverlayVisibility(); hudSync();
+      return { ok: /Smoke Strand/i.test(txt) && sized && panelHidden && !away && editOn && editOff, info: `text "${txt.replace(/\s+/g, " ").slice(0, 80)}" · bounds ${b ? [b.x, b.y, b.width, b.height].join(",") : "-"} vs game ${g ? [g.x, g.y, g.width, g.height].join(",") : "-"} · panel hidden ${panelHidden} · alt-tab ${away ? "still shown" : "hidden"} · move mode ${editOn}/${editOff}` };
     });
     await run("item info hotkey: the price window shows the item without a trade search", async () => {
       showPrice("Item Class: Rings\r\nRarity: Rare\r\nSmoke Coil\r\nGold Ring\r\n--------\r\nItem Level: 80\r\n--------\r\n+40 to maximum Life\r\n+30% to Fire Resistance\r\n", false, "info");
