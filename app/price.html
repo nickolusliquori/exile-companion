@@ -289,7 +289,8 @@ async function loadExchange(nl,types){
     const key=GAME+"|"+nl+"|"+type;if(EX_DONE.has(key)&&rates&&rates.__ex&&rates.__ex[type])continue;
     try{const r=await get(`${NINJA()}/api/economy/exchange/current/overview?league=${encodeURIComponent(nl)}&type=${type}`,15*60e3);
       const d=r.data||{};const k=chaosPer(d.core);if(!k)continue;
-      const items=(d.core&&d.core.items)||d.items||[];const names={};(Array.isArray(items)?items:Object.entries(items).map(([id,v])=>({id,...v}))).forEach(i=>{if(i&&i.id)names[i.id]=i.name||i.text});
+      // item names: the core list has only the reference currencies; the full list is d.items
+      const names={};[(d.core&&d.core.items)||[],d.items||[]].forEach(items=>(Array.isArray(items)?items:Object.entries(items).map(([id,v])=>({id,...v}))).forEach(i=>{if(i&&i.id&&(i.name||i.text))names[i.id]=i.name||i.text}));
       if(d.core.primary&&rates[d.core.primary]==null)rates[d.core.primary]=k;
       rates.__names=rates.__names||{};rates.__trend=rates.__trend||{};rates.__spark=rates.__spark||{};rates.__ex=rates.__ex||{};rates.__ex[type]=1;
       (d.lines||[]).forEach(l=>{if(l.primaryValue==null)return;const v=l.primaryValue*k;if(rates[l.id]==null)rates[l.id]=v;const nm=names[l.id];if(nm){if(rates.__names[nm]==null)rates.__names[nm]=v;

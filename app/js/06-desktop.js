@@ -245,8 +245,7 @@ async function ninjaPrices(force){
     const d=await get(`https://poe.ninja/poe1/api/economy/exchange/current/overview?league=${encodeURIComponent(lg)}&type=${t}`);
     if(!d||!d.lines) continue;
     const core=d.core||{};const names={};
-    const items=core.items||d.items||[];
-    (Array.isArray(items)?items:Object.entries(items).map(([id,v])=>({id,...v}))).forEach(x=>{if(x&&x.id)names[x.id]=x.name||x.text||x.id});
+    [core.items||[],d.items||[]].forEach(items=>(Array.isArray(items)?items:Object.entries(items).map(([id,v])=>({id,...v}))).forEach(x=>{if(x&&x.id&&(x.name||x.text))names[x.id]=x.name||x.text}));
     const primary=String(core.primary||"chaos").toLowerCase();
     const mult=primary.includes("div")?(P.div||0):1;
     d.lines.forEach(l=>{const nm=names[l.id]||l.name;if(nm&&l.primaryValue!=null&&mult){P.ex[nm]=l.primaryValue*mult;const tr=trendOf(l);if(tr)P.trend[nm]=tr}});
@@ -264,7 +263,7 @@ async function ninjaPrices2(P,lg,get){
     const d=await get(`${base}/exchange/current/overview?league=${encodeURIComponent(lg)}&type=${t}`);
     if(!d||!d.lines||!d.core)continue;
     const k=d.core.primary==="chaos"?1:(d.core.rates&&d.core.rates.chaos)||null;if(!k)continue;
-    const names={};(d.core.items||[]).forEach(x=>{if(x&&x.id)names[x.id]=x.name});
+    const names={};[d.core.items||[],d.items||[]].forEach(a=>a.forEach(x=>{if(x&&x.id&&x.name)names[x.id]=x.name}));
     if(d.core.primary==="divine")P.div=k;
     d.lines.forEach(l=>{const nm=names[l.id];if(!nm||l.primaryValue==null)return;const v=l.primaryValue*k;(t==="Currency"?P.cur:P.ex)[nm]=v;P.cur[l.id]=P.cur[l.id]??v;const tr=trendOf(l);if(tr)P.trend[nm]=tr});
   }

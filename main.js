@@ -1525,7 +1525,20 @@ async function runSmoke() {
       showPrice("Item Class: Stackable Currency\r\nRarity: Currency\r\nOrb of Alchemy\r\n--------\r\nStack Size: 10/20\r\n--------\r\n");
       let bulk = "";
       for (let i = 0; i < 40; i++) { await wait(1000); bulk = await js(priceWin.webContents, "document.getElementById('main').innerText"); if (/Best ratio|Nobody online|doesn't list|failed|rate-limiting/i.test(bulk)) break; }
-      if (!/Best ratio/i.test(bulk)) { setGame("poe1", "smoke"); return { ok: false, info: "bulk exchange: " + bulk.replace(/\s+/g, " ").slice(0, 300) }; }
+      if (!/Best ratio/i.test(bulk)) {
+        // what the trade site actually answers, for both address forms and both status options
+        const lgE = encodeURIComponent(cfg.league || "Standard"), dbg = [];
+        for (const u of [`https://www.pathofexile.com/api/trade2/exchange/poe2/${lgE}`, `https://www.pathofexile.com/api/trade2/exchange/${lgE}`]) {
+          for (const st of ["online", "any"]) {
+            try { const r = await http({ url: u, method: "POST", body: { engine: "new", query: { status: { option: st }, have: ["exalted"], want: ["alch"] }, sort: { have: "asc" } } });
+              const res = r.data && r.data.result; const first = res && (Array.isArray(res) ? res[0] : res[Object.keys(res)[0]]);
+              dbg.push(`${u.includes("/poe2/") ? "poe2/" : "-"} ${st}: ${r.status} total ${r.data && r.data.total} keys ${r.data ? Object.keys(r.data).join(",") : "-"} first ${JSON.stringify(first || (r.data && r.data.error) || null).slice(0, 260)}`);
+            } catch (err) { dbg.push(err.message); }
+            await wait(2500);
+          }
+        }
+        setGame("poe1", "smoke"); return { ok: false, info: "bulk exchange: " + bulk.replace(/\s+/g, " ").slice(0, 200) + " || " + dbg.join(" || ") };
+      }
       const back = setGame("poe1", "smoke"); await wait(800);
       const ok2 = /Cheapest listed/i.test(out) && / ex\b/.test(out) && /exalted/i.test(out) && /PoE2 · League/.test(out);
       return { ok: ok2 && back && cfg.game === "poe1", info: `${ui} · back to ${cfg.game} · price window: ${out.replace(/\s+/g, " ").slice(0, 160)} … ${out.slice(out.lastIndexOf(" || "))} · bulk: ${(bulk.match(/Best ratio[\s\S]{0,40}/) || [""])[0].replace(/\s+/g, " ")}` };
