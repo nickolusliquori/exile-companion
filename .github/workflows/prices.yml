@@ -16,7 +16,7 @@ concurrency:
 jobs:
   cache:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,14 +26,20 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - name: Fetch prices
-        run: node scripts/cache-prices.js "$RUNNER_TEMP/out"
-      - name: Publish the prices branch (latest copy only)
+      # GitHub starts scheduled runs late or skips them when it's busy (often 6+ hours apart), so each run keeps
+      # going for almost 6 hours and refreshes the prices every hour; the next scheduled run waits its turn.
+      - name: Fetch and publish prices every hour for up to 5 h 40 min
         run: |
-          cd "$RUNNER_TEMP/out"
-          git init -q -b prices
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -qm "Prices $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" prices
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          start=$(date +%s)
+          while :; do
+            t0=$(date +%s)
+            rm -rf "$RUNNER_TEMP/out"
+            if node scripts/cache-prices.js "$RUNNER_TEMP/out"; then
+              ( cd "$RUNNER_TEMP/out" && rm -rf .git && git init -q -b prices && git add -A && git commit -qm "Prices $(date -u +%Y-%m-%dT%H:%MZ)" && git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" prices ) || echo "publish failed"
+            else echo "fetch failed; trying again next hour"; fi
+            now=$(date +%s); next=$(( t0 + 3600 ))
+            if [ $(( next - start )) -gt 20400 ]; then break; fi
+            sleep $(( next > now ? next - now : 60 ))
+          done

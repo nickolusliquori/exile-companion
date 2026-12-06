@@ -916,17 +916,32 @@ async function fromPriceCache(url) {
     if (priceFiles.size > 300) priceFiles.delete(priceFiles.keys().next().value);
   }
   const data = priceCache.unwrap(hit.json);
-  if (data == null) return null;
+  if (data == null) {
+    // older than 3 hours: keep it as a fallback in case poe.ninja can't be reached
+    const old = priceCache.unwrap(hit.json, Date.now(), priceCache.STALE_OK_MS);
+    return old == null ? null : { stale: { status: 200, retryAfter: 0, data: old, rate: "", priceCache: hit.json.at } };
+  }
   PRICE_STATS.lastCacheAt = Math.max(PRICE_STATS.lastCacheAt, hit.json.at);
   return { status: 200, retryAfter: 0, data, rate: "", priceCache: hit.json.at };
 }
 async function http({ url, method = "GET", body = null, cacheMs = 0, text = false }) {
   const u = new URL(url);
+  let staleCopy = null;
   if (u.hostname === "poe.ninja" && method === "GET" && !text) {
     const c = await fromPriceCache(url);
-    if (c) { PRICE_STATS.cache++; return c; }
+    if (c && !c.stale) { PRICE_STATS.cache++; return c; }
+    staleCopy = c && c.stale;
     PRICE_STATS.direct++;
+    if (staleCopy) {
+      // try poe.ninja for fresh prices; fall back to the older copy if that fails
+      try { const r = await httpDirect({ url, method, body, cacheMs, text }); if (r && r.status === 200 && r.data) return r; } catch (e) { /* use the copy */ }
+      PRICE_STATS.cache++; return staleCopy;
+    }
   }
+  return httpDirect({ url, method, body, cacheMs, text });
+}
+async function httpDirect({ url, method = "GET", body = null, cacheMs = 0, text = false }) {
+  const u = new URL(url);
   // league data published in this app's own GitHub repo (JSON only) is the one exception to the host list
   const repoData = u.hostname === "raw.githubusercontent.com" && u.pathname.startsWith("/nickolusliquori/exile-companion/main/data/") && u.pathname.endsWith(".json");
   if (u.protocol !== "https:" || (!ALLOWED_HOSTS.includes(u.hostname) && !repoData)) throw new Error("Host not allowed: " + u.hostname);
