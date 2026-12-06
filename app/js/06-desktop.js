@@ -42,6 +42,7 @@ function onLiveEvents(evs){
   if(levelChanged){save();renderCampaign();reminderOnLevel(S.logInfo.level)}
   if(S.campAct!==actBefore&&S.campAct>(actBefore||0)) reminderOnAct(S.campAct);
   if(evs.some(e=>e.type==="zone"||e.type==="level")) publishDiscord();
+  if(CUR_TAB==="guide2"&&window.Poe2&&Poe2.renderGuide&&evs.some(e=>e.type==="zone"||e.type==="level"||e.type==="scene"))Poe2.renderGuide();
   publishOverlay();
   scheduleRefresh();
 }
@@ -892,12 +893,13 @@ function applyGameMode(){
   const g=curGame(),p2=g==="poe2";
   document.documentElement.dataset.game=g;
   POE1_ONLY_TABS.forEach(t=>{const b=tabBtn(t);if(b)b.hidden=p2});
+  {const b=tabBtn("guide2");if(b)b.hidden=!p2}
   // a section with nothing left to show hides its button
   document.querySelectorAll("#groups [data-group]").forEach(b=>{const any=[...document.querySelectorAll(`#tabs button[data-g="${b.dataset.group}"]`)].some(t=>!t.hidden);b.hidden=!any});
   document.querySelectorAll("#gameSwitch [data-game]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.game===g)));
   const n=$("p2Note");if(n)n.hidden=!p2;
   const hp=$("homeP2");if(hp)hp.hidden=!p2;
-  if(p2)loadScriptOnce("poe2.js","Poe2").then(P=>{P.render();P.renderHome()}).catch(e=>{const r=$("p2Build");if(r)r.innerHTML=`<div class="card">${esc("Couldn't load the PoE 2 build page: "+(e.message||e))}</div>`});
+  if(p2)loadScriptOnce("poe2.js","Poe2").then(P=>{P.render();P.renderHome();P.renderGuide()}).catch(e=>{const r=$("p2Build");if(r)r.innerHTML=`<div class="card">${esc("Couldn't load the PoE 2 build page: "+(e.message||e))}</div>`});
   if(!tabVisible(CUR_TAB))showTab("home");else syncNav();
   if(CUR_TAB==="home"&&typeof renderHome==="function")setTimeout(renderHome,0);
   showGameLabel();

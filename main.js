@@ -734,6 +734,8 @@ function startDiscord() {
 
 /* ---------------- local loot filter files ---------------- */
 const filterDir = () => path.join(app.getPath("documents"), "My Games", "Path of Exile");
+// PoE 2 reads loot filters from its own folder; the app only opens it in Explorer for you
+ipcMain.handle("filters:open2", async () => { const d = path.join(app.getPath("documents"), "My Games", "Path of Exile 2"); if (!fs.existsSync(d)) return { ok: false, dir: d }; const err = await shell.openPath(d); return { ok: !err, dir: d }; });
 function listFilters() {
   try { return fs.readdirSync(filterDir()).filter((f) => f.toLowerCase().endsWith(".filter")).map((f) => { const st = fs.statSync(path.join(filterDir(), f)); return { name: f, size: st.size, modified: st.mtimeMs }; }).sort((a, b) => b.modified - a.modified); }
   catch (e) { return []; }

@@ -2,6 +2,19 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.47.0] - 2026-12-06
+
+### Added
+- **Tree stage on the overlay** (Build page): which of your guide's passive trees fits your level, and the notables the next tree adds. It reads tree titles like "Level 30" or "Act 5".
+- **Vendor recipes on the overlay** (Session page, PoE 1): chaos and regal sets ready from your last stash snapshot, and what the next set needs.
+- **Trials of Ascendancy checklist** (Campaign page, PoE 1): normal, cruel, merciless and uber trials, next to the daily Labyrinth link.
+- **PoE 2 guide** (Play → PoE 2 guide, PoE 2 mode):
+  - your zone, area level and level from the game log
+  - an ascendancy trial checklist with Trial of the Sekhemas and Trial of Chaos tips
+  - endgame pointers (waystone check and search, tablets, atlas tree)
+  - loot filters: FilterBlade for PoE 2, NeverSink's PoE 2 filter, and a button that opens your PoE 2 filter folder
+  The zone-by-zone campaign steps come after PoE 2 1.0 (Dec 11).
+
 ## [1.46.0] - 2026-12-06
 
 ### Added

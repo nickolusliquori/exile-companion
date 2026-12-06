@@ -58,6 +58,7 @@ A();addEventListener("storage",function(e){if(!e.key||e.key==="ec330.state")A()}
     <button role="tab" data-tab="atlas" data-g="play" aria-selected="false">Atlas</button>
     <button role="tab" data-tab="session" data-g="play" aria-selected="false">Session</button>
     <button role="tab" data-tab="league" data-g="play" aria-selected="false">League</button>
+    <button role="tab" data-tab="guide2" data-g="play" aria-selected="false" hidden>PoE 2 guide</button>
     <button role="tab" data-tab="craft" data-g="trade" aria-selected="false">Crafting</button>
     <button role="tab" data-tab="craftlab" data-g="trade" aria-selected="false">Craft lab</button>
     <button role="tab" data-tab="filter" data-g="trade" aria-selected="false">Loot filter</button>
@@ -212,6 +213,10 @@ A();addEventListener("storage",function(e){if(!e.key||e.key==="ec330.state")A()}
   </section>
 
   <!-- LEAGUE CONTENT (loads when opened) -->
+  <section class="tab" id="tab-guide2" role="tabpanel">
+    <div id="guide2" style="display:grid;gap:16px"></div>
+  </section>
+
   <section class="tab" id="tab-league" role="tabpanel">
     <div id="leagueTools" style="display:grid;gap:16px"></div>
   </section>

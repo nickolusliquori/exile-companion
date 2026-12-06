@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld("exileDesktop", {
   closePrice: () => ipcRenderer.send("price:close"),
   pricePin: (on) => ipcRenderer.invoke("price:pin", on),
   watchSearch: (w) => ipcRenderer.send("watch:add", w),
+  openFilters2: () => ipcRenderer.invoke("filters:open2"),
   onWatchAdd: on("watch:add"),
   priceAutoHide: (on) => ipcRenderer.invoke("price:autohide", on),
   testPrice: (text) => ipcRenderer.send("price:test", text),

@@ -29,6 +29,7 @@ header{position:sticky;top:0;z-index:5;background:linear-gradient(#15110d,#0e0c0
 html[data-game="poe2"] #tab-build > :not(#p2Note):not(#p2Build){display:none!important}
 html[data-game="poe2"] #homeChar,html[data-game="poe2"] #homeNext{display:none!important}
 #homeP2{grid-column:1/-1}
+.trials{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:6px}.trials b{display:block;margin-bottom:2px}
 html[data-game="poe2"] #exampleBanner,html[data-game="poe2"] #buildchip,html[data-game="poe2"] #openImport{display:none!important}
 #p2Build .good{color:var(--good)} #p2Build .bad{color:var(--bad)} #p2Build .warn{color:var(--warn,var(--gold))}
 #p2Build .tablewrap{overflow-x:auto}

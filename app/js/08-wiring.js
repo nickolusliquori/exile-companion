@@ -34,6 +34,7 @@ function showTab(name){
   if(name==="craftlab") setTimeout(openCraftLab,0);
   if(name==="filter") setTimeout(openFilterLab,0);
   if(name==="trading") setTimeout(openTradeTools,0);
+  if(name==="guide2"&&window.Poe2&&Poe2.renderGuide) setTimeout(()=>Poe2.renderGuide(),0);
   if(name==="league") setTimeout(openLeague,0);
   if(name==="buildtools") setTimeout(openBuildTools,0);
   if(name==="media") setTimeout(renderMedia,0);

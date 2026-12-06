@@ -271,6 +271,11 @@ function renderCraft(){
 
 
 /* ---------------- campaign (acts 1-10) ---------------- */
+// the Trials of Ascendancy that open each Labyrinth (PoE 1)
+const LAB_TRIALS=[["Normal",[["n1","Act 1 · The Lower Prison"],["n2","Act 2 · The Crypt (level 1)"],["n3","Act 2 · Chamber of Sins (level 2)"],["n4","Act 3 · The Crematorium"],["n5","Act 3 · The Catacombs"],["n6","Act 3 · The Imperial Gardens"]]],
+  ["Cruel",[["c1","Act 6 · The Prison"],["c2","Act 7 · The Crypt"],["c3","Act 7 · Chamber of Sins (level 2)"]]],
+  ["Merciless",[["m1","Act 8 · The Bath House"],["m2","Act 9 · The Tunnel"],["m3","Act 10 · The Ossuary"]]],
+  ["Uber (in maps)",[["u1","Trial of Piercing Truth"],["u2","Trial of Swirling Fear"],["u3","Trial of Crippling Grief"],["u4","Trial of Burning Rage"],["u5","Trial of Lingering Pain"],["u6","Trial of Stinging Doubt"]]]];
 // k: pt = passive skill point quest, trial = Trial of Ascendancy, boss = act boss, opt = optional
 const CAMPAIGN=[
  {act:1,lvl:[12,13],tip:"Grab a movement skill as soon as a vendor offers one, and keep a Quicksilver Flask on from here to maps.",steps:[
@@ -377,6 +382,7 @@ function renderCampaign(){
     <p class="small" style="margin:0"><b>Tip:</b> ${esc(A.tip)}</p>
     <div class="row">${A.act>1?`<button class="btn ghost" data-act="${A.act-1}">← Act ${A.act-1}</button>`:""}${A.act<10?`<button class="btn" data-act="${A.act+1}">Act ${A.act+1} →</button>`:'<button class="btn" data-goto="maps">On to maps →</button>'}</div>`;
   document.querySelectorAll("#campAct [data-act]").forEach(b=>b.onclick=()=>{S.campAct=+b.dataset.act;save();renderCampaign()});
+  document.querySelectorAll("[data-trial]").forEach(c=>c.onchange=()=>{S.trials=S.trials||{};S.trials[c.dataset.trial]=c.checked;save();renderCampaign()});
   const g=document.querySelector("#campAct [data-goto]");if(g)g.onclick=()=>showTab("maps");
   document.querySelectorAll("[data-camp]").forEach(c=>c.onchange=()=>{S.camp[c.dataset.camp]=c.checked;
     if(A.steps.every((s,i)=>S.camp[A.act+"-"+i])&&A.act<10){S.campAct=A.act+1}
@@ -393,6 +399,9 @@ function renderCampaign(){
     <p class="small" style="margin:0">Endgame main skill: <b>${esc(T.main)}</b>. Siosa (Act 3 Library) and Lilly Roth (Act 6) sell every gem, including off-class ones.</p>
     <h3>Labyrinth for ${esc(asc)} <a class="small" href="https://www.poelab.com/" target="_blank" rel="noopener" style="font-family:var(--body);font-weight:400">Today's layouts on poelab.com</a></h3>
     <ul class="small" style="margin:0;padding-left:18px"><li>Normal: after Act 3 (~level 33)</li><li>Cruel: after Act 7 (~level 55–60)</li><li>Merciless: after Act 10 (~level 68–70)</li><li>Uber: from maps, for the last 2 points</li></ul>
+    <details class="small"${Object.values(S.trials||{}).some(Boolean)?" open":""}><summary style="cursor:pointer"><b>Trials of Ascendancy</b> (${LAB_TRIALS.reduce((a,[,l])=>a+l.filter(([k])=>(S.trials||{})[k]).length,0)}/${LAB_TRIALS.reduce((a,[,l])=>a+l.length,0)} done)</summary>
+      <div class="trials">${LAB_TRIALS.map(([lab,list])=>`<div><b>${lab}</b>${list.map(([k,where])=>`<label class="row" style="gap:6px"><input type="checkbox" data-trial="${k}"${(S.trials||{})[k]?" checked":""}> ${esc(where)}</label>`).join("")}</div>`).join("")}</div>
+      <p class="muted" style="margin:4px 0 0">Tick them as you go: the game log doesn't say when a trial is done. Uber trials turn up in maps (look for the Trialmaster's door).</p></details>
     ${noteLines.length?`<h3>From your guide's notes</h3><ul class="small" style="margin:0;padding-left:18px">${noteLines.map(l=>`<li>${esc(l)}</li>`).join("")}</ul>`:""}`;
   document.querySelectorAll("[data-spec]").forEach(b=>b.onclick=()=>{G.activeSpec=+b.dataset.spec;S.view="goal";reanalyze();renderAll();showTab("build")});
   renderCampGems(A);renderSplits();renderChatReadouts();

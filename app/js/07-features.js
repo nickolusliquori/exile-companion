@@ -687,10 +687,27 @@ async function renderCheats(){
   el.querySelectorAll("[data-chdel]").forEach(b=>b.onclick=async()=>{const n=b.dataset.chdel;await DESK.cheatRemove(n);renderCheats();toast(`Removed cheat sheet "${n}".`,async()=>{if(DESK.cheatRestore)await DESK.cheatRestore(n);renderCheats()})});
 }
 
+/* ---------- leveling tree stages: which of your guide's trees fits your level, and what the next one adds ---------- */
+const ACT_LVL={1:1,2:13,3:23,4:33,5:42,6:46,7:52,8:57,9:62,10:65};
+function stageLevel(title){const t=String(title||"");let m;
+  if((m=t.match(/\bact\s*(\d{1,2})/i)))return ACT_LVL[+m[1]]||0;
+  if((m=t.match(/(\d{1,3})/)))return +m[1];return 0}
+function treeStage(){
+  const B=G;if(!B||!B.specs||B.specs.length<2||typeof TREE==="undefined")return null;
+  const lvl=(S.logInfo&&S.logInfo.level)||(C&&C.level)||1;
+  const sp=B.specs.map((s,i)=>({i,title:s.title,ids:(s.ids||[]).map(String),lv:stageLevel(s.title)}));
+  const now=sp.filter(s=>s.lv&&s.lv<=lvl).pop()||sp[0],next=sp[sp.indexOf(now)+1]||null;
+  const names=id=>{const n=TREE.n&&TREE.n[id];return n&&n[0]?n[0]:null};
+  const have=new Set(now.ids);
+  const add=next?next.ids.filter(id=>!have.has(id)):[];
+  const take=[...new Set(add.map(names).filter(Boolean))];
+  return {level:lvl,now:now.title,next:next?{title:next.title,lv:next.lv}:null,take:take.slice(0,10),more:Math.max(0,take.length-10),points:add.length};
+}
 /* ---------- overlay pages ---------- */
 function overlayPages(){
   const pages={};
   try{
+    pages.tree=treeStage();
     if(C&&C!==G){
       const r=compareAll();
       pages.build={pct:r.overall,bars:r.scores,steps:nextSteps(r).slice(0,4).map(s=>s.t),res:TC.res,dps:[TC.dps,TG.dps],pool:[TC.pool,TG.pool],cost:S.cost&&S.cost.rows&&S.cost.div?S.cost.rows.reduce((a,x)=>a+(x.chaos||0),0)/S.cost.div:null};
@@ -708,6 +725,8 @@ function overlayPages(){
       ...gemRx.map((x,i)=>({name:`Build gems${gemRx.length>1?` (${i+1}/${gemRx.length})`:""}`,text:x})),
       ...(typeof LEVEL_RX!=="undefined"?LEVEL_RX.map(([l,x])=>({name:l,text:x})):[]),
       {name:"Chaos recipe pieces",text:'"rarity: rare" "item level: (6\\d|7[0-4])"'},{name:"Regal recipe pieces",text:'"rarity: rare" "item level: (7[5-9]|8\\d)"'},{name:"Unidentified rares",text:'"rarity: rare" unidentified'}].slice(0,24)};
+    // vendor recipe status from your last stash snapshot (PoE 1)
+    if(typeof recipeSets==="function"&&typeof ACCT!=="undefined"&&(ACCT.stashItems||[]).length&&!(typeof isP2==="function"&&isP2())){try{const its=(ACCT.stashItems||[]).filter(k=>k.raw&&k.raw.frameType===2).map(k=>({slot:recipeSlot(k.raw),ilvl:k.raw.ilvl||0,unid:k.raw.identified===false,tab:k.tab}));const rr=recipeSets(its);pages.recipe={chaos:rr.chaos.length,regal:rr.regal.length,missing:rr.missing.slice(0,3)}}catch(e){}}
     pages.session={goal:goalState(),maps:maps.length,mapMs:ms,div:ms>60000&&profit?profit/(ms/3.6e6)/S.divine:null,profit,net:S.netLatest&&S.netLatest.div?S.netLatest.total/S.netLatest.div:null,sales:(S.sales||[]).filter(x=>Date.now()-x.t<86400e3).reduce((a,x)=>a+(x.chaos||0),0),recap:live?recapLine(live):null};
     pages.trades={alerts:Object.values(S.watch||{}).filter(w=>w.last!=null&&w.last<=w.target).map(w=>`${w.name}: ${fmt(w.last)}c (≤ ${fmt(w.target)}c)`),sold:(typeof allTrades==="function"?allTrades(typeof curGame==="function"?curGame():"poe1").filter(x=>x.kind==="sold").slice(0,3).map(x=>`${x.item}: ${x.amount} ${x.currency}`):[]),today:(typeof tradeTotals==="function"?(()=>{const T=tradeTotals(Date.now()-864e5,typeof curGame==="function"?curGame():"poe1");return T.n?`${T.ns} sold · ${T.nb} bought · net ${fmt(T.net)}c`:""})():"")};
   }catch(e){console.error(e)}
