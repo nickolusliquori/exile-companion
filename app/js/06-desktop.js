@@ -136,12 +136,22 @@ function renderDesktop(){
   $("deskOverlay").innerHTML=`<h2>Overlay</h2>
     <div class="row"><button class="btn primary" id="dkOvl">${LIVE.overlayVisible?"Hide overlay":"Show overlay"}</button><button class="btn" id="dkInt">${LIVE.interactive?"Back to click-through":"Click mode (move, tick, copy)"}</button><button class="btn ghost" id="dkReset">Reset position</button></div>
     <label class="f" for="dkOpacity">Opacity: ${Math.round((c.overlayOpacity||0.92)*100)}%<input type="range" id="dkOpacity" min="0.4" max="1" step="0.02" value="${c.overlayOpacity||0.92}"></label>
+    <div class="sg" style="display:grid;gap:6px">
+      <div class="row" style="justify-content:space-between"><b class="small">Immersive mode</b><span class="pill ${LIVE.gamewin&&LIVE.gamewin.active?"good":""}">${LIVE.gamewin&&LIVE.gamewin.seen?(LIVE.gamewin.active?"Game in front":"Game in the background"):"Game not seen yet"}</span></div>
+      <label class="row small"><input type="checkbox" id="dkFollow"${c.overlayFollow!==false?" checked":""}> Follow the game window, and hide overlays while you're in another program</label>
+      <label class="row small"><input type="checkbox" id="dkHover"${c.overlayHover!==false?" checked":""}> Hover an overlay button to click it (no click-mode hotkey needed)</label>
+      <div class="row small"><label for="dkAlerts">Alerts (trades, search watch, chat)</label><select id="dkAlerts"><option value="auto"${(c.alertStyle||"auto")==="auto"?" selected":""}>Over the game while I play, Windows otherwise</option><option value="game"${c.alertStyle==="game"?" selected":""}>Always over the game</option><option value="windows"${c.alertStyle==="windows"?" selected":""}>Windows notifications</option></select><button class="btn ghost small" id="dkAlertTest">Show a test alert</button></div>
+    </div>
     <p class="small muted" style="margin:0">Hotkeys: <b>${esc(keyName(c.overlayHotkey||"Ctrl+Shift+O"))}</b> show/hide · <b>${esc(keyName(c.interactHotkey||"Ctrl+Shift+I"))}</b> click mode · <b>${esc(keyName(c.copyHotkey||"Ctrl+Shift+F"))}</b> copy search. <a href="#settings">Change them in Settings</a>.</p>
     <p class="small muted" style="margin:0">Run Path of Exile in <b>Windowed Fullscreen</b> (Options → Graphics); true fullscreen hides overlays. In campaign zones the overlay shows the act's next steps, gem rewards and XP range. In maps it shows a map timer, deaths, your session rate and the map-mod search.</p>`;
   $("dkOvl").onclick=()=>DESK.toggleOverlay(!LIVE.overlayVisible);
   $("dkInt").onclick=()=>DESK.setInteractive(!LIVE.interactive);
   $("dkReset").onclick=()=>DESK.resetOverlay();
   $("dkOpacity").onchange=async e=>{LIVE.cfg=await DESK.setConfig({overlayOpacity:+e.target.value});renderDesktop()};
+  $("dkFollow").onchange=async e=>{LIVE.cfg=await DESK.setConfig({overlayFollow:e.target.checked});renderDesktop()};
+  $("dkHover").onchange=async e=>{LIVE.cfg=await DESK.setConfig({overlayHover:e.target.checked});renderDesktop()};
+  $("dkAlerts").onchange=async e=>{LIVE.cfg=await DESK.setConfig({alertStyle:e.target.value});renderDesktop()};
+  $("dkAlertTest").onclick=()=>{if(DESK.testAlert)DESK.testAlert({title:"BuyerGuy wants your Headhunter",body:"100 divine · stash tab \"Sell\", left 3, top 5",kind:"trades"})};
   $("deskPrice").innerHTML=`<h2>Price check</h2>
     <p class="small" style="margin:0">Hover an item in game, press <b>Ctrl+C</b> (the game's own copy), then <b>${esc(keyName(c.priceHotkey||"Ctrl+D"))}</b>. A price window pops up next to your cursor with poe.ninja values and the cheapest live listings. For rares and magic items it searches for items with similar mods, and you can tick mods on or off and search again.</p>
     <p class="small muted" style="margin:0">The app reads the clipboard only when you press <b>${esc(keyName(c.priceHotkey||"Ctrl+D"))}</b>, once per press, as GGG's rules ask. League ${esc(c.league||"detected automatically")}. <a href="#settings">Change in Settings</a>.</p>
@@ -162,6 +172,8 @@ function renderDesktop(){
 }
 async function initDesktop(){
   if(!DESK) return;
+  if(DESK.onGameWin)DESK.onGameWin(g=>{const was=LIVE.gamewin;LIVE.gamewin=g;if(!was||was.active!==g.active||was.seen!==g.seen){if(CUR_TAB==="desktop")renderDesktop()}});
+  if(DESK.onGoto)DESK.onGoto(t=>{if(typeof t==="string")showTab(t)});
   $("deskTabBtn").hidden=false;if(DESK.mediaToggle)$("mediaTabBtn").hidden=false;syncNav();
   {const lt=$("liveTrading");if(lt)lt.hidden=false}
   LIVE.cfg=await DESK.getConfig();

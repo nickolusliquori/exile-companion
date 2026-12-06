@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self' file:">
+<title>Exile Companion alerts</title>
+<style>
+/* In-game alerts: slide in at the top of the game window, fade out by themselves. Click-through, except the
+   buttons (hover them to click). Fonts: see fonts/OFL-*.txt */
+@font-face{font-family:"Cinzel";src:url("fonts/Cinzel.woff") format("woff");font-weight:400 900}
+@font-face{font-family:"Source Sans 3";src:url("fonts/SourceSans3.ttf") format("truetype");font-weight:200 900}
+html,body{margin:0;background:transparent;overflow:hidden;font-family:"Source Sans 3","Segoe UI",sans-serif;color:#e8dfcf;font-size:13px}
+#stack{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px}
+.t{position:relative;min-width:260px;max-width:400px;box-sizing:border-box;padding:8px 14px 9px;text-align:center;
+  background:linear-gradient(#21180f,#0f0b07);border:1px solid #6e5430;box-shadow:0 0 0 1px #000,0 6px 22px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,230,170,.12);
+  border-radius:2px;animation:in .28s cubic-bezier(.2,.9,.3,1.2) both}
+.t::before,.t::after{content:"";position:absolute;top:50%;width:10px;height:10px;background:#c9a45c;transform:translateY(-50%) rotate(45deg);box-shadow:0 0 0 1px #000}
+.t::before{left:-6px}.t::after{right:-6px}
+.t.out{animation:out .35s ease forwards}
+.t h4{margin:0;font-family:"Cinzel",Georgia,serif;font-size:13px;letter-spacing:.06em;color:#efd7a0;text-shadow:0 1px 0 #000}
+.t p{margin:2px 0 0;line-height:1.35;color:#d8ccb6}
+.t.trades{border-color:#a8a64a}.t.trades h4{color:#f2f27a}
+.t.watch{border-color:#1ba29b}.t.watch h4{color:#5fd6cf}
+.t.chat{border-color:#5f5fc0}.t.chat h4{color:#a9a9ff}
+.t.warn{border-color:#e0584b}.t.warn h4{color:#ff8a7a}
+.t .acts{margin-top:5px;display:flex;gap:6px;justify-content:center}
+.t button{font:inherit;font-size:12px;color:#efd7a0;background:linear-gradient(#3c2d1a,#211810);border:1px solid #6e5430;border-radius:2px;padding:2px 9px;cursor:pointer}
+.t button:hover{border-color:#efd7a0}
+@keyframes in{from{opacity:0;transform:translateY(-14px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes out{to{opacity:0;transform:translateY(-8px)}}
+@media (prefers-reduced-motion:reduce){.t,.t.out{animation:none}}
+</style>
+</head>
+<body>
+<div id="stack" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+const D=window.exileDesktop,stack=document.getElementById("stack");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let hoverN=0;
+function setHover(on){hoverN=Math.max(0,hoverN+(on?1:-1));if(D&&D.toastHover)D.toastHover(hoverN>0)}
+function dismiss(el){if(!el||el.classList.contains("out"))return;el.classList.add("out");setTimeout(()=>{el.remove();if(!stack.children.length&&D&&D.toastEmpty)D.toastEmpty()},360)}
+function add(a){
+  const el=document.createElement("div");el.className="t "+(a.kind||"");
+  el.innerHTML=`${a.title?`<h4>${esc(a.title)}</h4>`:""}${a.body?`<p>${esc(a.body)}</p>`:""}${(a.actions||[]).length?`<div class="acts">${a.actions.map((x,i)=>`<button data-a="${i}">${esc(x.label)}</button>`).join("")}</div>`:""}`;
+  el.querySelectorAll("button").forEach(b=>{b.onmouseenter=()=>setHover(true);b.onmouseleave=()=>setHover(false);b.onclick=()=>{const x=a.actions[+b.dataset.a];if(x&&D&&D.toastAction)D.toastAction(x);setHover(false);dismiss(el)}});
+  stack.prepend(el);
+  while(stack.children.length>4)stack.lastElementChild.remove();
+  let left=Math.max(3,Math.min(20,+a.seconds||6))*1000,t0=Date.now(),timer=setTimeout(()=>dismiss(el),left);
+  // keep it while you hover it
+  el.onmouseenter=()=>{clearTimeout(timer);left-=Date.now()-t0};el.onmouseleave=()=>{t0=Date.now();timer=setTimeout(()=>dismiss(el),Math.max(1500,left))};
+}
+if(D&&D.onToast)D.onToast(add);
+window.__add=add;
+</script>
+</body>
+</html>

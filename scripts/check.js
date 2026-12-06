@@ -816,6 +816,30 @@ try {
   ok("price cache: every poe.ninja request the app makes is cached hourly and read first; Path of Building for PoE 2: install found, slots, server ops, trade items read like Ctrl+C text");
 } catch (e) { fail("price cache / PoB PoE 2: " + e.message); }
 
+// immersive overlays: game window detection (Windows answers only about windows; nothing from the game)
+try {
+  const { createGameWatch, isGameWindow } = require("../lib/gamewin");
+  assert(isGameWindow({ title: "Path of Exile", proc: "PathOfExileSteam" }) === "poe1" && isGameWindow({ title: "Path of Exile 2", proc: "PathOfExile_x64" }) === "poe2"
+    && isGameWindow({ title: "Path of Exile - Wiki", proc: "chrome" }) === null && isGameWindow({ title: "Path of Exile", proc: "notepad" }) === null, "only the game's own window counts");
+  const seen = [];
+  const w = createGameWatch({ platform: "linux", selfPid: 42, onChange: (s) => seen.push(s) });
+  w._handle(JSON.stringify({ title: "Notepad", proc: "notepad", pid: 5, x: 0, y: 0, w: 800, h: 600, min: false }));
+  assert(seen[0].seen === false && seen[0].active === false, "before the game is seen nothing hides");
+  w._handle(JSON.stringify({ title: "Path of Exile 2", proc: "PathOfExileSteam", pid: 9, x: 10, y: 20, w: 1920, h: 1080, min: false }));
+  assert(seen[1].active && seen[1].game === "poe2" && seen[1].rect.width === 1920 && seen[1].rect.y === 20, "game in front, with its client area");
+  w._handle(JSON.stringify({ title: "Discord", proc: "Discord", pid: 11, x: 0, y: 0, w: 900, h: 700, min: false }));
+  assert(seen[2].seen && !seen[2].active && !seen[2].self && seen[2].rect.width === 1920, "alt-tabbed: game seen but not in front; its last place is kept");
+  w._handle(JSON.stringify({ title: "Price check", proc: "Exile Companion", pid: 42, x: 0, y: 0, w: 400, h: 520, min: false }));
+  assert(seen[3].self, "our own windows don't count as leaving the game");
+  const src = fs.readFileSync(path.join(root, "lib", "gamewin.js"), "utf8");
+  assert(!/ReadProcessMemory|OpenProcess|SendInput|keybd_event|BitBlt|CopyFromScreen|PrintWindow/.test(src), "the watcher only asks about windows: no memory, input or screen access");
+  const m = fs.readFileSync(path.join(root, "main.js"), "utf8");
+  assert(/function overlaysShouldShow|const overlaysShouldShow/.test(m) && /ipcMain\.on\("overlay:hover"/.test(m) && /function gameAlert\(/.test(m) && /if \(wantGameAlert\(\)\) \{ gameAlert/.test(m), "overlay follows the game, hover to click, in-game alerts");
+  const t = fs.readFileSync(path.join(root, "app", "toast.html"), "utf8");
+  assert(/D\.onToast\(add\)/.test(t) && /prefers-reduced-motion/.test(t), "alert window listens and respects reduced motion");
+  ok("immersive overlays: only the game's window counts, alt-tab hides, our own windows keep them, no memory/input/screen access");
+} catch (e) { fail("immersive overlays: " + e.message); }
+
 // price popup: a newer check makes older ones stale; inside check() every render goes through the guard
 try {
   const h = fs.readFileSync(path.join(root, "app", "price.html"), "utf8");

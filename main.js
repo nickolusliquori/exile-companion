@@ -71,6 +71,10 @@ const DEFAULTS = {
   interactHotkey: "Ctrl+Shift+I", // make overlay clickable / click-through
   copyHotkey: "Ctrl+Shift+F",     // copy the overlay's current search string
   wikiHotkey: "Ctrl+Alt+W",       // open the wiki page for the item you last copied
+  overlayFollow: true,            // overlays follow the game window and hide when you switch to another program
+  overlayHover: true,             // hover an overlay button to click it (no click-mode hotkey needed)
+  alertStyle: "auto",             // "auto": in-game alerts while you play, Windows notifications otherwise; "game"; "windows"
+  overlayRel: {},                 // overlay positions relative to the game window
   infoHotkey: "Ctrl+Alt+D",       // item info: tiers, value, Path of Building and links, without a trade search
   pageHotkey: "Ctrl+Shift+P",     // next overlay page
   widgetHotkey: "Ctrl+Shift+Space", // overlay Tools page (stash searches, stopwatch, notes) in click mode
@@ -172,10 +176,85 @@ function createOverlay() {
   overlayWin.loadFile(path.join(__dirname, "app", "overlay.html"));
   overlayWin.once("ready-to-show", () => { if (cfg.overlayVisible) overlayWin.showInactive(); if (lastOverlayData) overlayWin.webContents.send("overlay:data", lastOverlayData); });
   let t = null;
-  const remember = () => { clearTimeout(t); t = setTimeout(() => { if (overlayWin) { cfg.overlayBounds = overlayWin.getBounds(); saveCfg(); } }, 400); };
+  const remember = () => { clearTimeout(t); t = setTimeout(() => { if (overlayWin) { cfg.overlayBounds = overlayWin.getBounds(); if (!followingNow) rememberRel("overlay", cfg.overlayBounds); saveCfg(); } }, 400); };
   overlayWin.on("moved", remember); overlayWin.on("resized", remember);
   overlayWin.on("closed", () => { overlayWin = null; });
 }
+/* ---------------- immersive overlays: follow the game window, step aside on alt-tab, hover to click ----------------
+   lib/gamewin.js asks Windows which window is in front and where the game window is. Nothing is read from the game. */
+const { createGameWatch } = require("./lib/gamewin");
+let GAMEWIN = { game: null, active: false, self: false, seen: false, rect: null }, overlaysShown = true, followingNow = false;
+const followOn = () => cfg.overlayFollow !== false;
+// show overlays unless you've switched to another program while the game is running
+const overlaysShouldShow = () => !followOn() || !GAMEWIN.seen || GAMEWIN.active || GAMEWIN.self;
+const toDip = (r) => { try { return process.platform === "win32" ? screen.screenToDipRect(null, r) : r; } catch (e) { return r; } };
+function gameRect() { return GAMEWIN.rect ? toDip(GAMEWIN.rect) : null; }
+// a window's place relative to the game window (fractions), so it moves with the game
+function rememberRel(key, b) { const g = gameRect(); if (!g || !b) return; cfg.overlayRel = { ...(cfg.overlayRel || {}), [key]: { x: (b.x - g.x) / g.width, y: (b.y - g.y) / g.height } }; }
+function placeRel(win, key) {
+  const g = gameRect(), rel = cfg.overlayRel && cfg.overlayRel[key];
+  if (!win || win.isDestroyed() || !g || !rel) return;
+  const b = win.getBounds();
+  const x = Math.round(g.x + rel.x * g.width), y = Math.round(g.y + rel.y * g.height);
+  const nx = Math.min(Math.max(x, g.x), g.x + g.width - 40), ny = Math.min(Math.max(y, g.y), g.y + g.height - 40);
+  if (nx !== b.x || ny !== b.y) { followingNow = true; win.setPosition(nx, ny); setTimeout(() => { followingNow = false; }, 600); }
+}
+function applyOverlayVisibility() {
+  const show = overlaysShouldShow();
+  if (show === overlaysShown) return;
+  overlaysShown = show;
+  if (overlayWin && !overlayWin.isDestroyed()) { if (show && cfg.overlayVisible) overlayWin.showInactive(); else if (!show) overlayWin.hide(); }
+  if (!show) {
+    if (priceWin && !priceWin.isDestroyed() && priceWin.isVisible() && !pricePinned) priceWin.hide();
+    if (typeof stashWin !== "undefined" && stashWin && !stashWin.isDestroyed() && stashWin.isVisible() && !stashCal) stashWin.hide();
+    if (typeof cheatWin !== "undefined" && cheatWin && !cheatWin.isDestroyed() && cheatWin.isVisible()) cheatWin.hide();
+    if (toastWin && !toastWin.isDestroyed()) toastWin.hide();
+  }
+  if (typeof hudSync === "function") hudSync();
+}
+function onGameWindow(st) {
+  const prevRect = GAMEWIN.rect;
+  GAMEWIN = st;
+  sendMain("gamewin", { active: st.active, seen: st.seen, game: st.game });
+  applyOverlayVisibility();
+  if (followOn() && st.rect && JSON.stringify(st.rect) !== JSON.stringify(prevRect)) {
+    placeRel(overlayWin, "overlay");
+    if (typeof hudFollow === "function") hudFollow();
+    placeToast();
+  }
+}
+const gameWatch = createGameWatch({ onChange: onGameWindow });
+ipcMain.handle("gamewin:get", () => ({ ...GAMEWIN, follow: followOn(), hover: cfg.overlayHover !== false, alerts: cfg.alertStyle || "auto" }));
+
+/* in-game alerts: a see-through strip at the top of the game window */
+let toastWin = null;
+function createToast() {
+  toastWin = new BrowserWindow({ width: 440, height: 360, frame: false, transparent: true, resizable: false, alwaysOnTop: true, skipTaskbar: true, hasShadow: false, show: false, focusable: false, webPreferences: prefs() });
+  toastWin.setAlwaysOnTop(true, "screen-saver");
+  toastWin.setIgnoreMouseEvents(true, { forward: true });
+  toastWin.loadFile(path.join(__dirname, "app", "toast.html"));
+  toastWin.on("closed", () => { toastWin = null; });
+  placeToast();
+}
+function placeToast() {
+  if (!toastWin || toastWin.isDestroyed()) return;
+  const g = gameRect() || screen.getPrimaryDisplay().workArea;
+  toastWin.setPosition(Math.round(g.x + g.width / 2 - 220), Math.round(g.y + Math.min(80, g.height * 0.08)));
+}
+// alertStyle: "auto" (in game while you play, Windows notification otherwise), "game", "windows"
+function wantGameAlert() { const s = cfg.alertStyle || "auto"; if (s === "windows" || SAFE) return false; if (s === "game") return true; return GAMEWIN.seen && (GAMEWIN.active || GAMEWIN.self); }
+function gameAlert(a) {
+  if (!a || (!a.title && !a.body)) return;
+  if (!toastWin) createToast();
+  const send = () => { placeToast(); toastWin.showInactive(); toastWin.webContents.send("toast:add", { title: String(a.title || "").slice(0, 80), body: String(a.body || "").slice(0, 240), kind: a.kind || "", seconds: a.seconds || 6, actions: (a.actions || []).slice(0, 2) }); };
+  if (toastWin.webContents.isLoading()) toastWin.webContents.once("did-finish-load", send); else send();
+}
+ipcMain.on("toast:test", (e, a) => gameAlert({ title: (a && a.title) || "Exile Companion", body: (a && a.body) || "This is how alerts look over the game.", kind: (a && a.kind) || "trades", actions: [{ label: "Copy whisper", copy: "@Tester Hi" }] }));
+ipcMain.on("toast:empty", () => { if (toastWin && !toastWin.isDestroyed()) toastWin.hide(); });
+ipcMain.on("toast:hover", (e, on) => { if (toastWin && !toastWin.isDestroyed()) toastWin.setIgnoreMouseEvents(!on, { forward: true }); });
+ipcMain.on("toast:action", (e, x) => { if (x && x.copy && typeof x.copy === "string") { ignoreClip(x.copy); clipWrite(x.copy.slice(0, 500)); } if (x && x.open === "main" && mainWin) { mainWin.show(); if (x.tab) mainWin.webContents.send("app:goto", x.tab); } });
+ipcMain.on("overlay:hover", (e, on) => { if (overlayWin && !overlayWin.isDestroyed() && !overlayInteractive && cfg.overlayHover !== false) overlayWin.setIgnoreMouseEvents(!on, { forward: true }); });
+
 function setOverlayInteractive(on) {
   if (!overlayWin) return;
   overlayInteractive = !!on;
@@ -198,7 +277,7 @@ function toggleWidgets() {
 function toggleOverlay(force) {
   if (!overlayWin) createOverlay();
   const show = typeof force === "boolean" ? force : !overlayWin.isVisible();
-  if (show) overlayWin.showInactive(); else { overlayWin.hide(); setOverlayInteractive(false); }
+  if (show && overlaysShouldShow()) overlayWin.showInactive(); else if (!show) { overlayWin.hide(); setOverlayInteractive(false); }
   cfg.overlayVisible = show; saveCfg();
   sendMain("overlay:visible", show);
 }
@@ -715,8 +794,9 @@ function acctStatus() {
 }
 
 /* ---------------- notifications ---------------- */
-function notify({ title, body, kind }) {
+function notify({ title, body, kind, actions }) {
   if (kind && cfg.notify && cfg.notify[kind] === false) return;
+  if (wantGameAlert()) { gameAlert({ title, body, kind, actions }); return; }
   if (!Notification.isSupported()) return;
   const n = new Notification({ title: title || APP_NAME, body: body || "", silent: false });
   n.on("click", () => { if (mainWin) { mainWin.show(); mainWin.focus(); } });
@@ -1237,7 +1317,7 @@ ipcMain.handle("media:player", (e, a) => playerCmd(a && a.cmd, a && a.arg));
 ipcMain.handle("media:playerState", () => playerState());
 ipcMain.handle("media:now", async () => { if (cfg.nowPlaying === false) return { off: true }; const r = await mediaBridge.now(); broadcastNow(r); return r; });
 ipcMain.handle("media:cmd", async (e, c) => { const r = await mediaBridge.command(String(c)); broadcastNow(r); return r; });
-app.on("will-quit", () => mediaBridge.stop());
+app.on("will-quit", () => { mediaBridge.stop(); gameWatch.stop(); });
 
 // "Craft lab" button in the price popup: hand the item to the main window's Craft lab
 ipcMain.on("price:toCraft", (e, item) => {
@@ -1249,7 +1329,11 @@ ipcMain.on("price:toCraft", (e, item) => {
   mainWin.show(); mainWin.focus();
 });
 // one-time hints from the main window, shown on the overlay (text only)
-ipcMain.on("overlay:hint", (e, text) => { if (overlayWin && !overlayWin.isDestroyed() && typeof text === "string") overlayWin.webContents.send("overlay:toast", text.slice(0, 220)); });
+ipcMain.on("overlay:hint", (e, text) => {
+  if (typeof text !== "string") return;
+  if (wantGameAlert()) { gameAlert({ body: text, kind: /^Watch/.test(text) ? "watch" : /^(Trade|Global|Local|Party|Guild) ·/.test(text) ? "chat" : "" }); return; }
+  if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send("overlay:toast", text.slice(0, 220));
+});
 ipcMain.handle("clip:history", () => clipHistory.map(({ title, rarity, at }) => ({ title, rarity, at })));
 ipcMain.on("clip:recheck", (e, i) => { const h = clipHistory[+i]; if (h) showPrice(h.text); });
 ipcMain.on("clip:clear", () => { clipHistory.length = 0; sendMain("clip:history", []); });
@@ -1518,6 +1602,26 @@ async function runSmoke() {
       for (let i = 0; i < 20; i++) { await wait(500); const z = await js(mainWin.webContents, "LIVE.zone&&LIVE.zone.id"); if (z === "1_1_1") return { info: "zone 1_1_1 seen" }; }
       return { ok: false, info: "the zone never arrived" };
     });
+    await run("immersive overlays: the window watcher runs, alt-tab hides the overlay, alerts show over the game", async () => {
+      for (let i = 0; i < 30 && !gameWatch.alive(); i++) await wait(500);
+      const alive = gameWatch.alive();
+      if (!overlayWin) createOverlay();
+      const wasVis = cfg.overlayVisible; cfg.overlayVisible = true; overlaysShown = !overlaysShown; applyOverlayVisibility();
+      gameWatch._handle(JSON.stringify({ title: "Path of Exile", proc: "PathOfExileSteam", pid: 1, x: 100, y: 80, w: 1280, h: 720, min: false })); await wait(400);
+      const inGame = overlayWin.isVisible();
+      gameWatch._handle(JSON.stringify({ title: "Notepad", proc: "notepad", pid: 2, x: 0, y: 0, w: 800, h: 600, min: false })); await wait(400);
+      const away = overlayWin.isVisible();
+      gameWatch._handle(JSON.stringify({ title: "Path of Exile", proc: "PathOfExileSteam", pid: 1, x: 100, y: 80, w: 1280, h: 720, min: false })); await wait(400);
+      const back = overlayWin.isVisible();
+      gameAlert({ title: "Smoke alert", body: "over the game", kind: "trades" });
+      let shown = "";
+      for (let i = 0; i < 20; i++) { await wait(300); if (toastWin && toastWin.isVisible()) { shown = await js(toastWin.webContents, "document.getElementById('stack').innerText"); if (/Smoke alert/.test(shown)) break; } }
+      const tb = toastWin ? toastWin.getBounds() : null;
+      // leave things as they were: no game seen
+      GAMEWIN = { game: null, active: false, self: false, seen: false, rect: null }; applyOverlayVisibility(); cfg.overlayVisible = wasVis;
+      if (overlayWin && !wasVis) overlayWin.hide();
+      return { ok: alive && inGame && !away && back && /Smoke alert/.test(shown), info: `watcher ${alive ? "running" : "NOT running"} · in game ${inGame} · alt-tab ${away ? "still shown" : "hidden"} · back ${back} · alert "${shown.replace(/\s+/g, " ")}" at ${tb ? tb.x + "," + tb.y : "-"}` };
+    });
     await run("item info hotkey: the price window shows the item without a trade search", async () => {
       showPrice("Item Class: Rings\r\nRarity: Rare\r\nSmoke Coil\r\nGold Ring\r\n--------\r\nItem Level: 80\r\n--------\r\n+40 to maximum Life\r\n+30% to Fire Resistance\r\n", false, "info");
       let t = "";
@@ -1728,6 +1832,7 @@ else {
       createOverlay();
       createPrice();
       registerHotkeys();
+      if (process.platform === "win32") gameWatch.start();
       startClipboardWatch();
       setTimeout(pollNow, 5000);
     }

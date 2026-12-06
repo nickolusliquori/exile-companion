@@ -212,6 +212,12 @@ if(D){
   D.onOverlayData(d=>{data=d;render()});
   D.onOverlayInteractive(on=>{document.body.classList.toggle("interactive",on);$("done").hidden=!on;if(on)toast("Click mode: tick steps, copy, drag the header. Press Done when finished.")});
   D.onOverlayToast(toast);
+  // hover to click: while the pointer is over a button, tab, search or the header, the overlay takes clicks; elsewhere
+  // clicks go through to the game (the window gets mouse moves even when click-through)
+  if(D.overlayHover){let hov=false;const HOT="button,a,input,select,textarea,summary,[data-tcopy],[data-cmd],[data-page],header,.tool";
+    const set=v=>{if(v!==hov){hov=v;D.overlayHover(v)}};
+    document.addEventListener("mousemove",e=>set(!!(e.target&&e.target.closest&&e.target.closest(HOT))));
+    document.addEventListener("mouseleave",()=>set(false));window.addEventListener("blur",()=>set(false))}
   if(D.onOverlayPage)D.onOverlayPage(to=>{if(to&&PAGES.some(p=>p[0]===to))page=to;else{const i=PAGES.findIndex(p=>p[0]===page);page=PAGES[(i+1)%PAGES.length][0]}render();toast(PAGES.find(p=>p[0]===page)[1]+" page")});
   // tools page: copy searches, stopwatch, notes (all local to the overlay)
   document.addEventListener("click",e=>{const c=e.target.closest&&e.target.closest("[data-tcopy]");if(c){const x=((data.pages||{}).tools||{}).searches[+c.dataset.tcopy];if(x&&D.copy){D.copy(x.text);toast("Copied: Ctrl+F, Ctrl+V in your stash")}}
