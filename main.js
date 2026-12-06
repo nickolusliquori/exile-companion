@@ -1553,7 +1553,10 @@ async function runSmoke() {
       const ring = "Item Class: Rings\r\nRarity: Rare\r\nSmoke Knuckle\r\nGold Ring\r\n--------\r\nItem Level: 80\r\n--------\r\n+14% to [Resistances|Lightning Resistance]\r\n+19 to [Intelligence|Intelligence]\r\n";
       showPrice(ring);
       let out = "";
-      for (let i = 0; i < 60; i++) { await wait(1000); out = await js(priceWin.webContents, "document.getElementById('main').innerText+' || '+document.getElementById('foot').textContent"); if (/Cheapest listed|No listings|rate-limiting|failed/i.test(out)) break; }
+      const readOut = async () => { for (let i = 0; i < 60; i++) { await wait(1000); out = await js(priceWin.webContents, "document.getElementById('main').innerText+' || '+document.getElementById('foot').textContent"); if (/Cheapest listed|No listings|No matches|rate-limit|failed/i.test(out)) break; } };
+      await readOut();
+      // back-to-back test runs can meet GGG's rate limit: wait as told, then search once more
+      if (/rate-limit/i.test(out)) { const sec = +((out.match(/again in (\d+)s/) || [])[1] || 30); await wait((sec + 3) * 1000); await js(priceWin.webContents, "document.getElementById('again')&&document.getElementById('again').click()"); await readOut(); }
       // currency: the live bulk exchange (ratio, stock, sellers)
       showPrice("Item Class: Stackable Currency\r\nRarity: Currency\r\nOrb of Alchemy\r\n--------\r\nStack Size: 10/20\r\n--------\r\n");
       let bulk = "";
