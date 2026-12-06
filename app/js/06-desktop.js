@@ -370,6 +370,14 @@ function renderAccount(){
 function renderCharSync(){
   const el=$("acctChar");if(!el) return;
   const chars=ACCT.chars;
+  if(typeof isP2==="function"&&isP2()){
+    el.innerHTML=`<h2>Live character sync</h2>
+    <p class="small" style="margin:0"><span class="pill">PoE 2</span> Not available for PoE 2 characters yet. GGG only shares PoE 2 character data with apps they've approved for their official sign-in, and Exile Companion is still waiting for that approval. It will come here as soon as it's approved.</p>
+    <p class="small" style="margin:0"><b>In the meantime:</b> import your character into Path of Building for PoE 2, copy the export code, and paste it on the Build page. Your level and zone already come live from PoE 2's game log.</p>
+    <div class="row"><button class="btn primary" id="csP2Build">Open the PoE 2 Build page</button>${S.syncChar?`<span class="small muted">PoE 1 sync (${esc(S.syncChar)}) still runs when you switch back to PoE 1.</span>`:""}</div>`;
+    $("csP2Build").onclick=()=>showTab("build");
+    return;
+  }
   el.innerHTML=`<h2>Live character sync</h2>
     <p class="small" style="margin:0">Pulls your character's gear, gems, passives and level straight from GGG and makes it your <b>Current</b> build, so Progress and the Shopping list stay up to date without PoB.</p>
     <div class="row"><button class="btn" id="csList">${chars?"Refresh list":"Load my characters"}</button>${S.syncChar?`<button class="btn primary" id="csNow">Sync ${esc(S.syncChar)} now</button>`:""}</div>
@@ -444,8 +452,10 @@ function netSeries(range,unit){
   const d=pts[pts.length-1].v-pts[0].v,days=(pts[pts.length-1].t-pts[0].t)/864e5;
   return {points:pts,delta:d,perDay:days>=0.5?d/days:null,fmt:fmtv};
 }
+function p2Waiting(el,title,what){el.innerHTML=`<h2>${title}</h2><p class="small" style="margin:0"><span class="pill">PoE 2</span> ${what} GGG only shares PoE 2 stash data with apps they've approved for their official sign-in, and Exile Companion is still waiting for that approval. Switch to PoE 1 in the top bar for your PoE 1 stash.</p>`}
 function renderNetWorth(){
   const el=$("acctNet");if(!el) return;
+  if(typeof isP2==="function"&&isP2()){p2Waiting(el,"Net worth","Not available for PoE 2 stashes yet.");return}
   const L=S.netLatest, hist=S.netWorth||[];
   el.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Net worth</h2>${L?`<span class="big num" style="font-size:1.8rem">${L.div?(L.total/L.div).toFixed(1)+" div":fmt(L.total)+"c"}</span>`:""}</div>
     ${L?`<p class="small muted" style="margin:0">${fmt(L.total)}c · ${L.priced} priced items${L.unpriced?`, ${L.unpriced} without a price`:""} · ${new Date(L.t).toLocaleString()}</p>`:""}
@@ -492,6 +502,7 @@ function stashFinds(){
 }
 function renderStashFinds(){
   const el=$("acctFinds");if(!el) return;
+  el.hidden=typeof isP2==="function"&&isP2();if(el.hidden)return;
   if(!ACCT.stashItems){el.innerHTML=`<h2>Stash finds</h2>${emptyBox("Take a net worth snapshot first. Then this lists rares in your stash that beat your current gear for the goal build, and rares worth price-checking to sell.",[["Take a snapshot","snapshot"]])}`;return}
   const f=stashFinds();
   const pos=s=>s.x!=null?` · left ${s.x+1}, top ${s.y+1}`:"";
@@ -799,6 +810,7 @@ function recipeSets(items){
 }
 function renderRecipes(){
   const el=$("acctRecipe");if(!el)return;
+  el.hidden=typeof isP2==="function"&&isP2();if(el.hidden)return;
   const items=(ACCT.stashItems||[]).filter(k=>k.raw&&k.raw.frameType===2).map(k=>({slot:recipeSlot(k.raw),ilvl:k.raw.ilvl||0,unid:k.raw.identified===false,tab:k.tab}));
   if(!items.length){el.innerHTML=`<h2>Vendor recipes</h2>${emptyBox("Take a net worth snapshot first: the recipe tracker reads the rare items in the tabs you include.",[["Take snapshot","netSnap"]])}`;
     el.querySelectorAll('[data-fix="netSnap"]').forEach(b=>b.onclick=e=>{e.stopPropagation();snapshotNetWorth(false)});return}

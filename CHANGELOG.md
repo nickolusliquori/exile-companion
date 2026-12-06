@@ -2,6 +2,11 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.49.1] - 2026-12-06
+
+### Changed
+- **Account & stash in PoE 2 mode:** Live character sync and Net worth now say plainly that PoE 2 characters and stashes aren't available yet (GGG shares that data only with apps approved for their official sign-in, and the app is waiting for approval), with a button to the PoE 2 Build page for importing your build from Path of Building for PoE 2. Before, they quietly showed your PoE 1 characters. Vendor recipes and Stash finds (PoE 1 only) are hidden in PoE 2 mode.
+
 ## [1.49.0] - 2026-12-06
 
 ### Added
