@@ -1778,8 +1778,9 @@ async function runSmoke() {
       return { ok: !(r && r.error), info: JSON.stringify(r) };
     });
     await run("text size: the overlay and price check follow their own settings", async () => {
-      await js(mainWin.webContents, "UI.overlayScale=150;UI.scale=125;save();applyA11y();pushScale()"); await wait(800);
-      const o = await js(overlayWin.webContents, "document.documentElement.style.zoom"), p = await js(priceWin.webContents, "document.documentElement.style.zoom"), m = await js(mainWin.webContents, "document.documentElement.style.zoom");
+      await js(mainWin.webContents, "UI.overlayScale=150;UI.scale=125;save();applyA11y();pushScale()");
+      let o, p, m;
+      for (let i = 0; i < 20; i++) { await wait(400); o = await js(overlayWin.webContents, "document.documentElement.style.zoom"); p = await js(priceWin.webContents, "document.documentElement.style.zoom"); m = await js(mainWin.webContents, "document.documentElement.style.zoom"); if (o === "1.5" && p === "1.25" && m === "1.25") break; }
       const zf = mainWin.webContents.getZoomFactor();
       await js(mainWin.webContents, "UI.overlayScale=100;UI.scale=100;save();applyA11y();pushScale()");
       return { ok: o === "1.5" && p === "1.25" && m === "1.25" && Math.abs(zf - 1) < 0.01, info: `main ${m}, price ${p}, overlay ${o}, Electron zoom ${zf}` };
