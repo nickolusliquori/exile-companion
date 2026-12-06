@@ -81,6 +81,28 @@ h3{color:#c8a96c;letter-spacing:.08em}
 .pobrow{display:flex;flex-wrap:wrap;gap:4px 10px;font-weight:600}.pbg{color:var(--good)}.pbl{color:var(--bad)}
 .wiki .flavour{margin:0;color:#af6025;font-style:italic;font-size:12px;white-space:pre-line}
 footer{background:#0b0806;border-top-color:#3a2d1f}
+.pin{position:absolute;right:30px;top:7px;-webkit-app-region:no-drag;background:none;border:0;cursor:pointer;font-size:13px;opacity:.35;filter:grayscale(1)}
+.pin:hover{opacity:.7}.pin.on{opacity:1;filter:none}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);border-radius:99px;padding:1px 8px 1px 2px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.02)}
+.chip.fixed{padding:2px 9px}
+.chip button{all:unset;cursor:pointer;padding:1px 6px;border-radius:99px}
+.chip button:focus-visible{outline:2px solid var(--gold)}
+.chip input{width:42px;background:transparent;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;padding:0 2px}
+.chip.on{color:var(--text);border-color:var(--gold-dim);background:rgba(201,164,92,.10)}
+.tradeopts select{background:#0b0a08;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:2px 4px;font:inherit;font-size:12px}
+.modsbox{border:1px solid var(--line);border-radius:4px;padding:6px 8px;display:grid;gap:6px;background:rgba(0,0,0,.18)}
+.modsh{all:unset;cursor:pointer;display:flex;justify-content:space-between;font-family:var(--display);font-size:12px;color:#c8a96c;letter-spacing:.06em;text-transform:uppercase}
+.modsh:focus-visible{outline:2px solid var(--gold)}
+.mod .why{font-size:10.5px;color:var(--muted);font-style:normal;opacity:.8}
+table.listings tr.lr{cursor:pointer}table.listings tr.lr:hover td{background:rgba(255,255,255,.04)}
+table.listings tr.open td{background:rgba(201,164,92,.08)}
+table.listings tr.mine td{color:var(--muted);font-style:italic}
+table.listings td.sel{white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+tr.detail td{background:rgba(0,0,0,.25)}.imods{display:grid;gap:1px;font-size:12px;margin-bottom:4px}.imods i{color:var(--muted)}.imods .bad{color:var(--bad)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px;background:#6b6256}.dot.online{background:var(--good)}.dot.afk{background:var(--warn)}
+.trendrow{display:flex;align-items:center;gap:10px}.spark polyline{fill:none;stroke-width:1.6}.spark polyline.up{stroke:var(--good)}.spark polyline.down{stroke:var(--bad)}.spark .zero{stroke:var(--line);stroke-dasharray:2 2}
+.small{font-size:11.5px}.muted{color:var(--muted)}
 /* accessibility options (Settings → Look and feel): higher contrast and colorblind-friendly colors */
 html[data-contrast="high"][data-contrast]{--muted:#d2c9bb;--line:#5f503d;--line-hi:#77654d}
 html[data-contrast="high"][data-theme="minimal"]{--muted:#c9c5bd;--line:#4a4a52;--line-hi:#5c5c66}
@@ -98,7 +120,7 @@ A();addEventListener("storage",function(e){if(!e.key||e.key==="ec330.state")A()}
 </script>
 </head>
 <body>
-<header id="hdr"><div class="t"><div class="nm" id="nm">Price check</div><div class="base" id="base">Hover an item in game, press Ctrl+C, then Ctrl+D</div></div><button class="x" id="close" aria-label="Close">×</button></header>
+<header id="hdr"><div class="t"><div class="nm" id="nm">Price check</div><div class="base" id="base">Hover an item in game, press Ctrl+C, then Ctrl+D</div></div><button class="pin" id="pin" aria-label="Keep this window open" aria-pressed="false" title="Pin: keep this window open when the mouse moves away">📌</button><button class="x" id="close" aria-label="Close">×</button></header>
 <main id="main"></main>
 <footer id="foot">Esc closes this window</footer>
 <script>
@@ -151,7 +173,8 @@ function parseItem(text){
       else if((m=l.match(/^(?:Map|Waystone) Tier: (\d+)/)))it.mapTier=+m[1];
       else if((m=l.match(/^(Shaper|Elder|Crusader|Redeemer|Hunter|Warlord) Item$/))){(it.flags=it.flags||[]).push(m[1]);continue}
       else if((m=l.match(/^Stack Size: ([\d,.]+)\//)))it.stack=+m[1].replace(/[,.]/g,"");
-      else if((m=l.match(/^Sockets: (.+)/)))it.links=Math.max(...m[1].trim().split(" ").map(g=>g.split("-").length));
+      else if((m=l.match(/^Sockets: (.+)/))){it.links=Math.max(...m[1].trim().split(" ").map(g=>g.split("-").length));it.sockets=(m[1].match(/[A-Za-z]/g)||[]).length}
+      else if(/^Unidentified$/.test(l))it.unid=true;
       else if(/^Corrupted$/.test(l)||/^Twice Corrupted$/.test(l))it.corrupted=true;
       if((m=l.match(/^([A-Z][A-Za-z ]+): \+?(-?\d+)%/))&&ilvlSec<0)it.props[m[1]]=+m[2];
     }
@@ -248,7 +271,7 @@ async function loadRates(){
   if(P2())return loadRates2(nl);
   for(const type of ["Currency","Fragment"]){
     try{const r=await get(`https://poe.ninja/poe1/api/economy/stash/current/currency/overview?league=${encodeURIComponent(nl)}&type=${type}`,15*60e3);
-      const d=r.data||{};const byName={};(d.lines||[]).forEach(l=>{byName[l.currencyTypeName]=l.chaosEquivalent;const s=l.receiveSparkLine||l.sparkLine;if(s&&typeof s.totalChange==="number"){rates.__trend=rates.__trend||{};rates.__trend[l.currencyTypeName]=s.totalChange}});
+      const d=r.data||{};const byName={};(d.lines||[]).forEach(l=>{byName[l.currencyTypeName]=l.chaosEquivalent;const sp=sparkOf(l);if(sp){rates.__trend=rates.__trend||{};rates.__spark=rates.__spark||{};rates.__spark[l.currencyTypeName]=sp;if(sp.ch!=null)rates.__trend[l.currencyTypeName]=sp.ch}});
       (d.currencyDetails||[]).forEach(c=>{if(c.tradeId&&byName[c.name]!=null)rates[c.tradeId]=byName[c.name]});
       rates.__names=Object.assign(rates.__names||{},byName);
     }catch(e){}
@@ -258,16 +281,25 @@ async function loadRates(){
 // PoE2 (poe.ninja exchange API): each line has primaryValue in core.primary (divine), core.rates gives other currencies per primary.
 // Line ids are the trade site's currency ids ("exalted", "alch"), so listing prices convert directly.
 const chaosPer=core=>!core?null:core.primary==="chaos"?1:(core.rates&&core.rates.chaos)||null;
-async function loadRates2(nl){
-  for(const type of ["Currency","Fragments","Runes","Essences","SoulCores","Delirium","Breach","Ritual","Expedition","Abyss","Idols"]){
+// poe.ninja's exchange overviews (PoE 2 everything, PoE 1 essences, oils, cards…): lines in core.primary, converted to chaos
+const EX1=["Essence","Oil","Fossil","Resonator","DeliriumOrb","Omen","Tattoo","Artifact","DivinationCard"];
+const EX_DONE=new Set();
+async function loadExchange(nl,types){
+  for(const type of types){
+    const key=GAME+"|"+nl+"|"+type;if(EX_DONE.has(key)&&rates&&rates.__ex&&rates.__ex[type])continue;
     try{const r=await get(`${NINJA()}/api/economy/exchange/current/overview?league=${encodeURIComponent(nl)}&type=${type}`,15*60e3);
       const d=r.data||{};const k=chaosPer(d.core);if(!k)continue;
-      const names={};((d.core&&d.core.items)||[]).forEach(i=>{names[i.id]=i.name});
-      if(d.core.primary)rates[d.core.primary]=k;
-      (d.lines||[]).forEach(l=>{if(l.primaryValue==null)return;const v=l.primaryValue*k;rates[l.id]=v;const nm=names[l.id];if(nm){rates.__names=rates.__names||{};rates.__names[nm]=v;
-        if(l.sparkline&&typeof l.sparkline.totalChange==="number"){rates.__trend=rates.__trend||{};rates.__trend[nm]=l.sparkline.totalChange}}});
+      const items=(d.core&&d.core.items)||d.items||[];const names={};(Array.isArray(items)?items:Object.entries(items).map(([id,v])=>({id,...v}))).forEach(i=>{if(i&&i.id)names[i.id]=i.name||i.text});
+      if(d.core.primary&&rates[d.core.primary]==null)rates[d.core.primary]=k;
+      rates.__names=rates.__names||{};rates.__trend=rates.__trend||{};rates.__spark=rates.__spark||{};rates.__ex=rates.__ex||{};rates.__ex[type]=1;
+      (d.lines||[]).forEach(l=>{if(l.primaryValue==null)return;const v=l.primaryValue*k;if(rates[l.id]==null)rates[l.id]=v;const nm=names[l.id];if(nm){if(rates.__names[nm]==null)rates.__names[nm]=v;
+        const sp=sparkOf(l);if(sp){rates.__spark[nm]=sp;if(sp.ch!=null)rates.__trend[nm]=sp.ch}}});
+      EX_DONE.add(key);
     }catch(e){}
   }
+}
+async function loadRates2(nl){
+  await loadExchange(nl,["Currency","Fragments","Runes","Essences","SoulCores","Delirium","Breach","Ritual","Expedition","Abyss","Idols","UncutGems","LineageSupportGems"]);
   rates.chaos=1;
   return rates;
 }
@@ -392,10 +424,32 @@ function upgradeHtml(u){
 }
 
 /* ---------- search ---------- */
+/* ---------- trade options, remembered between checks (like Awakened PoE Trade / Exiled Exchange 2) ---------- */
+const PC_KEY="ec.pricecheck.v1";
+let PC=(()=>{let o={};try{o=JSON.parse(localStorage.getItem(PC_KEY)||"{}")||{}}catch(e){}
+  return Object.assign({range:10,listing1:"online",listing2:"available",listed:"",cur1:"",cur2:"",collapse:false,have1:"",have2:"",modsOpen:true},o)})();
+const savePc=()=>{try{localStorage.setItem(PC_KEY,JSON.stringify(PC))}catch(e){}};
+const pcKey=k=>k+(P2()?"2":"1");
+const LISTING=()=>P2()?[["available","Instant buyout + in person"],["securable","Instant buyout"],["online","In person (online)"],["any","Any"]]:[["online","Online"],["onlineleague","Online in league"],["any","Any"]];
+const LISTED=[["","Listed any time"],["1day","Last day"],["3days","Last 3 days"],["1week","Last week"],["2weeks","Last 2 weeks"],["1month","Last month"],["2months","Last 2 months"]];
+const PRICECUR=()=>P2()?[["","Any currency"],["exalted","Exalted only"],["divine","Divine only"],["exalted_divine","Exalted or divine"],["chaos","Chaos only"]]:[["","Any currency"],["chaos","Chaos only"],["divine","Divine only"],["chaos_divine","Chaos or divine"]];
+const HAVE=()=>P2()?[["exalted","Exalted"],["divine","Divine"],["chaos","Chaos"]]:[["chaos","Chaos"],["divine","Divine"]];
+let ACCOUNT="";
+function tradeExtras(query){
+  const tf={};
+  if(PC[pcKey("cur")])tf.price={option:PC[pcKey("cur")]};
+  if(PC.listed)tf.indexed={option:PC.listed};
+  if(PC.collapse)tf.collapse={option:"true"};
+  if(Object.keys(tf).length){query.filters=query.filters||{};query.filters.trade_filters={filters:Object.assign({},(query.filters.trade_filters||{}).filters,tf)}}
+  return query;
+}
+/* ---------- trade search: search, then fetch 10 at a time ("Show more" fetches the next 10) ---------- */
+let SR=null;
+const MAX_FETCH=50;
 async function tradeWaitMs(url){try{return D&&D.tradeWait?(+await D.tradeWait(url))||0:0}catch(e){return 0}}
 async function tradeSearch(query){
   const g=GEN;
-  const body={query:{status:{option:"online"},...query},sort:{price:"asc"}};
+  const body={query:{status:{option:PC[pcKey("listing")]||(P2()?"available":"online")},...tradeExtras(query)},sort:{price:"asc"}};
   const surl=SEARCH_API(league);
   const w=await tradeWaitMs(surl);if(g!==GEN)throw new Error(STALE);
   if(w>1500)setWait(Math.ceil(w/1000));
@@ -404,21 +458,70 @@ async function tradeSearch(query){
   if(r.status===429)throw new Error(`The trade site is rate-limiting requests. Try again in ${r.retryAfter||10}s.`);
   if(r.status>=400||!r.data)throw new Error((r.data&&r.data.error&&r.data.error.message)||`Trade search failed (${r.status}).`);
   lastSearchId=r.data.id;
-  const ids=(r.data.result||[]).slice(0,10);
-  if(g!==GEN)throw new Error(STALE);
-  if(!ids.length)return {total:0,listings:[]};
-  const f=await get(`${API()}/fetch/${ids.join(",")}?query=${r.data.id}`);
-  if(f.status===429)throw new Error(`Rate-limited fetching listings. Try again in ${f.retryAfter||10}s.`);
-  const listings=((f.data&&f.data.result)||[]).filter(Boolean).map(x=>({amount:x.listing.price&&x.listing.price.amount,currency:x.listing.price&&x.listing.price.currency,seller:x.listing.account&&x.listing.account.name,indexed:x.listing.indexed})).filter(l=>l.amount!=null);
-  return {total:r.data.total,listings};
+  SR={g,id:r.data.id,ids:r.data.result||[],fetched:0,total:r.data.total||0,listings:[]};
+  if(!SR.ids.length)return {total:0,listings:[]};
+  await fetchMore(10);
+  return {total:SR.total,listings:SR.listings};
 }
+async function fetchMore(n){
+  const R0=SR;if(!R0)return;
+  const next=R0.ids.slice(R0.fetched,Math.min(R0.fetched+n,MAX_FETCH));if(!next.length)return;
+  const furl=`${API()}/fetch/${next.join(",")}?query=${R0.id}`;
+  const w=await tradeWaitMs(furl);if(R0.g!==GEN)throw new Error(STALE);if(w>1500)setWait(Math.ceil(w/1000));
+  const f=await get(furl);setWait(0);
+  if(R0.g!==GEN)throw new Error(STALE);
+  if(f.status===429)throw new Error(`Rate-limited fetching listings. Try again in ${f.retryAfter||10}s.`);
+  R0.fetched+=next.length;
+  R0.listings.push(...((f.data&&f.data.result)||[]).filter(Boolean).map(toListing).filter(l=>l.amount!=null));
+}
+const onlineOf=a=>a&&a.online?(a.online.status==="afk"?"afk":"online"):"offline";
+function toListing(x){const L=x.listing||{},a=L.account||{},it=x.item||{};
+  return {id:x.id,amount:L.price&&L.price.amount,currency:L.price&&L.price.currency,seller:a.name||"",ign:a.lastCharacterName||"",online:onlineOf(a),indexed:L.indexed,
+    ilvl:it.ilvl||null,stack:it.stackSize||null,whisper:L.whisper||"",item:it,mine:!!(ACCOUNT&&a.name===ACCOUNT)}}
 function toChaos(l){const r=rates&&rates[l.currency];return r!=null?l.amount*r:null}
 function summarize(listings){
-  const ch=listings.map(toChaos).filter(v=>v!=null).sort((a,b)=>a-b);
+  const ch=listings.filter(l=>!l.mine).map(toChaos).filter(v=>v!=null).sort((a,b)=>a-b);
   if(!ch.length)return null;
   const top=ch.slice(0,Math.min(5,ch.length));
   return {min:ch[0],typical:top[Math.floor(top.length/2)]};
 }
+/* ---------- bulk exchange (currency and other stackables): who sells how many, at what ratio ---------- */
+let STATIC=null;
+async function loadStatic(){
+  if(STATIC)return STATIC;
+  const r=await get(API()+"/data/static",24*3600e3);const m=new Map();
+  ((r.data&&r.data.result)||[]).forEach(g=>(g.entries||[]).forEach(e=>{if(e&&e.id&&e.text)m.set(e.text.toLowerCase(),e.id)}));
+  if(m.size)STATIC=m;return m;
+}
+async function bulkSearch(name){
+  const g=GEN;const m=await loadStatic();const want=m.get(String(name).toLowerCase());if(!want)return null;
+  const opts=HAVE().map(x=>x[0]);let have=PC[pcKey("have")]||opts[0];if(have===want)have=opts.find(x=>x!==want);
+  const lg=encodeURIComponent(league);
+  let url=`${API()}/exchange/${P2()?"poe2/":""}${lg}`;
+  const body={engine:"new",query:{status:{option:"online"},have:[have],want:[want]},sort:{have:"asc"}};
+  const w=await tradeWaitMs(url);if(g!==GEN)throw new Error(STALE);if(w>1500)setWait(Math.ceil(w/1000));
+  let r=await post(url,body);setWait(0);
+  if(g!==GEN)throw new Error(STALE);
+  if(r.status===404&&P2()){url=`${API()}/exchange/${lg}`;r=await post(url,body)}
+  if(r.status===429)throw new Error(`The trade site is rate-limiting requests. Try again in ${r.retryAfter||10}s.`);
+  if(r.status>=400||!r.data)throw new Error((r.data&&r.data.error&&r.data.error.message)||`Bulk exchange search failed (${r.status}).`);
+  const res=r.data.result;const arr=Array.isArray(res)?res:Object.values(res||{});
+  const offers=arr.filter(Boolean).map(x=>{const L=x.listing||{},o=(L.offers||[])[0]||{},a=L.account||{};
+    return {pay:o.exchange&&o.exchange.amount,payCur:o.exchange&&o.exchange.currency,get:o.item&&o.item.amount,stock:o.item&&o.item.stock,seller:a.name||"",ign:a.lastCharacterName||"",online:onlineOf(a),indexed:L.indexed,whisper:L.whisper||"",mine:!!(ACCOUNT&&a.name===ACCOUNT)}}).filter(o=>o.pay&&o.get);
+  return {want,have,id:r.data.id,total:r.data.total||offers.length,offers};
+}
+/* ---------- 7-day price chart (poe.ninja) ---------- */
+let SPARK=null;
+function sparkOf(l){const s=l&&(l.sparkline||l.sparkLine||l.receiveSparkLine||l.lowConfidenceSparkLine||l.lowConfidenceReceiveSparkLine);
+  if(!s)return null;const data=(s.data||[]).map(v=>v==null?null:+v);return {ch:typeof s.totalChange==="number"?s.totalChange:null,data}}
+function sparkSvg(sp){
+  if(!sp||!sp.data||sp.data.filter(v=>v!=null).length<2)return "";
+  const d=sp.data.map(v=>v==null?null:v),vals=d.filter(v=>v!=null),lo=Math.min(0,...vals),hi=Math.max(0,...vals),span=hi-lo||1,W=120,H=28;
+  const pts=d.map((v,i)=>v==null?null:`${(i/(d.length-1)*W).toFixed(1)},${(H-2-(v-lo)/span*(H-4)).toFixed(1)}`).filter(Boolean).join(" ");
+  const up=(sp.ch??vals[vals.length-1])>=0;
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Price over the last 7 days"><line x1="0" x2="${W}" y1="${(H-2-(0-lo)/span*(H-4)).toFixed(1)}" y2="${(H-2-(0-lo)/span*(H-4)).toFixed(1)}" class="zero"/><polyline points="${pts}" class="${up?"up":"down"}"/></svg>`;
+}
+
 const divTxt=c=>rates&&rates.divine?` · ${(c/rates.divine).toFixed(2)} div`:"";
 const ago=t=>{if(!t)return"";const m=Math.round((Date.now()-new Date(t).getTime())/60000);return m<60?m+"m":m<1440?Math.round(m/60)+"h":Math.round(m/1440)+"d"};
 
@@ -441,51 +544,163 @@ let OPTS={pct:0.85,pseudo:false,ilvl:false,anyBase:false,match:"count",need:null
 const CATS={"Rings":"accessory.ring","Amulets":"accessory.amulet","Belts":"accessory.belt","Helmets":"armour.helmet","Body Armours":"armour.chest","Gloves":"armour.gloves","Boots":"armour.boots","Shields":"armour.shield","Quivers":"armour.quiver","Jewels":"jewel","Abyss Jewels":"jewel.abyss"};
 function tierBadge(x){if(x.tier==null&&x.roll==null)return "";const c=x.tier===1?"t1":x.tier&&x.tier<=3?"t2":"t9";
   return `<span class="tier ${c}" title="${x.affix?x.affix[0].toUpperCase()+x.affix.slice(1)+", ":""}tier ${x.tier??"?"}${x.roll!=null?`, roll ${Math.round(x.roll*100)}% of its range`:""}">${x.tier!=null?"T"+x.tier:""}${x.affix?" "+x.affix[0].toUpperCase():""}${x.roll!=null?`<i style="--r:${Math.round(x.roll*100)}%"></i>`:""}</span>`}
+/* ---------- item filters (the chips above the mods) ---------- */
+let F=null;
+function defaultsFor(it){
+  const f={};
+  if(it.rarity==="unique")f.name=true;
+  f.base="type";
+  f.rarity=it.rarity==="unique"?null:(it.rarity==="rare"||it.rarity==="magic")?"nonunique":it.rarity==="normal"?"normal":null;
+  if(it.ilvl&&/^(rare|magic|normal)$/.test(it.rarity))f.ilvl={on:it.rarity==="normal",min:it.ilvl};
+  if(it.quality&&/^(rare|magic|normal|unique|gem)$/.test(it.rarity))f.quality={on:it.rarity==="gem",min:it.quality};
+  if(it.rarity==="gem"&&it.gemLevel)f.gem={on:true,min:it.gemLevel};
+  if(it.mapTier)f.tier={on:true,min:it.mapTier};
+  if(!P2()&&it.links>=5)f.links={on:true,min:it.links};
+  if(P2()&&it.sockets&&/^(rare|magic|normal|unique)$/.test(it.rarity))f.rune={on:false,min:it.sockets};
+  if(/^(rare|magic|normal|unique|gem)$/.test(it.rarity)||it.mapTier)f.corrupted=it.corrupted?"true":"false";
+  return f;
+}
+function queryFor(it,f,stats){
+  const q={filters:{}};const add=(grp,k,v)=>{(q.filters[grp]=q.filters[grp]||{filters:{}}).filters[k]=v};
+  if(f.name)q.name=it.name;
+  if(f.base==="type")q.type=it.base;
+  else if(f.base==="category"&&CATS[it.cls])add("type_filters","category",{option:CATS[it.cls]});
+  if(f.rarity)add("type_filters","rarity",{option:f.rarity});
+  // PoE 2 keeps item level and quality with the type filters; PoE 1 with the misc filters
+  const lv=P2()?"type_filters":"misc_filters";
+  if(f.ilvl&&f.ilvl.on&&f.ilvl.min)add(lv,"ilvl",{min:+f.ilvl.min});
+  if(f.quality&&f.quality.on&&f.quality.min)add(lv,"quality",{min:+f.quality.min});
+  if(f.gem&&f.gem.on&&f.gem.min)add("misc_filters","gem_level",{min:+f.gem.min});
+  if(f.tier&&f.tier.on&&f.tier.min)add("map_filters","map_tier",{min:+f.tier.min,max:+f.tier.min});
+  if(f.links&&f.links.on&&f.links.min)add("socket_filters","links",{min:+f.links.min});
+  if(f.rune&&f.rune.on&&f.rune.min)add("equipment_filters","rune_sockets",{min:+f.rune.min});
+  if(f.corrupted&&f.corrupted!=="any")add("misc_filters","corrupted",{option:f.corrupted});
+  if(stats&&stats.length)q.stats=stats;
+  if(!Object.keys(q.filters).length)delete q.filters;
+  return q;
+}
+const CORR_NEXT={"false":"true","true":"any","any":"false"};
+const CORR_LABEL={"false":"Not corrupted","true":"Corrupted","any":"Corrupted or not"};
+function chipsHtml(){
+  if(!F)return "";const c=[];
+  const num=(k,label,suf="")=>{const x=F[k];if(!x)return;c.push(`<span class="chip${x.on?" on":""}"><button type="button" data-ft="${k}" aria-pressed="${x.on}">${label}</button><input type="number" data-fv="${k}" value="${esc(x.min??"")}" aria-label="${label} minimum">${suf}</span>`)};
+  if(F.name)c.push(`<span class="chip on fixed">${esc(item.name)}</span>`);
+  if(CATS[item.cls]&&!F.name)c.push(`<span class="chip on"><button type="button" data-ft="base" title="Click to switch between this base and any base of the same kind">${F.base==="type"?esc(item.base):"Any "+esc(item.cls.replace(/s$/,"").toLowerCase())}</button></span>`);
+  else if(F.base==="type"&&!F.name&&item.base)c.push(`<span class="chip on fixed">${esc(item.base)}</span>`);
+  num("ilvl","Item level ≥");num("quality","Quality ≥","%");num("gem","Gem level ≥");num("tier","Tier");num("links","Links ≥");num("rune","Sockets ≥");
+  if(F.corrupted)c.push(`<span class="chip${F.corrupted!=="any"?" on":""}"><button type="button" data-ft="corrupted">${CORR_LABEL[F.corrupted]}</button></span>`);
+  return `<div class="chips">${c.join("")}</div>`;
+}
+function tradeOptsHtml(bulk){
+  const sel=(id,list,val,label)=>`<select id="${id}" class="small" aria-label="${label}">${list.map(([v,t])=>`<option value="${v}"${v===val?" selected":""}>${t}</option>`).join("")}</select>`;
+  if(bulk)return `<div class="row opts tradeopts"><span class="small">Pay with</span>${sel("oHave",HAVE(),PC[pcKey("have")]||HAVE()[0][0],"Pay with")}</div>`;
+  return `<div class="row opts tradeopts">${sel("oListing",LISTING(),PC[pcKey("listing")]||LISTING()[0][0],"Listing type")}${sel("oListed",LISTED,PC.listed||"","Listed within")}${sel("oCur",PRICECUR(),PC[pcKey("cur")]||"","Price currency")}<label class="small" title="Show only the cheapest listing from each seller"><input type="checkbox" id="oCollapse"${PC.collapse?" checked":""}> One per seller</label></div>`;
+}
+function bindFilters(state){
+  const m=$("main");
+  m.querySelectorAll("[data-ft]").forEach(b=>b.onclick=e=>{e.preventDefault();const k=b.dataset.ft;
+    if(k==="base")F.base=F.base==="type"?"category":"type";
+    else if(k==="corrupted")F.corrupted=CORR_NEXT[F.corrupted]||"any";
+    else if(F[k])F[k].on=!F[k].on;
+    render(state);markStale()});
+  m.querySelectorAll("[data-fv]").forEach(i=>i.onchange=()=>{const x=F[i.dataset.fv];if(x){x.min=i.value===""?null:+i.value;x.on=true;render(state);markStale()}});
+  const s=(id,key)=>{const el=$(id);if(el)el.onchange=()=>{PC[key]=el.value;savePc();markStale()}};
+  s("oListing",pcKey("listing"));s("oListed","listed");s("oCur",pcKey("cur"));
+  const oc=$("oCollapse");if(oc)oc.onchange=()=>{PC.collapse=oc.checked;savePc();markStale()};
+  const oh=$("oHave");if(oh)oh.onchange=()=>{PC[pcKey("have")]=oh.value;savePc();runBulk()};
+}
+// changed a filter: the Search button lights up (the trade site isn't asked until you press it, to save its rate limit)
+function markStale(){const b=$("again");if(b){b.classList.add("p");b.textContent="Search with these filters"}}
+
+/* ---------- the window ---------- */
+let OPEN_ROW=null;
+const dot=o=>`<i class="dot ${o}" title="${o==="online"?"Online":o==="afk"?"AFK":"Offline"}"></i>`;
+const sellerName=l=>l.mine?"You":esc(l.ign||String(l.seller).replace(/#\d+$/,""))||"–";
+function itemMods(it){
+  const L=[];const add=(a,tag)=>(a||[]).forEach(x=>{const t=untag(typeof x==="string"?x:x&&x.description);if(t)L.push(`<div class="${tag||""}">${esc(t)}${tag?` <i>(${tag})</i>`:""}</div>`)});
+  add(it.enchantMods,"enchant");add(it.runeMods,"rune");add(it.implicitMods,"implicit");add(it.fracturedMods,"fractured");add(it.explicitMods);add(it.desecratedMods,"desecrated");add(it.craftedMods,"crafted");
+  if(it.corrupted)L.push(`<div class="bad">Corrupted</div>`);
+  return L.join("")||`<div class="muted">No mods</div>`;
+}
+function listingsHtml(state){
+  const ls=state.listings||[];if(!ls.length)return "";
+  // the same seller asking the same price several times shows once, with a count
+  const rows=[];ls.forEach((l,i)=>{const p=rows[rows.length-1];if(p&&p.l.seller===l.seller&&p.l.amount===l.amount&&p.l.currency===l.currency){p.n++;return}rows.push({l,i,n:1})});
+  const showStack=ls.some(l=>l.stack>1),showIlvl=/^(rare|magic|normal)$/.test(item.rarity);
+  const more=SR&&SR.ids.length>SR.fetched&&SR.fetched<MAX_FETCH;
+  return `<table class="listings"><thead><tr><th>Price</th><th>≈ ${UNIT_NAME()}</th>${showStack?"<th>Stack</th>":""}${showIlvl?"<th>iLvl</th>":""}<th>Listed</th><th>Seller</th></tr></thead><tbody>${rows.map(({l,i,n})=>{const c=toChaos(l);
+    return `<tr class="lr${l.mine?" mine":""}${OPEN_ROW===i?" open":""}" data-row="${i}" tabindex="0"><td>${esc(l.amount)} ${esc(l.currency)}${n>1?` <span class="pill" title="This seller lists ${n} of these at this price">×${n}</span>`:""}</td><td>${c!=null?cur(c).replace(/c$| ex$/,""):"–"}</td>${showStack?`<td>${l.stack||1}</td>`:""}${showIlvl?`<td>${l.ilvl||"–"}</td>`:""}<td>${ago(l.indexed)}</td><td class="sel">${dot(l.online)}${sellerName(l)}</td></tr>${OPEN_ROW===i?`<tr class="detail"><td colspan="6"><div class="imods">${itemMods(l.item)}</div>${l.whisper?`<button class="b sm" data-wh="${i}">Copy whisper</button>`:""}</td></tr>`:""}`}).join("")}</tbody></table>
+    ${more?`<div class="row"><button class="b sm" id="more">Show more (${Math.min(SR.ids.length,MAX_FETCH)-SR.fetched} more)</button></div>`:""}`;
+}
+function bulkHtml(b){
+  if(!b)return "";if(!b.offers.length)return `<p class="status warn" style="margin:0">Nobody online is selling this for ${esc(b.have)} right now.</p>`;
+  const each=b.offers.map(o=>o.pay/o.get);
+  const best=each.filter((v,i)=>!b.offers[i].mine).sort((x,y)=>x-y)[0];
+  const r=v=>String(v>=100?Math.round(v):+v.toFixed(v>=10?1:v>=1?2:3));
+  return `<div class="est"><div class="stat"><div class="k">Best ratio</div><div class="v">${best!=null?`${r(best)} ${esc(b.have)}`:"–"}</div></div><div class="stat"><div class="k">${best&&best<1?`Per 1 ${esc(b.have)}`:"Sellers online"}</div><div class="v">${best&&best<1?`${r(1/best)}`:b.total}</div></div></div>
+    <table class="listings"><thead><tr><th>Each</th><th>Offer</th><th>Stock</th><th>Listed</th><th>Seller</th></tr></thead><tbody>${b.offers.slice(0,20).map((o,i)=>`<tr class="${o.mine?"mine":""}"><td>${r(o.pay/o.get)} ${esc(o.payCur||b.have)}</td><td class="muted">${esc(o.get)} for ${esc(o.pay)}</td><td>${o.stock??"–"}</td><td>${ago(o.indexed)}</td><td class="sel">${dot(o.online)}${sellerName(o)}${o.whisper?` <button class="b sm" data-bwh="${i}" title="Copy a whisper to buy">Whisper</button>`:""}</td></tr>`).join("")}</tbody></table>`;
+}
+function modReason(x){
+  if(!x.id)return "Not on the trade site";
+  if(x.kind==="implicit"||x.kind==="enchant")return "tick it if it matters";
+  if(MOD_LOW.test(x.text))return "Rarely changes the price";
+  return "";
+}
+function modsHtml(state){
+  const n=state.mods.filter(x=>x.on&&x.id).length,all=state.mods.filter(x=>x.id).length;
+  const need=OPTS.need==null?needFor(n):Math.min(OPTS.need,n);
+  return `<div class="modsbox"><button type="button" class="modsh" id="modsToggle" aria-expanded="${PC.modsOpen}"><span>${PC.modsOpen?"▾":"▸"} Mods</span><span class="small muted">${n} of ${all} ticked</span></button>
+  ${PC.modsOpen?`<div class="row opts"><span class="small">Roll range:</span>${[[0,"Exact"],[10,"−10%"],[20,"−20%"]].map(([p,t])=>`<button class="b sm${PC.range===p?" on":""}" data-range="${p}">${t}</button>`).join("")}
+      <label class="small"><input type="checkbox" id="oPseudo"${OPTS.pseudo?" checked":""}> Totals for life &amp; res</label></div>
+    <div class="row opts"><span class="small">Match:</span><select id="oMatch" class="small"><option value="count"${OPTS.match==="count"?" selected":""}>at least</option><option value="and"${OPTS.match==="and"?" selected":""}>all</option></select>${OPTS.match==="count"?`<input type="number" id="oNeed" min="1" max="${Math.max(1,n)}" value="${need}" style="width:44px" aria-label="How many mods"> <span class="small">of ${n} ticked mods</span>`:`<span class="small">${n} ticked mods</span>`}</div>
+    ${state.unmatched?`<p class="status warn" style="margin:0">${state.unmatched} mod${state.unmatched===1?"":"s"} couldn't be matched to the trade site's stats and ${state.unmatched===1?"isn't":"aren't"} searched (greyed out).</p>`:""}
+    <div class="mods-h small"><span></span><span>Mod</span><span>Min</span><span>Max</span></div>
+    <div style="display:grid;gap:3px">${state.mods.map((x,i)=>{const why=x.on?"":modReason(x);return `<label class="mod${x.id?"":" nomatch"}"${why?` title="${esc(why)}"`:""}><input type="checkbox" data-m="${i}"${x.on?" checked":""}${x.id?"":" disabled"}><span>${tierBadge(x)}${esc(x.text)}${x.kind!=="explicit"?` <i style="color:var(--muted)">(${x.kind})</i>`:""}${why?` <i class="why">${esc(why)}</i>`:""}</span>${x.v!=null&&x.id?`<input type="number" data-min="${i}" value="${x.min??""}" aria-label="Minimum"><input type="number" data-max="${i}" value="${x.max??""}" placeholder="–" aria-label="Maximum">`:"<span></span><span></span>"}</label>`}).join("")}</div>
+    ${item.advanced?"":'<p class="small" style="margin:0;color:var(--muted)">Tip: copy with <b>Ctrl+Alt+C</b> to see each mod\'s tier and roll.</p>'}`:""}</div>`;
+}
 function render(state){
   LAST_STATE=state;
   const m=$("main");let h="";
   if(EXTRA) h+=EXTRA;
   if(PBX) h+=pobHtml(PBX);
   if(UPG) h+=upgradeHtml(UPG);
-  if(state.status)h+=`<p class="status ${state.statusCls||""}">${esc(state.status)}</p>`;
   if(state.ninja!=null)h+=`<div class="est"><div class="stat"><div class="k">poe.ninja value</div><div class="v">${cur(state.ninja*(item.stack||1))}</div></div><div class="stat"><div class="k">${item.stack>1?"Each":"In divines"}</div><div class="v">${item.stack>1?cur(state.ninja):(rates&&rates.divine?(state.ninja/rates.divine).toFixed(2):"–")}</div></div></div>`;
-  if(TREND!=null)h+=`<p style="margin:0">${trendTxt(TREND)}</p>`;
-  if(state.sum)h+=`<div class="est"><div class="stat"><div class="k">Cheapest listed</div><div class="v">${cur(state.sum.min)}</div></div><div class="stat"><div class="k">Typical (low 5)</div><div class="v">${cur(state.sum.typical)}</div></div></div><p class="status" style="margin:0">${state.total} listed${divTxt(state.sum.typical)}</p>`;
-  if(state.listings&&state.listings.length)h+=`<table><thead><tr><th>Price</th><th>≈ ${UNIT_NAME()}</th><th>Listed</th></tr></thead><tbody>${state.listings.map(l=>{const c=toChaos(l);return `<tr><td>${l.amount} ${esc(l.currency)}</td><td>${c!=null?cur(c).replace(/c$| ex$/,""):"–"}</td><td>${ago(l.indexed)}</td></tr>`}).join("")}</tbody></table>`;
+  if(TREND!=null||SPARK)h+=`<div class="trendrow">${sparkSvg(SPARK)}${TREND!=null?trendTxt(TREND):""}</div>`;
+  if(state.sum)h+=`<div class="est"><div class="stat"><div class="k">Cheapest listed</div><div class="v">${cur(state.sum.min)}</div></div><div class="stat"><div class="k">Typical (low 5)</div><div class="v">${cur(state.sum.typical)}</div></div></div>`;
+  if(state.bulk!==undefined||state.exchange)h+=tradeOptsHtml(true);
+  else if(F)h+=chipsHtml()+tradeOptsHtml(false);
+  if(state.mods)h+=modsHtml(state);
+  if(F&&state.bulk===undefined&&!state.exchange)h+=`<div class="row"><button class="b" id="again">Search again</button>${lastSearchId?`<button class="b" id="open">Open on trade site</button>`:""}</div>`;
+  if(state.status)h+=`<p class="status ${state.statusCls||""}">${esc(state.status)}</p>`;
+  if(state.total!=null&&state.listings)h+=`<p class="status" style="margin:0">${state.total} listed${state.sum?divTxt(state.sum.typical):""}${SR&&SR.listings.length?` · showing ${SR.listings.length}`:""}</p>`;
+  h+=listingsHtml(state);
+  if(state.bulk)h+=bulkHtml(state.bulk);
   if(WIKI)h+=WIKI;
-  if(state.mods)h+=`<h3>Search by these mods</h3>
-    <div class="row opts"><span class="small">Range:</span>${[0.8,0.9,1].map(p=>`<button class="b sm${OPTS.pct===p?" on":""}" data-pct="${p}">${Math.round(p*100)}%</button>`).join("")}
-      <label class="small"><input type="checkbox" id="oPseudo"${OPTS.pseudo?" checked":""}> Totals for life &amp; res</label>
-      ${item.ilvl?`<label class="small"><input type="checkbox" id="oIlvl"${OPTS.ilvl?" checked":""}> ilvl ${item.ilvl}+</label>`:""}
-      ${CATS[item.cls]?`<label class="small"><input type="checkbox" id="oAny"${OPTS.anyBase?" checked":""}> Any base</label>`:""}</div>
-    ${(()=>{const n=state.mods.filter(x=>x.on&&x.id).length;const need=OPTS.need==null?needFor(n):Math.min(OPTS.need,n);return `<div class="row opts"><span class="small">Match:</span><select id="oMatch" class="small"><option value="count"${OPTS.match==="count"?" selected":""}>at least</option><option value="and"${OPTS.match==="and"?" selected":""}>all</option></select>${OPTS.match==="count"?`<input type="number" id="oNeed" min="1" max="${Math.max(1,n)}" value="${need}" style="width:44px" aria-label="How many mods"> <span class="small">of ${n} ticked mods</span>`:`<span class="small">${n} ticked mods</span>`}</div>`})()}
-    ${state.unmatched?`<p class="status warn" style="margin:0">${state.unmatched} mod${state.unmatched===1?"":"s"} couldn't be matched to the trade site's stats and ${state.unmatched===1?"isn't":"aren't"} searched (greyed out).</p>`:""}
-    <div class="mods-h small"><span></span><span>Mod</span><span>Min</span><span>Max</span></div>
-    <div style="display:grid;gap:4px">${state.mods.map((x,i)=>`<label class="mod${x.id?"":" nomatch"}"><input type="checkbox" data-m="${i}"${x.on?" checked":""}${x.id?"":" disabled"}><span>${tierBadge(x)}${esc(x.text)}${x.kind!=="explicit"?` <i style="color:var(--muted)">(${x.kind})</i>`:""}</span>${x.v!=null&&x.id?`<input type="number" data-min="${i}" value="${x.min??""}" aria-label="Minimum"><input type="number" data-max="${i}" value="${x.max??""}" placeholder="–" aria-label="Maximum">`:"<span></span><span></span>"}</label>`).join("")}</div>
-    ${item.advanced?"":'<p class="small" style="margin:0;color:var(--muted)">Tip: copy with <b>Ctrl+Alt+C</b> to see each mod\'s tier and roll.</p>'}
-    <div class="row"><button class="b p" id="again">Search again</button></div>`;
-  h+=`<div class="row">${lastSearchId?`<button class="b" id="open">Open on trade site</button>`:""}${state.exchange?`<button class="b" id="openEx">Open bulk exchange</button>`:""}<button class="b" id="wiki">Wiki</button><button class="b" id="poedb">poedb</button>${D&&D.toCraft&&/^(rare|magic|normal)$/.test(item.rarity)&&!/Maps|Gem|Currency|Flask|Jewel/i.test(item.cls)?`<button class="b" id="craft">Craft lab</button>`:""}<button class="b" id="close2">Close</button></div>`;
+  h+=`<div class="row">${state.exchange||state.bulk!==undefined?`<button class="b sm" id="openEx">Open bulk exchange</button>`:""}<button class="b sm" id="wiki">Wiki</button><button class="b sm" id="poedb">${P2()?"poe2db":"poedb"}</button>${D&&D.toCraft&&!P2()&&/^(rare|magic|normal)$/.test(item.rarity)&&!/Maps|Gem|Currency|Flask|Jewel/i.test(item.cls)?`<button class="b sm" id="craft">Craft lab</button>`:""}</div>`;
   m.innerHTML=h;
   const o=$("open");if(o)o.onclick=()=>D.openExternal(SEARCH_WEB(league,lastSearchId));
-  $("close2").onclick=()=>D.closePrice();
   $("wiki").onclick=()=>D.openExternal(wikiUrl(item));
   $("poedb").onclick=()=>D.openExternal((P2()?"https://poe2db.tw/us/search?q=":"https://poedb.tw/us/search?q=")+encodeURIComponent(item.rarity==="unique"||item.rarity==="gem"||item.rarity==="divination card"?item.name:item.base));
   const cb=$("craft");if(cb)cb.onclick=()=>D.toCraft({base:item.base,ilvl:item.ilvl,flags:item.flags||[],mods:item.mods.map(m=>({text:m.text,crafted:m.kind==="crafted"}))});
   bindMapMods(item);
-  const ox=$("openEx");if(ox)ox.onclick=()=>D.openExternal(EXCHANGE_WEB(league));
+  const ox=$("openEx");if(ox)ox.onclick=()=>D.openExternal(EXCHANGE_WEB(league)+(state.bulk&&state.bulk.id?"/"+state.bulk.id:""));
+  bindFilters(state);
+  const ag=$("again");if(ag)ag.onclick=()=>runSearch(false);
+  m.querySelectorAll("tr.lr").forEach(tr=>{const go=()=>{const i=+tr.dataset.row;OPEN_ROW=OPEN_ROW===i?null:i;render(state)};tr.onclick=e=>{if(!e.target.closest("button"))go()};tr.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}}});
+  m.querySelectorAll("[data-wh]").forEach(b=>b.onclick=()=>{const l=state.listings[+b.dataset.wh];if(l&&D&&D.copy){D.copy(l.whisper);footNote("Whisper copied: paste it in game chat with Ctrl+V")}});
+  m.querySelectorAll("[data-bwh]").forEach(b=>b.onclick=()=>{const o=state.bulk.offers[+b.dataset.bwh];if(o&&D&&D.copy){D.copy(o.whisper);footNote("Whisper copied: paste it in game chat with Ctrl+V")}});
+  const mo=$("more");if(mo)mo.onclick=async()=>{mo.disabled=true;mo.textContent="Loading…";try{await fetchMore(10)}catch(e){if(e.message!==STALE)footNote(e.message);return}const ls=SR.listings;render({...state,listings:ls,sum:summarize(ls)})};
+  const mt=$("modsToggle");if(mt)mt.onclick=()=>{PC.modsOpen=!PC.modsOpen;savePc();render(state)};
   if(state.mods){
-    m.querySelectorAll("[data-m]").forEach(c=>c.onchange=()=>{state.mods[+c.dataset.m].on=c.checked});
-    m.querySelectorAll("[data-min]").forEach(c=>c.onchange=()=>{state.mods[+c.dataset.min].min=c.value===""?null:+c.value});
-    m.querySelectorAll("[data-max]").forEach(c=>c.onchange=()=>{state.mods[+c.dataset.max].max=c.value===""?null:+c.value});
-    m.querySelectorAll("[data-pct]").forEach(b=>b.onclick=e=>{e.preventDefault();OPTS.pct=+b.dataset.pct;state.mods.forEach(x=>{if(x.v!=null)x.min=minFor(x.v,OPTS.pct)});render(state)});
-    const op=$("oPseudo");if(op)op.onchange=()=>{OPTS.pseudo=op.checked};
-    const oi=$("oIlvl");if(oi)oi.onchange=()=>{OPTS.ilvl=oi.checked};
-    const oa=$("oAny");if(oa)oa.onchange=()=>{OPTS.anyBase=oa.checked};
-    const om=$("oMatch");if(om)om.onchange=()=>{OPTS.match=om.value;render(state)};
-    const on=$("oNeed");if(on)on.onchange=()=>{OPTS.need=Math.max(1,+on.value||1)};
-    m.querySelectorAll("[data-m]").forEach(c=>c.addEventListener("change",()=>{OPTS.need=null;render(state)}));
-    $("again").onclick=()=>searchRare(state.mods);
+    m.querySelectorAll("[data-m]").forEach(c=>c.onchange=()=>{state.mods[+c.dataset.m].on=c.checked;OPTS.need=null;render(state);markStale()});
+    m.querySelectorAll("[data-min]").forEach(c=>c.onchange=()=>{state.mods[+c.dataset.min].min=c.value===""?null:+c.value;markStale()});
+    m.querySelectorAll("[data-max]").forEach(c=>c.onchange=()=>{state.mods[+c.dataset.max].max=c.value===""?null:+c.value;markStale()});
+    m.querySelectorAll("[data-range]").forEach(b=>b.onclick=e=>{e.preventDefault();PC.range=+b.dataset.range;savePc();OPTS.pct=1-PC.range/100;state.mods.forEach(x=>{if(x.v!=null)x.min=minFor(x.v,OPTS.pct)});render(state);markStale()});
+    const op=$("oPseudo");if(op)op.onchange=()=>{OPTS.pseudo=op.checked;markStale()};
+    const om=$("oMatch");if(om)om.onchange=()=>{OPTS.match=om.value;render(state);markStale()};
+    const on=$("oNeed");if(on)on.onchange=()=>{OPTS.need=Math.max(1,+on.value||1);markStale()};
   }
+  m.querySelectorAll("input[type=number]").forEach(i=>i.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();i.dispatchEvent(new Event("change"));const ag2=$("again");if(ag2)ag2.click()}}));
 }
 
 // "similar mods": how many of the ticked mods a listing must have
@@ -508,43 +723,54 @@ function needFor(n){return n<=2?n:Math.max(2,Math.ceil(n*0.6))}
 let GEN=0;
 const STALE="__stale__";
 const renderIf=(g,st)=>{if(g===GEN)render(st)};
-async function searchRare(mods,auto){
-  const g=GEN;
-  const st={mods,status:"Searching the trade site…",unmatched:mods.filter(x=>!x.id&&x.kind!=="implicit").length};renderIf(g,st);
+/* ---------- searching ---------- */
+let MODS=null,NINJA_V=null,BASE_NOTE="",BULK_NOTE="";
+async function runSearch(auto){
+  const g=GEN,mods=MODS;
+  const keep={mods,ninja:NINJA_V,unmatched:mods?mods.filter(x=>!x.id&&x.kind!=="implicit").length:0};
+  OPEN_ROW=null;
+  renderIf(g,{...keep,status:"Searching the trade site…"});
   const val=x=>{const v={};if(x.min!=null&&x.min!=="")v.min=+x.min;if(x.max!=null&&x.max!=="")v.max=+x.max;
     // a "reduced" mod is a negative value on the trade site: 10% reduced means at most -8 or so
     if(x.v!=null&&x.v<0&&v.min!=null&&v.max==null){v.max=v.min;delete v.min}return v};
-  let use=mods.map((x,i)=>({x,i})).filter(o=>o.x.on&&o.x.id);
-  const filters=[];
-  if(OPTS.pseudo){const plan=pseudoPlan(mods.filter(x=>x.on));
-    const onIdx=mods.map((x,i)=>x.on?i:-1).filter(i=>i>=0);const coveredAll=new Set([...plan.covered].map(k=>onIdx[k]));
-    use=use.filter(o=>!coveredAll.has(o.i));
-    PSEUDO.forEach(([k,text])=>{const id=statIndex&&statIndex.get("pseudo|"+text.toLowerCase());if(id&&plan.totals[k])filters.push({id,value:{min:minFor(plan.totals[k],OPTS.pct)},disabled:false})})}
-  const modFilters=use.map(({x})=>({id:x.id,value:val(x),disabled:false}));
-  const need=OPTS.need==null?needFor(modFilters.length):Math.min(OPTS.need,modFilters.length);
-  const groups=[];
-  if(filters.length)groups.push({type:"and",filters});
-  if(modFilters.length)groups.push(OPTS.match==="count"&&modFilters.length>1?{type:"count",value:{min:need},filters:modFilters}:{type:"and",filters:modFilters});
-  const misc=item.corrupted?{}:{corrupted:{option:"false"}};if(OPTS.ilvl&&item.ilvl)misc.ilvl={min:item.ilvl};
-  const q={type:OPTS.anyBase?undefined:item.base,stats:groups.length?groups:[{type:"and",filters:[]}],filters:{type_filters:{filters:{rarity:{option:"nonunique"},...(OPTS.anyBase&&CATS[item.cls]?{category:{option:CATS[item.cls]}}:{})}},misc_filters:{filters:misc}}};
-  if(!q.type)delete q.type;
+  const groups=[],filters=[];let modFilters=[],need=0;
+  if(mods){
+    let use=mods.map((x,i)=>({x,i})).filter(o=>o.x.on&&o.x.id);
+    if(OPTS.pseudo){const plan=pseudoPlan(mods.filter(x=>x.on));
+      const onIdx=mods.map((x,i)=>x.on?i:-1).filter(i=>i>=0);const coveredAll=new Set([...plan.covered].map(k=>onIdx[k]));
+      use=use.filter(o=>!coveredAll.has(o.i));
+      PSEUDO.forEach(([k,text])=>{const id=statIndex&&statIndex.get("pseudo|"+text.toLowerCase());if(id&&plan.totals[k])filters.push({id,value:{min:minFor(plan.totals[k],OPTS.pct)},disabled:false})})}
+    modFilters=use.map(({x})=>({id:x.id,value:val(x),disabled:false}));
+    need=OPTS.need==null?needFor(modFilters.length):Math.min(OPTS.need,modFilters.length);
+    if(filters.length)groups.push({type:"and",filters});
+    if(modFilters.length)groups.push(OPTS.match==="count"&&modFilters.length>1?{type:"count",value:{min:need},filters:modFilters}:{type:"and",filters:modFilters});
+  }
+  const q=queryFor(item,F,groups);
   try{let r;try{r=await tradeSearch(q)}catch(e){
       // a magic item's base guessed with its prefix still on: try again without it
       if(item.baseAlt&&q.type&&/base|type|unknown/i.test(e.message||"")){item.base=item.baseAlt;item.baseAlt=null;q.type=item.base;r=await tradeSearch(q)}else throw e}
     let note="";
     // first automatic search found nothing: loosen (fewer mods needed, then lower minimums), at most two more searches,
     // and not at all when the trade site's rate limit is already close (each search also costs a fetch)
-    if(auto&&!r.total&&modFilters.length&&g===GEN){
-      const cg=q.stats.find(x=>x.filters===modFilters);let tries=0;
+    if(auto&&mods&&!r.total&&modFilters.length&&g===GEN){
+      const cg=(q.stats||[]).find(x=>x.filters===modFilters);let tries=0;
       const room=async()=>tries<2&&g===GEN&&(await tradeWaitMs(SEARCH_API("x")))<1500;
       const n=Math.max(Math.min(2,modFilters.length),need-2);
       if(cg&&n<need&&await room()){tries++;cg.type="count";cg.value={min:n};r=await tradeSearch(q);if(r.total){OPTS.match="count";OPTS.need=n;note=`Nothing had ${need} of these mods; showing items with ${n}.`}}
       if(!r.total&&await room()){tries++;modFilters.forEach(f=>{if(f.value.min!=null)f.value.min=Math.floor(f.value.min*0.8);delete f.value.max});r=await tradeSearch(q);if(r.total)note=(note?note+" ":"")+"Minimums lowered by 20%."}
     }
-    if(!modFilters.length)note=note||"None of this item's mods could be matched to the trade site, so this searched by base only.";
+    if(mods&&!modFilters.length&&!filters.length)note=note||"None of this item's mods could be matched to the trade site, so this searched by base only.";
     const sum=summarize(r.listings);
-    renderIf(g,{mods,unmatched:st.unmatched,listings:r.listings,total:r.total,sum,status:r.total?note:"No matches. Untick a mod, lower the number to match or a minimum, then search again.",statusCls:r.total?(note&&!modFilters.length?"warn":""):"warn"})}
-  catch(e){if(e.message!==STALE)renderIf(g,{mods,status:e.message,statusCls:"err"})}
+    renderIf(g,{...keep,listings:r.listings,total:r.total,sum,status:r.total?(note||BASE_NOTE):(mods?"No matches. Untick a mod, lower the number to match or a minimum, then search again.":"No listings match. Loosen a filter above and search again."),statusCls:r.total?(note&&mods&&!modFilters.length?"warn":""):"warn"})}
+  catch(e){if(e.message!==STALE)renderIf(g,{...keep,status:e.message,statusCls:"err"})}
+}
+const searchRare=(mods,auto)=>{MODS=mods;return runSearch(auto)};
+async function runBulk(){
+  const g=GEN,keep={ninja:NINJA_V,exchange:true};
+  renderIf(g,{...keep,bulk:null,status:(BULK_NOTE?BULK_NOTE+" ":"")+"Checking the bulk exchange…"});
+  try{const b=await bulkSearch(item.name);
+    renderIf(g,{...keep,bulk:b||null,status:b?BULK_NOTE:(BULK_NOTE?BULK_NOTE+" ":"")+"The bulk exchange doesn't list this item.",statusCls:b?"":"warn"})}
+  catch(e){if(e.message!==STALE)renderIf(g,{...keep,bulk:null,status:e.message,statusCls:"err"})}
 }
 
 const UNIQUE_TYPE2=c=>/Ring|Amulet|Belt/i.test(c)?"UniqueAccessories":/Flask/i.test(c)?"UniqueFlasks":/Charm/i.test(c)?"UniqueCharms":/Jewel/i.test(c)?"UniqueJewels":/Relic/i.test(c)?"UniqueSanctumRelics":/Tablet/i.test(c)?"UniqueTablets":/Body Armour|Helmet|Gloves|Boots|Shield|Buckler|Focus|Quiver/i.test(c)?"UniqueArmours":"UniqueWeapons";
@@ -573,33 +799,31 @@ async function check(text){
   try{await loadRates()}catch(e){}
   if(!live())return;
   await Promise.race([side,new Promise(r=>setTimeout(r,400))]);if(!live())return;
+  F=null;MODS=null;NINJA_V=null;SR=null;OPEN_ROW=null;BASE_NOTE="";BULK_NOTE="";SPARK=null;
+  OPTS.pct=1-PC.range/100;OPTS.pseudo=OPTS.pseudo||false;
   try{
-    if(item.rarity==="currency"||/Stackable Currency|Map Fragments|Fragment/i.test(item.cls)){
+    // currency and other stackables trade in bulk: poe.ninja's rate plus who is selling on the bulk exchange
+    if(item.rarity==="currency"||/Stackable Currency|Fragment|Omen|Socketable|Rune|Soul Core|Essence|Catalyst|Scarab|Tattoo|Oil|Fossil|Resonator|Delirium|Splinter|Incubator|Idol|Uncut/i.test(item.cls)){
+      if(!P2())await loadExchange(await ninjaLeague(),EX1);
+      if(!live())return;
       const v=item.name==="Chaos Orb"&&!P2()?1:(rates&&rates.__names&&rates.__names[item.name]);
-      TREND=rates&&rates.__trend?rates.__trend[item.name]??null:null;
-      R({ninja:v,status:v==null?"poe.ninja has no price for this. Check the bulk exchange.":"Currency trades in bulk, so this uses poe.ninja's exchange rate.",exchange:true});
+      NINJA_V=v??null;TREND=rates&&rates.__trend?rates.__trend[item.name]??null:null;SPARK=rates&&rates.__spark?rates.__spark[item.name]||null:null;
+      BULK_NOTE=v==null?"poe.ninja has no price for this.":"";
+      await runBulk();
       return;
     }
+    F=defaultsFor(item);
     if(item.rarity==="unique"){
-      let ninja=null;
       try{const lines=await ninjaItem(UNIQUE_TYPE(item.cls));const cand=lines.filter(l=>l.name===item.name&&(!l.baseType||l.baseType===item.base));
-        const pick=cand.find(l=>(l.links||0)===(item.links>=5?item.links:0)&&!!l.corrupted===item.corrupted)||cand.find(l=>(l.links||0)===(item.links>=5?item.links:0))||cand[0];ninja=pick?pick.chaosValue:null;const s=pick&&(pick.sparkLine||pick.lowConfidenceSparkLine);TREND=s&&typeof s.totalChange==="number"?s.totalChange:null}catch(e){}
-      const q={name:item.name,type:item.base,filters:{misc_filters:{filters:item.corrupted?{}:{corrupted:{option:"false"}}}}};
-      if(item.links>=5)q.filters.socket_filters={filters:{links:{min:item.links}}};
-      let r=null,err=null;try{r=await tradeSearch(q)}catch(e){err=e.message}
-      R(r?{ninja,listings:r.listings,total:r.total,sum:summarize(r.listings)}:{ninja,status:err,statusCls:"warn"});
+        const pick=cand.find(l=>(l.links||0)===(item.links>=5?item.links:0)&&!!l.corrupted===item.corrupted)||cand.find(l=>(l.links||0)===(item.links>=5?item.links:0))||cand[0];
+        NINJA_V=pick?pick.chaosValue:null;SPARK=sparkOf(pick);TREND=SPARK&&SPARK.ch!=null?SPARK.ch:null}catch(e){}
+      if(!live())return;
+      await runSearch(true);
       return;
     }
-    if(item.rarity==="gem"){
-      const mf={};if(item.gemLevel)mf.gem_level={min:item.gemLevel};if(item.quality)mf.quality={min:item.quality};mf.corrupted={option:item.corrupted?"true":"false"};
-      const r=await tradeSearch({type:item.name,filters:{misc_filters:{filters:mf}}});
-      R({listings:r.listings,total:r.total,sum:summarize(r.listings)});
-      return;
-    }
-    if(item.rarity==="divination card"){
-      const r=await tradeSearch({type:item.name});
-      R({listings:r.listings,total:r.total,sum:summarize(r.listings)});
-      return;
+    if(item.rarity==="divination card"&&!P2()){
+      await loadExchange(await ninjaLeague(),EX1);if(!live())return;
+      NINJA_V=rates&&rates.__names?rates.__names[item.name]??null:null;SPARK=rates&&rates.__spark?rates.__spark[item.name]||null:null;TREND=SPARK&&SPARK.ch!=null?SPARK.ch:null;
     }
     if((item.rarity==="rare"||item.rarity==="magic")&&item.cls!=="Maps"&&!/^Waystones?$/.test(item.cls)&&(item.mods||[]).length){
       await loadStats();
@@ -610,23 +834,9 @@ async function check(text){
       await searchRare(all,true);
       return;
     }
-    if(P2()&&/^Waystones?$/.test(item.cls)){
-      let r;try{r=await tradeSearch({type:item.base,filters:item.mapTier?{map_filters:{filters:{map_tier:{min:item.mapTier,max:item.mapTier}}}}:{}})}catch(e){if(e.message===STALE)throw e;r=await tradeSearch({type:item.base})}
-      R({listings:r.listings,total:r.total,sum:summarize(r.listings)});
-      return;
-    }
-    if(item.cls==="Maps"){
-      const r=await tradeSearch({type:item.base,filters:{map_filters:{filters:item.mapTier?{map_tier:{min:item.mapTier,max:item.mapTier}}:{}}}});
-      R({listings:r.listings,total:r.total,sum:summarize(r.listings)});
-      return;
-    }
-    if(item.rarity==="normal"){
-      const mf={};if(item.ilvl)mf.ilvl={min:item.ilvl};
-      const r=await tradeSearch({type:item.base,filters:{misc_filters:{filters:mf},type_filters:{filters:{rarity:{option:"normal"}}}}});
-      R({listings:r.listings,total:r.total,sum:summarize(r.listings),status:"Base items: price shown is for this base at this item level or higher."});
-      return;
-    }
-    R({status:"Magic items rarely sell for much. Use the trade site if you think this one is special."});
+    if(item.rarity==="magic"&&!item.mapTier){R({status:"Magic items rarely sell for much. Use the trade site if you think this one is special."});return}
+    if(item.rarity==="normal")BASE_NOTE="Base items: price shown is for this base at this item level or higher (change it above).";
+    await runSearch(true);
   }catch(e){if(e.message!==STALE)R({status:e.message||"Price check failed.",statusCls:"err"})}
 }
 
@@ -635,7 +845,9 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")D&&D.closePrice()});
 function setWait(sec){const f=$("foot");if(!f)return;f.dataset.wait=sec?"1":"";if(sec)f.textContent=`Waiting about ${sec}s for the trade site's rate limit… · Esc closes`;else if(f.textContent.startsWith("Waiting"))f.textContent=footLeague()}
 const footLeague=()=>`${P2()?"PoE2 · ":""}League: ${league||"unknown"} · Esc closes`;
 function footNote(msg){const f=$("foot");if(f)f.textContent=msg+" · Esc closes"}
-if(D){D.onPriceItem(({text,league:l,reused,game})=>{const g2=game==="poe2"?"poe2":"poe1";if(g2!==GAME){GAME=g2;statIndex=null;statLoose=null;CUR_TEXT=null;league=null}if(l)league=l;
+function showPin(on){const p=$("pin");if(p){p.setAttribute("aria-pressed",String(!!on));p.classList.toggle("on",!!on)}}
+if(D&&D.pricePin)$("pin").onclick=async()=>{const r=await D.pricePin($("pin").getAttribute("aria-pressed")!=="true");showPin(r&&r.pinned)};else{const p=$("pin");if(p)p.hidden=true}
+if(D){D.onPriceItem(({text,league:l,reused,game,pinned,account})=>{showPin(pinned);if(account)ACCOUNT=account;const g2=game==="poe2"?"poe2":"poe1";if(g2!==GAME){GAME=g2;statIndex=null;statLoose=null;CUR_TEXT=null;league=null}if(l)league=l;
   if(text===CUR_TEXT&&(reused||Date.now()-CUR_AT<60e3)){footNote(reused?"No new item copied: hover an item, press Ctrl+C, then Ctrl+D":"Same item as before (prices from a moment ago)");return}
   check(text)})}
 window.__parseItem=parseItem; // for testing

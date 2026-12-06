@@ -210,9 +210,29 @@ function createPrice() {
   priceWin.setAlwaysOnTop(true, "screen-saver");
   priceWin.loadFile(path.join(__dirname, "app", "price.html"));
   externalLinks(priceWin);
-  priceWin.on("hide", () => globalShortcut.unregister("Escape"));
-  priceWin.on("closed", () => { priceWin = null; });
+  priceWin.on("hide", () => { globalShortcut.unregister("Escape"); priceStopWatch(); });
+  priceWin.on("closed", () => { priceWin = null; priceStopWatch(); });
 }
+/* Auto-hide (like Awakened PoE Trade's auto-hide mode): the price window closes when the mouse moves away from
+   the item and the window. Pin it to keep it open. We only read the cursor position; nothing is sent to the game. */
+let pricePinned = false, priceWatch = null;
+function priceStopWatch() { clearInterval(priceWatch); priceWatch = null; }
+function priceStartWatch(origin) {
+  priceStopWatch();
+  if (pricePinned || cfg.priceAutoHide === false || SMOKE) return;
+  const started = Date.now();
+  priceWatch = setInterval(() => {
+    if (!priceWin || priceWin.isDestroyed() || !priceWin.isVisible()) return priceStopWatch();
+    if (pricePinned || cfg.priceAutoHide === false) return priceStopWatch();
+    if (Date.now() - started < 700) return;
+    const p = screen.getCursorScreenPoint(), b = priceWin.getBounds(), m = 48;
+    const inside = p.x >= b.x - m && p.x <= b.x + b.width + m && p.y >= b.y - m && p.y <= b.y + b.height + m;
+    const far = Math.hypot(p.x - origin.x, p.y - origin.y) > 140;
+    if (!inside && far) priceWin.hide();
+  }, 150);
+}
+ipcMain.handle("price:pin", (e, on) => { if (typeof on === "boolean") pricePinned = on; if (pricePinned) priceStopWatch(); else if (priceWin && priceWin.isVisible()) priceStartWatch(screen.getCursorScreenPoint()); return { pinned: pricePinned, autoHide: cfg.priceAutoHide !== false }; });
+ipcMain.handle("price:autohide", (e, on) => { if (typeof on === "boolean") { cfg.priceAutoHide = on; saveCfg(); } if (cfg.priceAutoHide === false) priceStopWatch(); return { pinned: pricePinned, autoHide: cfg.priceAutoHide !== false }; });
 /* recent price checks: kept in memory only, gone when the app closes */
 const clipHistory = [];
 function itemTitle(text) {
@@ -240,9 +260,10 @@ function showPrice(text, reused) {
   const x = Math.min(Math.max(wa.x, pt.x + 24), wa.x + wa.width - w);
   const y = Math.min(Math.max(wa.y, pt.y - 60), wa.y + wa.height - h);
   priceWin.setPosition(Math.round(x), Math.round(y));
-  const send = () => priceWin.webContents.send("price:item", { text, league: cfg.league, game: cfg.game, reused: !!reused });
+  const send = () => priceWin.webContents.send("price:item", { text, league: cfg.league, game: cfg.game, reused: !!reused, pinned: pricePinned, autoHide: cfg.priceAutoHide !== false, account: (cfg.accountName || "") });
   if (priceWin.webContents.isLoading()) priceWin.webContents.once("did-finish-load", send); else send();
   priceWin.showInactive();
+  priceStartWatch(pt);
   // Escape closes the popup while it is open (released again on hide)
   if (!globalShortcut.isRegistered("Escape")) globalShortcut.register("Escape", () => priceWin && priceWin.hide());
 }

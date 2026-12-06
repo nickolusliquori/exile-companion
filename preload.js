@@ -46,6 +46,8 @@ contextBridge.exposeInMainWorld("exileDesktop", {
   },
   onPriceItem: on("price:item"),
   closePrice: () => ipcRenderer.send("price:close"),
+  pricePin: (on) => ipcRenderer.invoke("price:pin", on),
+  priceAutoHide: (on) => ipcRenderer.invoke("price:autohide", on),
   testPrice: (text) => ipcRenderer.send("price:test", text),
   // account (GGG)
   acctStatus: () => ipcRenderer.invoke("acct:status"),

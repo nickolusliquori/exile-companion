@@ -710,7 +710,7 @@ pending.push((async () => {
     const h = fs.readFileSync(path.join(root, "app", "price.html"), "utf8").replace(/\r\n/g, "\n");
     const code = h.slice(h.indexOf('<script>\n"use strict";') + 8, h.lastIndexOf("</script>"));
     const els = {};
-    const el = (id) => els[id] || (els[id] = { id, innerHTML: "", textContent: "", className: "", dataset: {}, style: {}, querySelectorAll: () => [], onclick: null });
+    const el = (id) => els[id] || (els[id] = { id, innerHTML: "", textContent: "", className: "", dataset: {}, style: {}, attrs: {}, querySelectorAll: () => [], onclick: null, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k] ?? null; }, classList: { toggle() {}, add() {}, remove() {} } });
     const calls = [];
     const rings = [{ amount: 1, currency: "alch" }, { amount: 2, currency: "exalted" }, { amount: 1, currency: "divine" }];
     const http = async ({ url, method, body }) => {
@@ -720,6 +720,8 @@ pending.push((async () => {
       if (/poe\.ninja\/poe2\/api\/economy\/exchange/.test(url)) return { status: 200, data: { core: { primary: "divine", rates: { chaos: 12.5 }, items: [] }, lines: [] } };
       if (/poe\.ninja\/poe2\/api\/economy\/stash\/current\/item\/overview.*UniqueAccessories/.test(url)) return { status: 200, data: { core: { primary: "divine", rates: { chaos: 12.5 } }, lines: [{ name: "The Gnashing Sash", baseType: "Wide Belt", primaryValue: 2 }] } };
       if (/\/api\/trade2\/data\/stats/.test(url)) return { status: 200, data: { result: [{ id: "explicit", entries: [{ id: "explicit.stat_328541901", text: "# to Intelligence" }, { id: "explicit.stat_1671376347", text: "#% to Lightning Resistance" }, { id: "explicit.stat_736967255", text: "#% increased Chaos Damage" }] }, { id: "implicit", entries: [{ id: "implicit.stat_3917489142", text: "#% increased Rarity of Items found" }] }] } };
+      if (/\/api\/trade2\/data\/static/.test(url)) return { status: 200, data: { result: [{ id: "Currency", entries: [{ id: "alch", text: "Orb of Alchemy" }, { id: "exalted", text: "Exalted Orb" }] }] } };
+      if (/\/api\/trade2\/exchange\/poe2\/Forbidden%20Rites$/.test(url)) return { status: 200, data: { id: "EX1", total: 2, result: { a: { listing: { indexed: new Date().toISOString(), account: { name: "Seller#1", lastCharacterName: "SellChar", online: { status: "afk" } }, whisper: "hi", offers: [{ exchange: { currency: "exalted", amount: 9 }, item: { currency: "alch", amount: 3, stock: 120 } }] } }, b: { listing: { account: { name: "Other#2" }, offers: [{ exchange: { currency: "exalted", amount: 5 }, item: { currency: "alch", amount: 1, stock: 4 } }] } } } } };
       if (/\/api\/trade2\/search\/poe2\/Forbidden%20Rites$/.test(url)) return { status: 200, data: { id: "Q1", total: 3, result: ["a", "b", "c"] } };
       if (/\/api\/trade2\/fetch\/a,b,c\?query=Q1$/.test(url)) return { status: 200, data: { result: rings.map((p) => ({ listing: { price: { type: "~b/o", ...p }, account: { name: "x" }, indexed: new Date().toISOString() }, item: {} })) } };
       return { status: 404, data: null };
@@ -750,6 +752,20 @@ pending.push((async () => {
     onItem({ text: "Item Class: Stackable Currency\nRarity: Currency\nOrb of Alchemy\n--------\nStack Size: 3/20\n--------\n", league: "Forbidden Rites", game: "poe2" });
     assert(await wait(/bulk/), "PoE 2 currency uses the exchange rate");
     assert(/12 ex/.test(el("main").innerHTML), "3 alchs = 12 ex: " + el("main").innerHTML.replace(/<[^>]+>/g, " ").slice(0, 200));
+    for (let i = 0; i < 50 && !/Best ratio/.test(el("main").innerHTML); i++) await new Promise((r) => setTimeout(r, 10));
+    const bh = el("main").innerHTML;
+    const ex = calls.find((c) => /\/api\/trade2\/exchange\//.test(c.url));
+    assert(ex && ex.body.query.want[0] === "alch" && ex.body.query.have[0] === "exalted", "bulk exchange asks for alchs paid in exalted orbs: " + JSON.stringify(ex && ex.body));
+    assert(/Best ratio/.test(bh) && />3 exalted</.test(bh) && /SellChar/.test(bh) && /dot afk/.test(bh) && />120</.test(bh), "bulk offers show the ratio (9 ex for 3 = 3 each), stock, seller and AFK dot: " + bh.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 300));
+    // the first search used the remembered listing type and PoE 2's filter groups
+    assert(search.body.query.status.option === "available", "PoE 2 searches instant buyout + in person by default: " + search.body.query.status.option);
+    calls.length = 0;
+    onItem({ text: "Item Class: Rings\nRarity: Normal\nGold Ring\n--------\nItem Level: 82\n--------\n", league: "Forbidden Rites", game: "poe2" });
+    for (let i = 0; i < 80 && !calls.some((c) => c.method === "POST"); i++) await new Promise((r) => setTimeout(r, 10));
+    const nb = calls.find((c) => c.method === "POST");
+    assert(nb && nb.body.query.filters.type_filters.filters.ilvl.min === 82 && !(nb.body.query.filters.misc_filters && nb.body.query.filters.misc_filters.filters.ilvl), "PoE 2 item level goes in the type filters: " + JSON.stringify(nb && nb.body.query.filters));
+    await wait(/Cheapest listed/);
+    assert(/class="chip on"[^>]*><button[^>]*data-ft="base"|data-ft="ilvl"/.test(el("main").innerHTML) && /id="oListing"/.test(el("main").innerHTML) && /One per seller/.test(el("main").innerHTML), "filter chips and trade options are shown");
     ok("PoE 1 / PoE 2: own log folders, leagues and rate limits; PoE 2 price check uses trade2 and poe.ninja PoE 2, priced in exalted orbs");
   } catch (e) { fail("PoE 1 / PoE 2: " + e.message); }
 })());
