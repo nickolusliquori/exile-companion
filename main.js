@@ -1577,7 +1577,7 @@ async function runSmoke() {
       }
       const back = setGame("poe1", "smoke"); await wait(800);
       const ok2 = /Cheapest listed/i.test(out) && / ex\b/.test(out) && /exalted/i.test(out) && /PoE2 · League/.test(out);
-      return { ok: ok2 && back && cfg.game === "poe1", info: `${ui} · back to ${cfg.game} · price window: ${out.replace(/\s+/g, " ").slice(0, 160)} … ${out.slice(out.lastIndexOf(" || "))} · bulk: ${(bulk.match(/Best ratio[\s\S]{0,40}/) || [""])[0].replace(/\s+/g, " ")}` };
+      return { ok: ok2 && back && cfg.game === "poe1", info: `${ui} · back to ${cfg.game} · price window: ${out.replace(/\s+/g, " ").slice(-700)} · bulk: ${(bulk.match(/Best ratio[\s\S]{0,40}/) || [""])[0].replace(/\s+/g, " ")}` };
     });
     // Windows media controls ("now playing"): must answer; nothing playing is fine
     await run("Windows media bridge answers", async () => {
