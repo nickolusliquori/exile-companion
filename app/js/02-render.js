@@ -3,7 +3,7 @@
 "use strict";
 /* ---------------- render: header & build ---------------- */
 function renderHeader(){
-  $("exampleBanner").hidden=!(exG||(C&&exC));
+  $("exampleBanner").hidden=!(exG||(C&&exC))||!!store.get("exampleHidden",false);
   const chip=(b,t,ex,cls,slot,label)=>b?`<button class="bchip ${cls}" data-imp="${slot}"><span>${label}:</span> <b>${esc(b.ascend||b.className)}</b> · Lv ${b.level} · ${esc(t.main)}${ex?' <span class="pill warn">example</span>':""}</button>`:`<button class="bchip empty" data-imp="${slot}">+ Add ${label.toLowerCase()} build</button>`;
   $("buildchip").innerHTML=chip(G,TG,exG,"goal","goal","Goal")+chip(C,TC,exC,"","current","Current");
   if(typeof charChipHtml==="function"){const cc=$("charChip");cc.innerHTML=charChipHtml();const cb=$("charBtn");if(cb)cb.onclick=()=>$("charMenu")?closeCharMenu():openCharMenu(cb)}

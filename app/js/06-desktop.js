@@ -875,8 +875,10 @@ function applyGameMode(){
   document.querySelectorAll("#groups [data-group]").forEach(b=>{const any=[...document.querySelectorAll(`#tabs button[data-g="${b.dataset.group}"]`)].some(t=>!t.hidden);b.hidden=!any});
   document.querySelectorAll("#gameSwitch [data-game]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.game===g)));
   const n=$("p2Note");if(n)n.hidden=!p2;
-  if(p2)loadScriptOnce("poe2.js","Poe2").then(P=>P.render()).catch(e=>{const r=$("p2Build");if(r)r.innerHTML=`<div class="card">${esc("Couldn't load the PoE 2 build page: "+(e.message||e))}</div>`});
+  const hp=$("homeP2");if(hp)hp.hidden=!p2;
+  if(p2)loadScriptOnce("poe2.js","Poe2").then(P=>{P.render();P.renderHome()}).catch(e=>{const r=$("p2Build");if(r)r.innerHTML=`<div class="card">${esc("Couldn't load the PoE 2 build page: "+(e.message||e))}</div>`});
   if(!tabVisible(CUR_TAB))showTab("home");else syncNav();
+  if(CUR_TAB==="home"&&typeof renderHome==="function")setTimeout(renderHome,0);
   showGameLabel();
 }
 async function chooseGame(g,quiet){

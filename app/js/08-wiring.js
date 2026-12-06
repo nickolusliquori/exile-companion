@@ -24,6 +24,7 @@ function showTab(name){
   if(!tabVisible(name)) name="home";
   if(typeof starterHidden==="function"&&starterHidden(name))unlockTab(name);
   CUR_TAB=name;if(typeof hideTip==="function")hideTip();
+  document.documentElement.dataset.group=groupOf(name);document.documentElement.dataset.tab=name;
   document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===name));
   document.querySelectorAll("section.tab").forEach(s=>s.classList.toggle("on",s.id==="tab-"+name));
   try{store.set("tab",name);const L=store.get("navLast",{})||{};L[groupOf(name)]=name;store.set("navLast",L)}catch(e){}
@@ -57,6 +58,7 @@ window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(TAB_
 /* ---------------- home dashboard ---------------- */
 function homeBtns(el){el.querySelectorAll("[data-hgo]").forEach(b=>b.onclick=()=>{if(b.dataset.slot){selectedSlot=b.dataset.slot;renderCraft()}showTab(b.dataset.hgo)})}
 function renderHome(){
+  if(typeof isP2==="function"&&isP2()&&window.Poe2&&Poe2.renderHome)Poe2.renderHome();
   if(!$("homeChar")) return;
   const name=S.logInfo&&S.logInfo.name, lvl=(S.logInfo&&S.logInfo.level)||(C||G||{}).level||1;
   let r=null;if(C&&G){try{r=compareAll()}catch(e){r=null}}
@@ -125,12 +127,14 @@ function renderHome(){
   }
 
   // quick actions
-  const q=[["Import a build","Paste a PoB code or pobb.in link",()=>openImport()],["Search","Find any page or card · Ctrl+K",()=>openSearch()]];
+  const p2q=typeof isP2==="function"&&isP2();
+  const q=[p2q?["Import a PoE 2 build","Path of Building for PoE 2 code or pobb.in link",()=>showTab("build")]:["Import a build","Paste a PoB code or pobb.in link",()=>openImport()],["Search","Find any page or card · Ctrl+K",()=>openSearch()]];
   if(DESK){q.push([LIVE.overlayVisible?"Hide overlay":"Show overlay","Shows on top of the game",()=>{DESK.toggleOverlay(!LIVE.overlayVisible);setTimeout(renderHome,300)}]);
     if($("nwSnap"))q.push(["Net worth snapshot","Price your chosen stash tabs",()=>{showTab("account");$("nwSnap").click()}]);
     if($("csNow"))q.push(["Sync character","Pull gear and tree from your account",()=>{showTab("account");$("csNow").click()}]);
     q.push(["Settings & hotkeys","Hotkeys, account, Discord, updates",()=>showTab("settings")]);}
-  q.push(["Shopping list","Gems and items to pick up",()=>showTab("shop")],["Crafting","Plan upgrades and money crafts",()=>showTab("craft")]);
+  if(p2q)q.push(["PoE 2 trading","Trade site, currency exchange, poe.ninja",()=>showTab("trading")]);
+  else q.push(["Shopping list","Gems and items to pick up",()=>showTab("shop")],["Crafting","Plan upgrades and money crafts",()=>showTab("craft")]);
   $("homeQuick").innerHTML=`<h2>Quick actions</h2><div class="hgrid">${q.map((x,i)=>`<button class="btn ghost" data-hq="${i}"><b>${esc(x[0])}</b><small>${esc(x[1])}</small></button>`).join("")}</div>`;
   $("homeQuick").querySelectorAll("[data-hq]").forEach(b=>b.onclick=()=>q[+b.dataset.hq][2]());
 }

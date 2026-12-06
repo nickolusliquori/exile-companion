@@ -63,10 +63,10 @@ A();addEventListener("storage",function(e){if(!e.key||e.key==="ec330.state")A()}
     <button role="tab" data-tab="filter" data-g="trade" aria-selected="false">Loot filter</button>
     <button role="tab" data-tab="trading" data-g="trade" aria-selected="false">Trading</button>
     <button role="tab" data-tab="browser" data-g="trade" aria-selected="false">Browser</button>
-    <button role="tab" data-tab="account" data-g="trade" aria-selected="false" id="acctTabBtn" hidden>Account</button>
-    <button role="tab" data-tab="settings" data-g="app" aria-selected="false">Settings</button>
+    <button role="tab" data-tab="account" data-g="trade" aria-selected="false" id="acctTabBtn" hidden>Account &amp; stash</button>
+    <button role="tab" data-tab="settings" data-g="app" aria-selected="false">General</button>
     <button role="tab" data-tab="desktop" data-g="app" aria-selected="false" id="deskTabBtn" hidden>Desktop tools</button>
-    <button role="tab" data-tab="media" data-g="app" aria-selected="false" id="mediaTabBtn" hidden>Media</button>
+    <button role="tab" data-tab="media" data-g="app" aria-selected="false" id="mediaTabBtn" hidden>Media player</button>
   </nav>
 </header>
 
@@ -75,6 +75,7 @@ A();addEventListener("storage",function(e){if(!e.key||e.key==="ec330.state")A()}
   <div class="banner" id="exampleBanner" hidden>
     <p><b>You're looking at example builds.</b> Import your <b>goal</b> build (the guide) and your <b>current</b> character to see exactly what's left to do.</p>
     <button class="btn primary" id="openImport2">Import my build</button>
+    <button class="btn ghost small" id="exampleHide" title="Hide this until you import a build">Not now</button>
   </div>
 
   <!-- HOME -->
@@ -85,6 +86,7 @@ A();addEventListener("storage",function(e){if(!e.key||e.key==="ec330.state")A()}
     <div class="grid">
       <div class="card hl" id="homeChar"></div>
       <div class="card" id="homeNext"></div>
+      <div class="card hl" id="homeP2" hidden></div>
     </div>
     <div class="grid">
       <div class="card" id="homeSession"></div>

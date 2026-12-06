@@ -2,6 +2,29 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.44.0] - 2026-12-06
+
+### Changed
+- **The price check works like Awakened PoE Trade and Exiled Exchange 2:**
+  - **Filter chips** above the mods: this base or any base of the kind, item level, quality, gem level, map/waystone tier, links (PoE 1) or rune sockets (PoE 2), and corrupted / not corrupted / either. Click a chip to switch it on or off and type the number in it.
+  - **Trade options, remembered between checks:** listing type (PoE 2: instant buyout + in person, instant buyout only, in person only; PoE 1: online, online in league), how recently it was listed, the price currency (e.g. exalted or divine only) and one listing per seller.
+  - **Results** show price, value in your currency, stack, item level, how long ago it was listed and the seller with an online/AFK dot. The same seller asking the same price several times shows once with a count, and your own listings are greyed out and left out of the price. Click a row to see that item's mods and copy the whisper. **Show more** loads the next 10, up to 50.
+  - **Currency and other stackables** show the live **bulk exchange**: the best ratio, each seller's offer and stock, paying with exalted, divine or chaos, with a copy-whisper button. Plus poe.ninja's value and a **7-day price chart**. PoE 1 essences, oils, fossils, omens and divination cards now get poe.ninja values too.
+  - **Mods:** roll range as Exact, −10% or −20%. Mods that aren't ticked say why (e.g. "rarely changes the price"), and the mod list folds away. Press Enter in any number to search.
+  - **Auto-hide:** the window closes when you move the mouse away from the item and the window, like Awakened's auto-hide mode. The 📌 button keeps it open.
+- **Cleaner menus and pages:**
+  - The goal and current build chips at the top sit on one line.
+  - The example-builds banner shows only on the Home and Character pages, with a "Not now" button.
+  - The "On this page" section links in Settings and Desktop tools look like buttons.
+  - Sliders, checkboxes, file pickers and date fields match the app's colours.
+  - Buttons next to "What to do next" steps line up.
+  - Sub-tabs renamed: Settings → **General**, Account → **Account & stash**, Media → **Media player**.
+- **PoE 2 mode Home page** shows your PoE 2 character, not the PoE 1 build and campaign cards. Its quick actions point at PoE 2 pages.
+
+### Fixed
+- PoE 2 base-item price checks put item level in the right filter group.
+- The overlay's map timer no longer shows "NaN:NaN" before a map start time is known.
+
 ## [1.43.0] - 2026-12-04
 
 ### Added

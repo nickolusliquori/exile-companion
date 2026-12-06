@@ -1521,9 +1521,14 @@ async function runSmoke() {
       showPrice(ring);
       let out = "";
       for (let i = 0; i < 60; i++) { await wait(1000); out = await js(priceWin.webContents, "document.getElementById('main').innerText+' || '+document.getElementById('foot').textContent"); if (/Cheapest listed|No listings|rate-limiting|failed/i.test(out)) break; }
+      // currency: the live bulk exchange (ratio, stock, sellers)
+      showPrice("Item Class: Stackable Currency\r\nRarity: Currency\r\nOrb of Alchemy\r\n--------\r\nStack Size: 10/20\r\n--------\r\n");
+      let bulk = "";
+      for (let i = 0; i < 40; i++) { await wait(1000); bulk = await js(priceWin.webContents, "document.getElementById('main').innerText"); if (/Best ratio|Nobody online|doesn't list|failed|rate-limiting/i.test(bulk)) break; }
+      if (!/Best ratio/i.test(bulk)) { setGame("poe1", "smoke"); return { ok: false, info: "bulk exchange: " + bulk.replace(/\s+/g, " ").slice(0, 300) }; }
       const back = setGame("poe1", "smoke"); await wait(800);
       const ok2 = /Cheapest listed/i.test(out) && / ex\b/.test(out) && /exalted/i.test(out) && /PoE2 · League/.test(out);
-      return { ok: ok2 && back && cfg.game === "poe1", info: `${ui} · back to ${cfg.game} · price window: ${out.replace(/\s+/g, " ").slice(0, 160)} … ${out.slice(out.lastIndexOf(" || "))}` };
+      return { ok: ok2 && back && cfg.game === "poe1", info: `${ui} · back to ${cfg.game} · price window: ${out.replace(/\s+/g, " ").slice(0, 160)} … ${out.slice(out.lastIndexOf(" || "))} · bulk: ${(bulk.match(/Best ratio[\s\S]{0,40}/) || [""])[0].replace(/\s+/g, " ")}` };
     });
     // Windows media controls ("now playing"): must answer; nothing playing is fine
     await run("Windows media bridge answers", async () => {

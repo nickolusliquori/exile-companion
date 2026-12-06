@@ -34,19 +34,19 @@ async function importBuild(input){
   if(DESK&&/^https?:\/\//i.test(input)){link=input.slice(0,200);input=await fetchPobLink(input)}
   const x=await decodePob(input);
   if(!/<PathOfBuilding2/.test(x))throw new Error("That's a PoE 1 build (from Path of Building Community). Export from Path of Building for PoE 2 instead.");
-  store.set(KEY,x);const p=st();p.link=link;p.stats=null;save();push();
+  store.set(KEY,x);const p=st();p.link=link;p.stats=null;save();push();if(typeof P2.renderHome==="function")P2.renderHome();
 }
 let STATS_BUSY=false;
 async function loadStats(){
   if(STATS_BUSY||!DESK||!DESK.pobStats||!xml())return;STATS_BUSY=true;
   try{const r=await DESK.pobStats("poe2");st().stats=r&&r.ok?{now:r.now,skill:r.skill,level:r.level,cls:r.class,asc:r.ascendancy,at:Date.now()}:{error:r&&(r.missing?"missing":r.unavailable?"unavailable":r.off?"off":r.error)||"no answer",at:Date.now()};save()}catch(e){}
-  STATS_BUSY=false;renderBuild();
+  STATS_BUSY=false;renderBuild();renderHome();
 }
 function statBox(k,v,cls){return `<div class="stat"><div class="k">${esc(k)}</div><div class="v num${cls?" "+cls:""}">${v}</div></div>`}
 function renderBuild(){
   const el=$("p2BuildCard");if(!el)return;const x=xml(),p=st(),s=summary(x);
   if(!x||!s){
-    el.innerHTML=`<h2>Your PoE 2 build</h2>
+    el.innerHTML=`<h2>${typeof svgIcon==="function"?svgIcon("user","ico-h"):""}Your PoE 2 build</h2>
       <p class="small" style="margin:0">Paste a <b>Path of Building for PoE 2</b> code${DESK?" or a pobb.in link":""}. The price check then shows what each PoE 2 item does to this build, and the upgrade finder below ranks trade listings by it.</p>
       <textarea id="p2In" rows="4" placeholder="Path of Building for PoE 2 code${DESK?" or pobb.in link":""}" style="width:100%"></textarea>
       <div class="row"><button class="btn primary" id="p2Go">Import</button><span class="small err" id="p2Err"></span></div>`;
@@ -58,7 +58,7 @@ function renderBuild(){
   const life=v(L&&L.life,ps.Life),es=v(L&&L.es,ps.EnergyShield),dps=v(L&&L.dps,ps.FullDPS||ps.CombinedDPS||ps.TotalDPS),ehp=v(L&&L.ehp,ps.TotalEHP),spirit=v(L&&L.spirit,ps.Spirit);
   const res=k=>{const r=v(L&&L[k.toLowerCase()],ps[k+"Resist"]);return r==null?"–":`<span class="${r>=75?"good":r<0?"bad":"warn"}">${Math.round(r)}%</span>`};
   const err=p.stats&&p.stats.error;
-  el.innerHTML=`<h2>Your PoE 2 build</h2>
+  el.innerHTML=`<h2>${typeof svgIcon==="function"?svgIcon("user","ico-h"):""}Your PoE 2 build</h2>
     <div class="row"><b>${esc((p.stats&&p.stats.asc)||s.asc||(p.stats&&p.stats.cls)||s.cls||"PoE 2 character")}</b><span class="muted">${s.level?`Level ${s.level}`:""}${(p.stats&&p.stats.skill)||s.skill?` · ${esc((p.stats&&p.stats.skill)||s.skill)}`:""}</span>${p.link?`<span class="pill">${esc(p.link.replace(/^https?:\/\//,"").slice(0,40))}</span>`:""}</div>
     <div class="stats">${statBox("DPS",dps?big(dps):"–")}${statBox("Life",life?big(life):"–")}${statBox("Energy shield",es?big(es):"–")}${statBox("EHP",ehp?big(ehp):"–")}${statBox("Spirit",spirit?Math.round(spirit):"–")}</div>
     <div class="row small">Fire ${res("Fire")} · Cold ${res("Cold")} · Lightning ${res("Lightning")} · Chaos ${res("Chaos")}</div>
@@ -172,8 +172,8 @@ function showResults(){
 }
 function renderUpgrades(){
   const el=$("p2UpCard");if(!el)return;const p=st();
-  if(!DESK){el.innerHTML=`<h2>PoE 2 upgrade finder</h2><p class="small muted" style="margin:0">In the desktop app: searches PoE 2's trade site and ranks the results with your Path of Building for PoE 2.</p>`;return}
-  el.innerHTML=`<h2>PoE 2 upgrade finder</h2>
+  if(!DESK){el.innerHTML=`<h2>${typeof svgIcon==="function"?svgIcon("trade","ico-h"):""}PoE 2 upgrade finder</h2><p class="small muted" style="margin:0">In the desktop app: searches PoE 2's trade site and ranks the results with your Path of Building for PoE 2.</p>`;return}
+  el.innerHTML=`<h2>${typeof svgIcon==="function"?svgIcon("trade","ico-h"):""}PoE 2 upgrade finder</h2>
     <p class="small" style="margin:0">Searches PoE 2's trade site for ${esc(p.up.slot)} items with most of what your build needs (${p.stats&&p.stats.now&&p.stats.now.es>p.stats.now.life?"energy shield":"life"}, resistances${p.up.slot==="Boots"?", movement speed":""}${p.up.slot==="Amulet"||p.up.slot==="Body Armour"?", spirit":""}) within your budget. Then your Path of Building for PoE 2 checks the top 10 against what you wear.</p>
     <div class="row"><label class="small">Slot <select id="p2Slot">${SLOTS.map(([s])=>`<option${s===p.up.slot?" selected":""}>${s}</option>`).join("")}</select></label>
       <label class="small">Up to <input type="number" id="p2Max" min="0.1" step="0.5" value="${esc(p.up.max)}" style="width:70px"> divine</label>
@@ -191,5 +191,17 @@ function render(){
   const p=st();if(xml()&&DESK&&DESK.pobStats&&(!p.stats||Date.now()-(p.stats.at||0)>10*60e3))loadStats();
 }
 P2.render=render;
+// the Home page card in PoE 2 mode (the PoE 1 character and campaign cards are hidden then)
+function renderHome(){
+  const el=$("homeP2");if(!el)return;const x=xml(),p=st(),s=summary(x),L=p.stats&&p.stats.now;
+  const ico=n=>typeof svgIcon==="function"?svgIcon(n,"ico-h"):"";
+  if(!s){el.innerHTML=`<h2>${ico("user")}Your PoE 2 character</h2><p class="small" style="margin:0">Import your Path of Building for PoE 2 build to see its numbers here, get Path of Building numbers in price checks and use the PoE 2 upgrade finder.</p><div class="row"><button class="btn primary" data-p2go="build">Import PoE 2 build</button></div>`}
+  else{const v=(a,b)=>a!=null?a:b,ps=s.stat;
+    el.innerHTML=`<h2>${ico("user")}Your PoE 2 character</h2><div class="row"><b>${esc((p.stats&&p.stats.asc)||s.asc||s.cls||"PoE 2 character")}</b><span class="muted">${s.level?`Level ${s.level}`:""}${s.skill?` · ${esc((p.stats&&p.stats.skill)||s.skill)}`:""}</span></div>
+      <div class="stats">${statBox("DPS",big(v(L&&L.dps,ps.FullDPS||ps.CombinedDPS||ps.TotalDPS)||0))}${statBox("Life",big(v(L&&L.life,ps.Life)||0))}${statBox("Energy shield",big(v(L&&L.es,ps.EnergyShield)||0))}${statBox("EHP",big(v(L&&L.ehp,ps.TotalEHP)||0))}</div>
+      <div class="row"><button class="btn" data-p2go="build">Build page</button><button class="btn ghost" data-p2go="up">Find upgrades</button></div>`}
+  el.querySelectorAll("[data-p2go]").forEach(b=>b.onclick=()=>{showTab("build");if(b.dataset.p2go==="up")setTimeout(()=>{const u=$("p2UpCard");if(u)u.scrollIntoView({behavior:"smooth",block:"start"})},100)});
+}
+P2.renderHome=renderHome;
 P2._test={summary,apiItemText,weightsFor,importBuild,search};
 })();

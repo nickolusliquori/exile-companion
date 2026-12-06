@@ -140,6 +140,7 @@ if(DESK&&DESK.onBrowserState){
 const dlg=$("importDlg");
 const openImport=slot=>{if(typeof slot!=="string")slot=exG?"goal":"current";$(slot==="current"?"slotCur":"slotGoal").checked=true;$("pobCode").value="";$("pobFile").value="";$("importStatus").textContent="";$("importStatus").className="status";try{dlg.showModal()}catch(e){dlg.setAttribute("open","")}setTimeout(()=>$("pobCode").focus(),50)};
 $("openImport").onclick=openImport;$("openImport2").onclick=openImport;
+$("exampleHide").onclick=()=>{store.set("exampleHidden",true);$("exampleBanner").hidden=true;toast("Hidden. Import a build any time with the Import PoB button at the top.")};
 $("importCancel").onclick=()=>dlg.close();
 $("pobFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("pobCode").value=await f.text();$("importStatus").textContent="File loaded. Tap Load build.";$("importStatus").className="status ok"};
 $("importGo").onclick=async()=>{

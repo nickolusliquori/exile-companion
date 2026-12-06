@@ -27,6 +27,8 @@ header{position:sticky;top:0;z-index:5;background:linear-gradient(#15110d,#0e0c0
 .brand{font-family:var(--display);font-size:1.1rem;color:var(--gold);white-space:nowrap}
 .brand small{font-family:var(--body);color:var(--muted);font-size:.75rem;margin-left:6px}
 html[data-game="poe2"] #tab-build > :not(#p2Note):not(#p2Build){display:none!important}
+html[data-game="poe2"] #homeChar,html[data-game="poe2"] #homeNext{display:none!important}
+#homeP2{grid-column:1/-1}
 html[data-game="poe2"] #exampleBanner,html[data-game="poe2"] #buildchip,html[data-game="poe2"] #openImport{display:none!important}
 #p2Build .good{color:var(--good)} #p2Build .bad{color:var(--bad)} #p2Build .warn{color:var(--warn,var(--gold))}
 #p2Build .tablewrap{overflow-x:auto}
@@ -35,7 +37,19 @@ html[data-game="poe2"] #exampleBanner,html[data-game="poe2"] #buildchip,html[dat
 .gameswitch button+button{border-left:1px solid var(--line)}
 .gameswitch button[aria-pressed="true"]{background:var(--gold-dim);color:#fff}
 .gameswitch button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
-.buildchip{flex:1;min-width:180px;color:var(--muted);font-size:.9rem}
+.buildchip{flex:1;min-width:180px;color:var(--muted);font-size:.9rem;display:flex;gap:8px;align-items:center;min-width:0}
+#buildchip{display:flex;flex-direction:row;flex-wrap:nowrap;justify-content:center}
+#buildchip .bchip{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0;padding:6px 10px}
+#buildchip .bchip span{display:inline}
+#buildchip .bchip .pill{display:none} /* the banner already says these are examples */
+/* the example-builds banner belongs to the build pages only */
+html:not([data-group="home"]):not([data-group="char"]) #exampleBanner{display:none!important}
+/* sliders, file pickers and date fields match the rest of the app */
+input[type=range]{accent-color:var(--gold)}
+input[type=checkbox],input[type=radio]{accent-color:var(--gold)}
+input[type=file]{max-width:100%;width:100%;color:var(--muted);font:inherit;font-size:.85rem}
+input[type=file]::file-selector-button{font:inherit;font-size:.85rem;color:var(--gold);background:var(--panel2);border:1px solid var(--gold-dim);border-radius:4px;padding:5px 10px;margin-right:8px;cursor:pointer}
+input[type=date]{color-scheme:dark}
 .buildchip b{color:var(--text)}
 nav{max-width:1120px;margin:0 auto;padding:0 16px;display:flex;gap:4px;overflow-x:auto}
 nav button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;color:var(--muted);font-family:var(--display);font-size:.9rem;white-space:nowrap}
@@ -64,6 +78,8 @@ section.tab.on{display:grid}
 .pill.gold{color:var(--gold);border-color:var(--gold-dim)}
 ul.clean{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 ol.steps{margin:0;padding-left:20px;display:grid;gap:6px}
+/* a step with a button: text on the left, button on the right, never wrapping under */
+ol.steps li>.row{flex-wrap:nowrap;align-items:center}ol.steps li>.row>span{flex:1;min-width:0}ol.steps li>.row>.btn{flex:none}
 .gem{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed #3b302455}
 .gem:last-child{border-bottom:0}
 .sg{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
@@ -222,7 +238,7 @@ section.tab .card{scroll-margin-top:140px}
 .cmdk-foot{margin:0;padding:8px 14px;border-top:1px solid var(--line)}
 .card.flash{animation:flash 1.6s ease-out}
 @keyframes flash{0%{box-shadow:0 0 0 2px var(--gold),0 0 30px rgba(212,174,98,.5)}100%{box-shadow:none}}
-.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
 .hgrid .btn{text-align:left;display:flex;flex-direction:column;gap:2px}
 .hgrid .btn small{color:var(--muted);font-size:.78rem}
 .steps.tight li{margin-bottom:4px}
@@ -246,8 +262,10 @@ section.tab .card{scroll-margin-top:140px}
 .starter-hide{display:none!important}
 .cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
 .secnav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 4px}
-.secnav button{background:none;border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:4px 12px;font:inherit;font-size:.85rem;cursor:pointer}
-.secnav button:hover,.secnav button:focus-visible{color:var(--text);border-color:var(--gold)}
+.secnav{padding:4px 0;margin:0 0 4px}
+.secnav::before{content:"On this page";align-self:center;color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;margin-right:4px}
+#main nav.secnav button{background:var(--panel2);border:1px solid var(--gold-dim);color:var(--text);border-radius:99px;padding:4px 12px;font:inherit;font-size:.85rem;cursor:pointer}
+#main nav.secnav button:hover,#main nav.secnav button:focus-visible{color:var(--text);border-color:var(--gold)}
 h2.sect{margin:18px 2px 8px;font-size:.78rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:700}
 h2.sect:first-of-type{margin-top:6px}
 .qrbox{background:#fff;border-radius:8px;padding:4px;line-height:0;flex:0 0 auto}.qrbox svg{width:180px;height:180px}
