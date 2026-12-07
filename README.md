@@ -180,7 +180,7 @@ Exile Companion is built to stay inside Grinding Gear Games' [Terms of Use](http
 - **Live character sync** uses GGG's public character pages (the same ones Path of Building reads).
 - **Stash features** (net worth, recipes, dump-tab pricer) use your **POESESSID** cookie with the website's stash pages, as Path of Building and other long-standing tools do. That's optional and stays on your PC. GGG's documented **OAuth API** is the better way: it lets you sign in with your GGG account and grant only the access the app needs. The app already supports it (a public client with PKCE and a local redirect, as GGG's docs require for desktop apps) and is waiting on a client ID. GGG's developer page currently says it can't process new applications.
 - **Price checks** use the official trade site's search, like other price-check tools. That isn't part of GGG's documented developer API, so the app paces it to the published limits.
-- **Prices** come from poe.ninja's public economy API.
+- **Prices** come from poe.ninja's public economy API, through an hourly copy in this repository (the `prices` branch), as poe.ninja asks desktop apps to do; the app never calls poe.ninja from your PC. SSF and Ruthless leagues use their trade league's prices. A brand-new league's prices appear within about an hour of launch.
 
 If GGG asks for any change, it will be made. Contact: open an issue on this repository.
 

@@ -2,6 +2,13 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.50.1] - 2026-12-06
+
+### Changed
+- **poe.ninja prices only through the hourly copy.** poe.ninja's API rules ask desktop apps to go through their own backend instead of calling poe.ninja from players' PCs. The app now never calls poe.ninja itself: if the hourly copy is late it shows the last copy (up to 7 days old), and for a brand-new league it says prices aren't in yet (they appear within about an hour).
+- The hourly price job now covers every league poe.ninja lists, asks poe.ninja only for what changed since last hour (conditional requests), and names a contact in its User-Agent. The app's own User-Agent now always links this repository.
+- SSF and Ruthless leagues use their trade league's prices (they have no market of their own), instead of finding no prices.
+
 ## [1.50.0] - 2026-12-06
 
 ### Added
