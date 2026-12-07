@@ -3,6 +3,9 @@ name: poe.ninja builds probe
 
 on:
   workflow_dispatch:
+  push:
+    branches: [v150]
+    paths: [.github/workflows/ninja-probe.yml]
 
 permissions:
   contents: read
