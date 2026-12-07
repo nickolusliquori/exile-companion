@@ -1,0 +1,36 @@
+# Experiment: print the shape of poe.ninja's build data (meta comparison) and its API docs, so 1.50 is built on real data.
+name: poe.ninja builds probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe
+        env:
+          UA: "ExileCompanion/1.50 (+https://github.com/nickolusliquori/exile-companion; probe)"
+        run: |
+          get() { echo; echo "=== $1"; curl -s -A "$UA" -D /tmp/h -o /tmp/b "$1"; grep -i "^HTTP\|^content-type\|^cache-control" /tmp/h; head -c ${2:-1200} /tmp/b | tr -c '[:print:]\n' '.'; echo; }
+          for u in https://poe.ninja/docs https://poe.ninja/docs/api https://poe.ninja/docs/api-reference https://poe.ninja/api; do get "$u" 300; done
+          echo "=== docs text"; curl -s -A "$UA" https://poe.ninja/docs | python3 -c "import sys,re;t=sys.stdin.read();print(sorted(set(re.findall(r'/docs/[a-z0-9/_-]+',t)))[:60])"
+          get "https://poe.ninja/api/data/getindexstate" 1500
+          get "https://poe.ninja/poe1/api/data/index-state" 1500
+          get "https://poe.ninja/poe2/api/data/index-state" 1500
+          get "https://poe.ninja/poe2/api/data/getindexstate" 800
+          V1=$(curl -s -A "$UA" https://poe.ninja/api/data/getindexstate | python3 -c "import sys,json;d=json.load(sys.stdin);s=d['snapshotVersions'][0];print(s['url'],s['version'])" 2>/dev/null)
+          echo "poe1 snapshot: $V1"
+          set -- $V1
+          get "https://poe.ninja/api/data/$2/getbuildoverview?overview=$1&type=exp&language=en" 1500
+          get "https://poe.ninja/poe1/api/builds/$2/search?overview=$1&type=exp" 600
+          get "https://poe.ninja/poe1/api/builds/$2/dictionary?overview=$1&type=exp" 600
+          V2=$(curl -s -A "$UA" https://poe.ninja/poe2/api/data/index-state | python3 -c "import sys,json;d=json.load(sys.stdin);s=d['snapshotVersions'][0];print(s['url'],s['version'])" 2>/dev/null)
+          echo "poe2 snapshot: $V2"
+          set -- $V2
+          get "https://poe.ninja/poe2/api/builds/$2/search?overview=$1&type=exp" 600
+          get "https://poe.ninja/poe2/api/data/$2/getbuildoverview?overview=$1&type=exp&language=en" 600
