@@ -275,7 +275,12 @@ const wikiUrl=it=>{const n=it.rarity==="unique"||it.rarity==="gem"||it.rarity===
 /* ---------- APIs ---------- */
 async function get(url,cacheMs){const r=await D.http({url,cacheMs});return r}
 async function post(url,body){return D.http({url,method:"POST",body})}
-async function ninjaLeague(){const r=await get(NINJA()+"/api/economy/leagues",3600e3);const l=Array.isArray(r.data)?r.data:[];const hit=l.find(x=>x.id===league||x.name===league);return hit?hit.id:(league||(l[0]&&l[0].id))}
+// SSF and Ruthless have no market: use their trade league's prices (same rule as the main window's ninjaPick)
+function ninjaPick(l,want){const n=s=>String(s||"").toLowerCase(),w=n(want);const hit=l.find(x=>n(x.id)===w||n(x.name)===w);if(hit)return hit.id;
+  const hcOf=s=>/hardcore|\bhc\b/.test(n(s)),hc=hcOf(want),std=/standard/.test(w);const base=w.replace(/\b(solo self-found|ssf|ruthless|hardcore|hc)\b/g," ").replace(/\s+/g," ").trim();
+  const c=l.filter(x=>hcOf(x.name+" "+x.id)===hc);const pick=std?c.find(x=>/standard|^hardcore$/.test(n(x.name))):(c.find(x=>base&&n(x.name).includes(base))||c.find(x=>!/standard|^hardcore$/.test(n(x.name))));
+  return ((pick||c[0]||l[0])||{}).id||want}
+async function ninjaLeague(){const r=await get(NINJA()+"/api/economy/leagues",3600e3);const l=Array.isArray(r.data)?r.data:[];return l.length?ninjaPick(l,league):league}
 async function loadRates(){
   if(rates)return rates;
   rates={chaos:1};const nl=await ninjaLeague();

@@ -967,9 +967,10 @@ function autoBackup(json) {
 }
 
 /* ---------------- HTTP for the price checker (trade site + poe.ninja) ---------------- */
-const ALLOWED_HOSTS = ["www.pathofexile.com", "pathofexile.com", "poe.ninja", "www.poewiki.net", "poewiki.net", "pobb.in", "pastebin.com"];
+// poe.ninja isn't on this list on purpose: its prices come only from the hourly copy (poe.ninja asks desktop apps not to call it from players' PCs)
+const ALLOWED_HOSTS = ["www.pathofexile.com", "pathofexile.com", "www.poewiki.net", "poewiki.net", "pobb.in", "pastebin.com"];
 const cache = new Map(); // url -> {t, data}
-const userAgent = () => `ExileCompanion/${VERSION} (desktop companion for Path of Exile${cfg.contact ? "; contact: " + cfg.contact : ""})`;
+const userAgent = () => `ExileCompanion/${VERSION} (+https://github.com/nickolusliquori/exile-companion; desktop companion for Path of Exile${cfg.contact ? "; contact: " + cfg.contact : ""})`;
 let tradeBlockedUntil = 0;
 const { createLimiter, groupOf } = require("./lib/ratelimit");
 const tradeLimiter = createLimiter();
@@ -979,14 +980,14 @@ ipcMain.handle("trade:wait", (e, url) => {
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let tradeQueue = Promise.resolve();
-// poe.ninja: read the hourly copy in this repo's "prices" branch first (lib/pricecache.js); ask poe.ninja directly
-// only when the copy is missing or more than 3 hours old.
+// poe.ninja: prices come only from the hourly copy in this repo's "prices" branch (lib/pricecache.js). poe.ninja's API
+// rules ask desktop apps to go through their own backend, so the app never calls poe.ninja from your PC.
 const priceCache = require("./lib/pricecache");
-const PRICE_STATS = { cache: 0, direct: 0, lastCacheAt: 0 };
+const PRICE_STATS = { cache: 0, old: 0, missing: 0, lastCacheAt: 0 };
 const priceFiles = new Map(); // raw url -> {t, json}
 async function fromPriceCache(url) {
   const raw = priceCache.cacheUrl(url);
-  if (!raw || cfg.priceCache === false) return null;
+  if (!raw) return null;
   let hit = priceFiles.get(raw);
   if (!hit || Date.now() - hit.t > 10 * 60e3) {
     try {
@@ -1000,26 +1001,20 @@ async function fromPriceCache(url) {
   }
   const data = priceCache.unwrap(hit.json);
   if (data == null) {
-    // older than 3 hours: keep it as a fallback in case poe.ninja can't be reached
-    const old = priceCache.unwrap(hit.json, Date.now(), priceCache.STALE_OK_MS);
-    return old == null ? null : { stale: { status: 200, retryAfter: 0, data: old, rate: "", priceCache: hit.json.at } };
+    // older than 3 hours: still the best there is; shown with its age
+    const old = priceCache.unwrap(hit.json, Date.now(), priceCache.SHOW_OLD_MS);
+    return old == null ? null : { status: 200, retryAfter: 0, data: old, rate: "", priceCache: hit.json.at, old: true };
   }
   PRICE_STATS.lastCacheAt = Math.max(PRICE_STATS.lastCacheAt, hit.json.at);
   return { status: 200, retryAfter: 0, data, rate: "", priceCache: hit.json.at };
 }
 async function http({ url, method = "GET", body = null, cacheMs = 0, text = false }) {
   const u = new URL(url);
-  let staleCopy = null;
-  if (u.hostname === "poe.ninja" && method === "GET" && !text) {
-    const c = await fromPriceCache(url);
-    if (c && !c.stale) { PRICE_STATS.cache++; return c; }
-    staleCopy = c && c.stale;
-    PRICE_STATS.direct++;
-    if (staleCopy) {
-      // try poe.ninja for fresh prices; fall back to the older copy if that fails
-      try { const r = await httpDirect({ url, method, body, cacheMs, text }); if (r && r.status === 200 && r.data) return r; } catch (e) { /* use the copy */ }
-      PRICE_STATS.cache++; return staleCopy;
-    }
+  if (u.hostname === "poe.ninja") {
+    const c = method === "GET" && !text ? await fromPriceCache(url) : null;
+    if (c) { PRICE_STATS[c.old ? "old" : "cache"]++; return c; }
+    PRICE_STATS.missing++;
+    return { status: 503, retryAfter: 0, data: null, rate: "", error: "Prices for this league aren't in the hourly copy yet. They usually appear within an hour of a league starting." };
   }
   return httpDirect({ url, method, body, cacheMs, text });
 }

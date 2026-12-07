@@ -33,9 +33,10 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           start=$(date +%s)
+          # start from the published copy, so unchanged prices are a quick "not modified" from poe.ninja
+          git clone -q --depth 1 --branch prices "https://github.com/${{ github.repository }}.git" "$RUNNER_TEMP/out" || mkdir -p "$RUNNER_TEMP/out"
           while :; do
             t0=$(date +%s)
-            rm -rf "$RUNNER_TEMP/out"
             if node scripts/cache-prices.js "$RUNNER_TEMP/out"; then
               ( cd "$RUNNER_TEMP/out" && rm -rf .git && git init -q -b prices && git add -A && git commit -qm "Prices $(date -u +%Y-%m-%dT%H:%MZ)" && git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" prices ) || echo "publish failed"
             else echo "fetch failed; trying again next hour"; fi

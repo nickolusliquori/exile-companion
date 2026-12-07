@@ -336,9 +336,19 @@ function renderMarket(){
   const c=$("mkCat");if(c)c.onchange=()=>{MKT.cat=c.value;renderMarket()};
   $("mkLoad").onclick=()=>loadMarket(!!P);
 }
+// poe.ninja league for the one you play: SSF and Ruthless have no market, so they use their trade league's prices
+function ninjaPick(l,want){
+  const n=s=>String(s||"").toLowerCase(),w=n(want);
+  const hit=l.find(x=>n(x.id)===w||n(x.name)===w);if(hit)return hit.id;
+  const hcOf=s=>/hardcore|\bhc\b/.test(n(s)),hc=hcOf(want),std=/standard/.test(w);
+  const base=w.replace(/\b(solo self-found|ssf|ruthless|hardcore|hc)\b/g," ").replace(/\s+/g," ").trim();
+  const c=l.filter(x=>hcOf(x.name+" "+x.id)===hc);
+  const pick=std?c.find(x=>/standard|^hardcore$/.test(n(x.name))):(c.find(x=>base&&n(x.name).includes(base))||c.find(x=>!/standard|^hardcore$/.test(n(x.name))));
+  return ((pick||c[0]||l[0])||{}).id||want;
+}
 async function ninjaLeagueId(){
   const want=S.league||(LIVE.cfg&&LIVE.cfg.league)||"";
-  try{const r=await DESK.http({url:`https://poe.ninja/${isP2()?"poe2":"poe1"}/api/economy/leagues`,cacheMs:3600e3});const l=Array.isArray(r.data)?r.data:[];const hit=l.find(x=>x.id===want||x.name===want);return hit?hit.id:(want||(l[0]&&l[0].id)||"Standard")}catch(e){return want||"Standard"}
+  try{const r=await DESK.http({url:`https://poe.ninja/${isP2()?"poe2":"poe1"}/api/economy/leagues`,cacheMs:3600e3});const l=Array.isArray(r.data)?r.data:[];return l.length?ninjaPick(l,want):(want||"Standard")}catch(e){return want||"Standard"}
 }
 function priceApiItem(raw,P){
   const it=apiItem(raw,"x");const qty=raw.stackSize||1;

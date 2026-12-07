@@ -786,12 +786,19 @@ try {
   // every poe.ninja request the app makes is one the cache holds
   const used = new Set();
   const srcs = ["app/price.html", "app/js/06-desktop.js", "app/js/07-features.js", "app/tradetools.js"].map((f) => fs.readFileSync(path.join(root, f), "utf8")).join("\n");
-  for (const m of srcs.matchAll(/for\(const (?:t|type) of (\[[^\]]+\])\)/g)) { try { JSON.parse(m[1]).forEach((t) => used.add(t)); } catch (e) { /* not a type list */ } }
+  for (const m of srcs.matchAll(/(?:for\(const (?:t|type) of |const (?:EX1|types|EXTRA_ITEM_TYPES)=)(\[[^\]]+\])/g)) { try { JSON.parse(m[1]).forEach((t) => used.add(t)); } catch (e) { /* not a type list */ } }
   const all = new Set(Object.values(pc.ENDPOINTS).flatMap((g) => Object.values(g).flat()));
   const missing = [...used].filter((t) => /^[A-Z]/.test(t) && !all.has(t) && !["Rings", "Amulets"].includes(t));
   assert(!missing.length, "types the app asks for but the cache doesn't save: " + missing.join(", "));
   const m = fs.readFileSync(path.join(root, "main.js"), "utf8");
-  assert(/if \(u\.hostname === "poe\.ninja" && method === "GET" && !text\) \{\s*const c = await fromPriceCache\(url\)/.test(m), "main reads the cache before poe.ninja");
+  const blk = m.slice(m.indexOf('if (u.hostname === "poe.ninja") {'), m.indexOf("return httpDirect({ url, method"));
+  assert(/fromPriceCache\(url\)/.test(blk) && !/httpDirect\(/.test(blk) && /status: 503/.test(blk), "poe.ninja prices come only from the hourly copy");
+  assert(!/ALLOWED_HOSTS = \[[^\]]*"poe\.ninja"/.test(m), "poe.ninja isn't a host the app may call");
+  const cj = fs.readFileSync(path.join(root, "scripts", "cache-prices.js"), "utf8");
+  assert(/If-None-Match/.test(cj) && /contact: https:\/\/github\.com\/nickolusliquori\/exile-companion\/issues/.test(cj), "the hourly job uses conditional requests and names a contact");
+  const pick = new Function(fs.readFileSync(path.join(root, "app", "js", "06-desktop.js"), "utf8").match(/function ninjaPick\([\s\S]*?\n\}/)[0] + "; return ninjaPick;")();
+  const L1 = [{ id: "Covens", name: "Covens" }, { id: "Covens HC", name: "Hardcore Covens" }, { id: "Standard", name: "Standard" }, { id: "Hardcore", name: "Hardcore" }];
+  assert(pick(L1, "Covens") === "Covens" && pick(L1, "SSF Covens") === "Covens" && pick(L1, "HC SSF Covens") === "Covens HC" && pick(L1, "Ruthless Covens") === "Covens" && pick(L1, "SSF Standard") === "Standard" && pick(L1, "Hardcore") === "Hardcore", "SSF and Ruthless use their trade league's prices");
   const wf = fs.readFileSync(path.join(root, ".github", "workflows", "prices.yml"), "utf8");
   assert(/cron:/.test(wf) && /contents: write/.test(wf) && /git push -qf .* prices/.test(wf) && !/GITHUB_TOKEN\s*:/.test(wf.replace(/secrets\.GITHUB_TOKEN/g, "")), "hourly workflow publishes a one-commit prices branch");
 

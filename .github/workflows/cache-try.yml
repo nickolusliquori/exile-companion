@@ -1,0 +1,24 @@
+# Experiment: run the updated price job twice into a temp folder (nothing is published) to check conditional requests.
+name: Price job try
+on:
+  push:
+    branches: [ninja-proxy]
+    paths: [.github/workflows/cache-try.yml, scripts/cache-prices.js]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: |
+          git clone -q --depth 1 --branch prices "https://github.com/${{ github.repository }}.git" "$RUNNER_TEMP/out"
+          node scripts/cache-prices.js "$RUNNER_TEMP/out" | tail -3
+          echo "--- second pass"
+          node scripts/cache-prices.js "$RUNNER_TEMP/out" | tail -3
+          cat "$RUNNER_TEMP/out/meta.json" | head -c 600
+          ls "$RUNNER_TEMP/out/poe1" "$RUNNER_TEMP/out/poe2"
