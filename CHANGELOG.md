@@ -2,6 +2,15 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.50.0] - 2026-12-06
+
+### Added
+- **Alerts on your phone or Discord** (Trading → History and alerts): trade requests and sales, other whispers, price alerts and new listings from search watch go to your own Discord channel (webhook) or phone (the free ntfy app). Send them only when you're away (no input or the game in the background for 1–15 minutes) or always. Includes a test button and step-by-step help. Discord messages never ping anyone; at most one alert every few seconds and 30 an hour. The address is encrypted on your PC and kept out of backups and problem reports.
+- **Market movers** (Trading → Market): the items climbing and falling most in your league over the last 24 hours or 7 days, from poe.ninja, for PoE 1 and PoE 2. Filter by category; cheap and thinly traded items are left out so the list isn't noise.
+
+### Fixed
+- The chat scanner's example placeholder showed odd characters instead of `\b`.
+
 ## [1.49.1] - 2026-12-06
 
 ### Changed

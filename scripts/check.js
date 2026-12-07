@@ -840,6 +840,49 @@ try {
   ok("immersive overlays: only the game's window counts, alt-tab hides, our own windows keep them, no memory/input/screen access");
 } catch (e) { fail("immersive overlays: " + e.message); }
 
+// away alerts: only real Discord webhooks / ntfy topics, nobody pinged, rate limited, "away" honoured
+try {
+  const P = require(path.join(root, "lib", "push.js"));
+  const d = P.targetOf("https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz_-123");
+  assert(d && d.kind === "discord", "discord webhook");
+  assert(P.targetOf("https://ntfy.sh/exile-abc123").topic === "exile-abc123", "ntfy topic");
+  assert(P.targetOf("https://push.example.org/mytopic").kind === "ntfy", "self-hosted ntfy");
+  for (const bad of ["http://ntfy.sh/x", "https://discord.com/channels/1/2", "https://evil.com/a/b", "https://user:pw@ntfy.sh/x", "javascript:alert(1)", "https://ntfy.sh/x?y=1", ""]) assert(!P.targetOf(bad), "refuses " + bad);
+  const r = JSON.parse(P.requestFor(d, { title: "Trade: Bob", body: "@everyone Headhunter for 100 divine", tag: "trades" }).body);
+  assert(r.allowed_mentions && r.allowed_mentions.parse.length === 0 && r.content.length <= 2000, "discord pings nobody");
+  const n = JSON.parse(P.requestFor(P.targetOf("https://ntfy.sh/t1"), { title: "T", body: "x".repeat(5000), tag: "trades" }).body);
+  assert(n.topic === "t1" && n.message.length <= P.MAX_TEXT && n.priority === 4, "ntfy body capped");
+  assert(P.shouldSend("always", 0, 3) && !P.shouldSend("off", 1e9, 3) && !P.shouldSend("away", 60e3, 3) && P.shouldSend("away", 200e3, 3), "modes");
+  let t = 0; const L = P.createLimiter({ gapMs: 4000, perHour: 3, now: () => t });
+  assert(L.take() && !L.take(), "gap"); t = 5000; const x = L.take(); assert(x && x.held === 1, "held counted");
+  t = 10000; L.take(); t = 15000; assert(!L.take(), "hourly cap"); t = 3700e3; assert(L.take(), "cap resets");
+  const m = fs.readFileSync(path.join(root, "main.js"), "utf8");
+  assert(/redirect: "error"/.test(m) && /secretStore\.set\("pushUrl"/.test(m) && !/cfg\.pushUrl/.test(m), "address only in the encrypted store, no redirects");
+  const dg = require(path.join(root, "lib", "diag.js"));
+  assert(!/abcdefghij/.test(dg.redact("https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz", {})), "problem reports hide webhooks");
+  ok("away alerts: Discord/ntfy addresses checked, nobody pinged, rate limited, kept out of reports");
+} catch (e) { fail("away alerts: " + e.message); }
+
+// market movers: rising and falling from poe.ninja's 7-day history
+try {
+  const src = fs.readFileSync(path.join(root, "app", "js", "06-desktop.js"), "utf8");
+  const js = src.slice(src.indexOf("function marketCat("), src.indexOf("const MKT="));
+  const trendOf = (l) => { const s = l && (l.sparkLine || l.sparkline); return s && typeof s.totalChange === "number" ? { ch: s.totalChange, data: (s.data || []).filter((v) => v != null) } : null; };
+  const f = new Function("trendOf", js + "; return {marketMovers, dayChange, marketCat};")(trendOf);
+  assert(Math.abs(f.dayChange([0, 0, 0, 0, 0, 10, 21]) - 10) < 1e-9, "day change from the last two points");
+  assert(f.marketCat("UniqueArmour") === "Uniques" && f.marketCat("DivinationCard") === "Divination cards" && f.marketCat("SoulCores") === "Soul cores");
+  const P = { game: "poe1", div: 200, cur: { "Divine Orb": 200, "Orb of Alchemy": 0.5, "Exalted Orb": 15 }, ex: { "The Doctor": 900 },
+    trend: { "Divine Orb": { ch: 4, data: [0, 1, 2, 4] }, "Orb of Alchemy": { ch: 80, data: [0, 80] }, "Exalted Orb": { ch: -12, data: [0, -12] }, "The Doctor": { ch: 30, data: [0, 30] } },
+    tmeta: { "Divine Orb": { cat: "Currency", n: 900 }, "Exalted Orb": { cat: "Currency", n: 3 }, "The Doctor": { cat: "Divination cards" } },
+    items: { "Headhunter": [{ chaosValue: 9000, __type: "UniqueAccessory", listingCount: 40, sparkLine: { totalChange: -20, data: [0, -20] } }],
+             "Tabula Rasa": [{ chaosValue: 10, links: 6, __type: "UniqueArmour", sparkLine: { totalChange: 50, data: [0, 50] } }], "map:Strand": [{ chaosValue: 9 }] } };
+  const m = f.marketMovers(P, {});
+  assert.deepStrictEqual(m.risers.map((r) => r.name), ["The Doctor", "Divine Orb"], "risers: cheap and thin items left out");
+  assert.deepStrictEqual(m.fallers.map((r) => r.name), ["Headhunter"], "fallers: needs enough listings");
+  assert.deepStrictEqual(f.marketMovers(P, { cat: "Uniques" }).risers, [], "category filter");
+  ok("market movers: 24 h and 7-day change, cheap and thinly traded items left out, category filter");
+} catch (e) { fail("market movers: " + e.message); }
+
 // HUD widgets: where each widget shows, layout defaults, saved layout stays small, edit mode is the only clickable state
 try {
   const h = fs.readFileSync(path.join(root, "app", "hud.html"), "utf8").replace(/\r\n/g, "\n");

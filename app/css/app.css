@@ -460,3 +460,9 @@ html[data-contrast="high"][data-theme="modern"]{--muted:#ccced5;--line:#50535c;-
 html[data-contrast="high"] .got,html[data-contrast="high"] .gem.got{opacity:.85}
 html[data-contrast="high"] :focus-visible{outline:3px solid var(--gold)!important;outline-offset:2px}
 html[data-cb="1"][data-cb]{--good:#56b4e9;--warn:#f0e442;--bad:#ff8a3d}
+
+/* market movers */
+ul.mkt{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+ul.mkt li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid var(--line,rgba(255,255,255,.06))}
+.mkt-n{display:flex;flex-direction:column;min-width:0}.mkt-n b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mkt-g{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}

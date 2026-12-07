@@ -260,10 +260,10 @@ let NINJA=null;
 async function ninjaPrices(force){
   if(NINJA&&!force&&NINJA.game===curGame()&&Date.now()-NINJA.at<15*60e3) return NINJA;
   const lg=await ninjaLeagueId();
-  const P={at:Date.now(),cur:{chaos:1,"Chaos Orb":1},items:{},ex:{},trend:{},div:null,league:lg,game:curGame()};
+  const P={at:Date.now(),cur:{chaos:1,"Chaos Orb":1},items:{},ex:{},trend:{},tmeta:{},div:null,league:lg,game:curGame()};
   const get=async u=>{try{const r=await DESK.http({url:u,cacheMs:15*60e3});return r&&r.data}catch(e){return null}};
   if(P.game==="poe2"){await ninjaPrices2(P,lg,get);NINJA=P;return P}
-  for(const t of ["Currency","Fragment"]){const d=await get(`https://poe.ninja/poe1/api/economy/stash/current/currency/overview?league=${encodeURIComponent(lg)}&type=${t}`);(d&&d.lines||[]).forEach(l=>{P.cur[l.currencyTypeName]=l.chaosEquivalent;const tr=trendOf(l);if(tr)P.trend[l.currencyTypeName]=tr})}
+  for(const t of ["Currency","Fragment"]){const d=await get(`https://poe.ninja/poe1/api/economy/stash/current/currency/overview?league=${encodeURIComponent(lg)}&type=${t}`);(d&&d.lines||[]).forEach(l=>{P.cur[l.currencyTypeName]=l.chaosEquivalent;const tr=trendOf(l);if(tr){P.trend[l.currencyTypeName]=tr;P.tmeta[l.currencyTypeName]={cat:t==="Currency"?"Currency":"Fragments",n:l.receive&&l.receive.count}}})}
   P.div=P.cur["Divine Orb"]||null;
   for(const t of ["DivinationCard","Essence","Oil","Fossil","Resonator","DeliriumOrb","Omen","Tattoo","Artifact","Thread","AllflameEmber","Astrolabe","Runegraft","DjinnCoin"]){
     const d=await get(`https://poe.ninja/poe1/api/economy/exchange/current/overview?league=${encodeURIComponent(lg)}&type=${t}`);
@@ -272,7 +272,7 @@ async function ninjaPrices(force){
     [core.items||[],d.items||[]].forEach(items=>(Array.isArray(items)?items:Object.entries(items).map(([id,v])=>({id,...v}))).forEach(x=>{if(x&&x.id&&(x.name||x.text))names[x.id]=x.name||x.text}));
     const primary=String(core.primary||"chaos").toLowerCase();
     const mult=primary.includes("div")?(P.div||0):1;
-    d.lines.forEach(l=>{const nm=names[l.id]||l.name;if(nm&&l.primaryValue!=null&&mult){P.ex[nm]=l.primaryValue*mult;const tr=trendOf(l);if(tr)P.trend[nm]=tr}});
+    d.lines.forEach(l=>{const nm=names[l.id]||l.name;if(nm&&l.primaryValue!=null&&mult){P.ex[nm]=l.primaryValue*mult;const tr=trendOf(l);if(tr){P.trend[nm]=tr;P.tmeta[nm]={cat:marketCat(t)}}}});
   }
   for(const t of ["UniqueWeapon","UniqueArmour","UniqueAccessory","UniqueFlask","UniqueJewel","UniqueMap","SkillGem","ClusterJewel","Invitation","Memory"]){
     const d=await get(`https://poe.ninja/poe1/api/economy/stash/current/item/overview?league=${encodeURIComponent(lg)}&type=${t}`);
@@ -289,7 +289,7 @@ async function ninjaPrices2(P,lg,get){
     const k=d.core.primary==="chaos"?1:(d.core.rates&&d.core.rates.chaos)||null;if(!k)continue;
     const names={};[d.core.items||[],d.items||[]].forEach(a=>a.forEach(x=>{if(x&&x.id&&x.name)names[x.id]=x.name}));
     if(d.core.primary==="divine")P.div=k;
-    d.lines.forEach(l=>{const nm=names[l.id];if(!nm||l.primaryValue==null)return;const v=l.primaryValue*k;(t==="Currency"?P.cur:P.ex)[nm]=v;P.cur[l.id]=P.cur[l.id]??v;const tr=trendOf(l);if(tr)P.trend[nm]=tr});
+    d.lines.forEach(l=>{const nm=names[l.id];if(!nm||l.primaryValue==null)return;const v=l.primaryValue*k;(t==="Currency"?P.cur:P.ex)[nm]=v;P.cur[l.id]=P.cur[l.id]??v;const tr=trendOf(l);if(tr){P.trend[nm]=tr;P.tmeta[nm]={cat:marketCat(t)}}});
   }
   P.cur["Divine Orb"]=P.div||P.cur["Divine Orb"]||null;
   for(const t of ["UniqueWeapons","UniqueArmours","UniqueAccessories","UniqueFlasks","UniqueCharms","UniqueJewels","UniqueSanctumRelics","UniqueTablets"]){
@@ -297,6 +297,44 @@ async function ninjaPrices2(P,lg,get){
     const k=d&&d.core?(d.core.primary==="chaos"?1:(d.core.rates&&d.core.rates.chaos)||P.div):P.div;
     (d&&d.lines||[]).forEach(l=>{if(l.chaosValue==null&&l.primaryValue!=null&&k)l.chaosValue=l.primaryValue*k;l.__type=t;(P.items[l.name]=P.items[l.name]||[]).push(l)});
   }
+}
+/* ---------- market movers: what's climbing and falling in your league (poe.ninja's 7-day history) ---------- */
+function marketCat(t){t=String(t||"");if(/^Unique/.test(t))return "Uniques";if(/Gem/.test(t)&&!/Uncut|Lineage/.test(t))return "Gems";
+  const M={DivinationCard:"Divination cards",DeliriumOrb:"Delirium orbs",SoulCores:"Soul cores",UncutGems:"Uncut gems",LineageSupportGems:"Lineage supports",AllflameEmber:"Embers",DjinnCoin:"Djinn coins",ClusterJewel:"Cluster jewels"};
+  return M[t]||t.replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^./,c=>c.toUpperCase())}
+function dayChange(data){const a=(data||[]).filter(v=>v!=null);if(a.length<2)return null;const x=a[a.length-2],y=a[a.length-1];return ((1+y/100)/(1+x/100)-1)*100}
+function marketMovers(P,{span="7d",cat="all",min=null,top=10}={}){
+  const rows=[],floor=min!=null?min:(P.game==="poe2"&&P.div?P.div*0.02:5);
+  const add=(name,v,tr,c,n)=>{if(v==null||!tr)return;const ch=span==="1d"?dayChange(tr.data):tr.ch;if(ch==null||!isFinite(ch)||Math.abs(ch)>3000)return;rows.push({name,v,ch,data:tr.data,cat:c,n})};
+  Object.entries(P.trend||{}).forEach(([nm,tr])=>{const m=(P.tmeta||{})[nm]||{};add(nm,P.cur[nm]??P.ex[nm],tr,m.cat||"Currency",m.n)});
+  Object.entries(P.items||{}).forEach(([nm,lines])=>{if(nm.includes(":"))return;const l=(lines||[]).find(x=>!x.links&&!x.variant&&!x.corrupted);if(l)add(nm,l.chaosValue,trendOf(l),marketCat(l.__type),l.listingCount??l.count)});
+  const cats=[...new Set(rows.map(r=>r.cat))].sort();
+  const ok=rows.filter(r=>r.v>=floor&&(r.n==null||r.n>=10)&&(cat==="all"||r.cat===cat));
+  return {risers:ok.filter(r=>r.ch>0).sort((a,b)=>b.ch-a.ch).slice(0,top),fallers:ok.filter(r=>r.ch<0).sort((a,b)=>a.ch-b.ch).slice(0,top),cats,count:ok.length,floor};
+}
+const MKT={span:"7d",cat:"all",busy:false,err:null,P:null};
+async function loadMarket(force){
+  if(MKT.busy)return;MKT.busy=true;MKT.err=null;renderMarket();
+  try{MKT.P=await ninjaPrices(force);if(MKT.P.game!=="poe2")await ninjaExtras(MKT.P);if(!Object.keys(MKT.P.trend||{}).length&&!Object.keys(MKT.P.items||{}).length)MKT.err="poe.ninja didn't return prices for this league yet."}
+  catch(e){MKT.err=e.message||"Couldn't load prices."}
+  MKT.busy=false;renderMarket();
+}
+function renderMarket(){
+  const el=$("deskMarket");if(!el)return;
+  const P=MKT.P&&MKT.P.game===curGame()?MKT.P:null;
+  const val=v=>P&&P.div&&v>=P.div?(v/P.div).toFixed(v>=P.div*10?0:1)+" div":fmt(v)+"c";
+  const list=(rows,up)=>rows.length?`<ul class="mkt">${rows.map(r=>`<li><span class="mkt-n"><b>${esc(r.name)}</b><span class="small muted">${esc(r.cat)}</span></span><span class="num small">${val(r.v)}</span>${typeof trendHtml==="function"?`<span class="mkt-s">${trendHtml({ch:r.ch,data:r.data})}</span>`:`<span class="pill ${up?"good":"bad"} num">${up?"+":""}${r.ch.toFixed(Math.abs(r.ch)<10?1:0)}%</span>`}</li>`).join("")}</ul>`:`<p class="small muted" style="margin:0">Nothing ${up?"climbing":"falling"} much right now.</p>`;
+  const m=P?marketMovers(P,{span:MKT.span,cat:MKT.cat}):null;
+  el.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Market movers</h2><span class="small muted">${P?`${esc(P.league)} · poe.ninja`:""}</span></div>
+    <div class="row small"><div class="seg" role="group" aria-label="Over">${[["1d","Last 24 h"],["7d","7 days"]].map(([v,l])=>`<button data-ms="${v}" aria-pressed="${MKT.span===v}">${l}</button>`).join("")}</div>
+      ${m&&m.cats.length?`<label class="row small" for="mkCat">Show<select id="mkCat"><option value="all">Everything</option>${m.cats.map(c=>`<option${MKT.cat===c?" selected":""}>${esc(c)}</option>`).join("")}</select></label>`:""}
+      <button class="btn${P?" ghost":""} small" id="mkLoad" style="margin-left:auto"${MKT.busy?" disabled":""}>${MKT.busy?"Loading…":P?"Refresh":"Show movers"}</button></div>
+    ${MKT.err?`<p class="small" style="margin:0;color:var(--bad)">${esc(MKT.err)}</p>`:""}
+    ${m?`<div class="mkt-g"><div><h3 class="small" style="margin:0 0 4px">Climbing</h3>${list(m.risers,true)}</div><div><h3 class="small" style="margin:0 0 4px">Falling</h3>${list(m.fallers,false)}</div></div>
+    <p class="note" style="margin:0">Items worth at least ${val(m.floor)} with enough listings to trust the price. A fast climb on thin trading can reverse just as fast.</p>`:!MKT.busy?emptyBox("See which currency, uniques and other items are rising or falling in price in your league.",[]):""}`;
+  el.querySelectorAll("[data-ms]").forEach(b=>b.onclick=()=>{MKT.span=b.dataset.ms;renderMarket()});
+  const c=$("mkCat");if(c)c.onchange=()=>{MKT.cat=c.value;renderMarket()};
+  $("mkLoad").onclick=()=>loadMarket(!!P);
 }
 async function ninjaLeagueId(){
   const want=S.league||(LIVE.cfg&&LIVE.cfg.league)||"";
@@ -673,7 +711,7 @@ function renderChatCard(){
     <p class="small" style="margin:0">Get an alert when chat mentions something you want, like an item you're hunting or "carry". It reads chat from your game log only.</p>
     <label class="row small"><input type="checkbox" id="chOn"${c.on?" checked":""}> Scan chat</label>
     <label class="small" for="chWords">Keywords, one per line. <span class="muted">Text matches anywhere, any case. Add <code>-word</code> to skip messages with that word, or write <code>/regex/</code>.</span></label>
-    <textarea id="chWords" rows="4" placeholder="Mageblood -wtb&#10;carry&#10;/\bmirror (service|tier)\b/">${esc(c.words.join("\n"))}</textarea>
+    <textarea id="chWords" rows="4" placeholder="Mageblood -wtb&#10;carry&#10;/\\bmirror (service|tier)\\b/">${esc(c.words.join("\n"))}</textarea>
     <div class="row small" role="group" aria-label="Channels">${CHAT_CH.map(([k,l])=>`<label class="row" style="gap:4px"><input type="checkbox" data-chch="${k}"${c.ch[k]?" checked":""}> ${l}</label>`).join("")}</div>
     <div class="row small" role="group" aria-label="Alerts"><label class="row" style="gap:4px"><input type="checkbox" id="chOv"${c.overlay?" checked":""}> On the overlay</label><label class="row" style="gap:4px"><input type="checkbox" id="chNt"${c.notify?" checked":""}> Windows notification</label><label class="row" style="gap:4px"><input type="checkbox" id="chSd"${c.sound?" checked":""}> Sound</label></div>
     ${c.ignore.length?`<p class="small muted" style="margin:0">Ignoring: ${c.ignore.map((n,i)=>`${esc(n)} <button class="btn ghost small" data-chun="${i}" aria-label="Stop ignoring ${esc(n)}">×</button>`).join(" ")}</p>`:""}
@@ -774,7 +812,7 @@ function renderTrades(){
   el.querySelectorAll("[data-tsold]").forEach(b=>b.onclick=()=>{const t=TRADES[+b.dataset.tsold];if(!t)return;t.logged=true;t.state="sold";logTrade("sold",t);renderTrades();renderHistory();toast(`Logged: ${t.item} sold.`)});
   el.querySelectorAll("[data-tig]").forEach(b=>b.onclick=()=>{const t=TRADES[+b.dataset.tig];if(!t)return;tc.ignore=[...new Set([...tc.ignore,t.name])].slice(0,200);for(let i=TRADES.length-1;i>=0;i--)if(TRADES[i].name===t.name)TRADES.splice(i,1);save();renderTrades();publishOverlay();toast(`Ignoring ${t.name}'s trade requests.`)});
   el.querySelectorAll("[data-tun]").forEach(b=>b.onclick=()=>{tc.ignore.splice(+b.dataset.tun,1);save();renderTrades()});
-  renderHistory();renderWatch();
+  renderHistory();renderWatch();renderPush();renderMarket();
 }
 
 /* ---------- vendor recipes (chaos / regal) from stash snapshots ---------- */
@@ -1067,7 +1105,7 @@ async function watchTick(){
       due.hits=[{t:Date.now(),n:fresh.length,items},...(due.hits||[])].slice(0,10);due.unread=(due.unread||0)+fresh.length;
       const first=items[0];const body=first?`${first.name} · ${first.price}${fresh.length>1?` (+${fresh.length-1} more)`:""}`:`${fresh.length} new listing${fresh.length===1?"":"s"}`;
       if(DESK.overlayHint)DESK.overlayHint(`Watch "${due.name}": ${body}`);
-      if(DESK.notify)DESK.notify({kind:"trades",title:`New listing: ${due.name}`,body});
+      if(DESK.notify)DESK.notify({kind:"trades",push:"alerts",title:`New listing: ${due.name}`,body});
       const tc=tradeCfg();if(tc.sound)SND.cue("watch",tc.vol);
     }
     save();renderWatch();
@@ -1089,6 +1127,31 @@ async function watchFromUrl(url,name){
     const query={...state};delete query.sort;
     addWatch({name,game,league,query,sort:state.sort||{price:"asc"}});
   }catch(e){toast("Couldn't read that search. Run the search from a price check and press Watch there instead.")}
+}
+/* ---------- away alerts: trade whispers to your Discord or phone ---------- */
+let PUSH={st:null,msg:null,err:null};
+async function renderPush(){
+  const el=$("deskPush");if(!el||!DESK||!DESK.pushStatus)return;
+  if(!PUSH.st){PUSH.st=await DESK.pushStatus();}
+  const c=LIVE.cfg||{},st=PUSH.st||{},k=c.pushKinds||{trades:true,whispers:false,alerts:true},mode=c.pushMode||"off";
+  el.innerHTML=`<h2>Alerts on your phone or Discord</h2>
+    <p class="small" style="margin:0">Step away and still catch buyers: trade requests (and anything else you tick) go to your own Discord channel or your phone.</p>
+    <div class="row small"><span>Send</span><div class="seg" role="group" aria-label="When to send">${[["off","Off"],["away","When I'm away"],["always","Always"]].map(([v,l])=>`<button data-pm="${v}" aria-pressed="${mode===v}">${l}</button>`).join("")}</div>
+      ${mode==="away"?`<label class="row small" for="pmMin">away after<select id="pmMin">${[1,2,3,5,10,15].map(n=>`<option value="${n}"${(+c.pushAwayMin||3)===n?" selected":""}>${n} min</option>`).join("")}</select></label>`:""}</div>
+    ${mode==="away"?`<p class="small muted" style="margin:0">Away means no mouse or keyboard input, or the game in the background, for that long.</p>`:""}
+    <div class="row small">${[["trades","Trade requests and sales"],["whispers","Other whispers"],["alerts","Price alerts and new listings"]].map(([v,l])=>`<label class="row"><input type="checkbox" data-pk="${v}"${k[v]?" checked":""}> ${l}</label>`).join("")}</div>
+    <div class="row"><input type="password" id="pmUrl" placeholder="${st.has?`${esc(st.kind==="discord"?"Discord webhook":"ntfy")} saved: paste to replace`:"Discord webhook or ntfy address"}" style="flex:1" aria-label="Discord webhook or ntfy address"><button class="btn" id="pmSave">Save</button>${st.has?'<button class="btn" id="pmTest">Send a test</button><button class="btn ghost" id="pmClear">Remove</button>':""}</div>
+    ${PUSH.err?`<p class="small" style="margin:0;color:var(--bad)">${esc(PUSH.err)}</p>`:PUSH.msg?`<p class="small" style="margin:0;color:var(--good)">${esc(PUSH.msg)}</p>`:""}
+    <details class="small"><summary style="cursor:pointer">How to get an address</summary>
+      <p style="margin:6px 0 0"><b>Discord:</b> in your own server, Server settings → Integrations → Webhooks → New webhook → Copy webhook URL. Alerts never ping anyone.</p>
+      <p style="margin:6px 0 0"><b>Phone:</b> install the free <b>ntfy</b> app, subscribe to a topic name only you know (for example <code>exile-${Math.random().toString(36).slice(2,8)}</code>), and paste <code>https://ntfy.sh/</code> plus that name. Anyone who knows the name can read the topic, so pick something hard to guess.</p>
+      <p style="margin:6px 0 0" class="muted">The address is kept encrypted on this PC and left out of backups and problem reports. Only the alert text goes out, at most one every few seconds and 30 an hour.</p></details>`;
+  el.querySelectorAll("[data-pm]").forEach(b=>b.onclick=async()=>{LIVE.cfg=await DESK.setConfig({pushMode:b.dataset.pm});PUSH.msg=PUSH.err=null;renderPush()});
+  const mn=$("pmMin");if(mn)mn.onchange=async()=>{LIVE.cfg=await DESK.setConfig({pushAwayMin:+mn.value})};
+  el.querySelectorAll("[data-pk]").forEach(b=>b.onchange=async()=>{LIVE.cfg=await DESK.setConfig({pushKinds:{...k,[b.dataset.pk]:b.checked}})});
+  $("pmSave").onclick=async()=>{const v=$("pmUrl").value.trim();if(!v)return;const r=await DESK.pushSet(v);if(!r.ok){PUSH.err=r.error;PUSH.msg=null}else{PUSH.st=r;PUSH.err=null;PUSH.msg="Saved. Send a test to check it.";if((LIVE.cfg.pushMode||"off")==="off")LIVE.cfg=await DESK.setConfig({pushMode:"away"})}renderPush()};
+  const t=$("pmTest");if(t)t.onclick=async()=>{t.disabled=true;t.textContent="Sending…";const r=await DESK.pushTest();PUSH.err=r.ok?null:r.error;PUSH.msg=r.ok?"Test sent. Check your "+(r.kind==="discord"?"Discord channel.":"phone."):null;renderPush()};
+  const cl=$("pmClear");if(cl)cl.onclick=async()=>{PUSH.st=await DESK.pushSet("");PUSH.msg=PUSH.err=null;LIVE.cfg=await DESK.setConfig({pushMode:"off"});renderPush()};
 }
 function renderWatch(){
   const el=$("deskWatch");if(!el||!DESK)return;const L=watchList();

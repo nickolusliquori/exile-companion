@@ -224,19 +224,24 @@ A();addEventListener("storage",function(e){if(!e.key||e.key==="ec330.state")A()}
   <!-- TRADING TOOLS (loads when opened) -->
   <section class="tab" id="tab-trading" role="tabpanel">
     <div id="liveTrading" hidden style="display:grid;gap:16px">
-      <nav class="secnav" aria-label="Sections on this page"><button data-sec="tr-live">Live trading</button><button data-sec="tr-history">History and alerts</button><button data-sec="tr-tools">Search tools</button></nav>
+      <nav class="secnav" aria-label="Sections on this page"><button data-sec="tr-live">Live trading</button><button data-sec="tr-market">Market</button><button data-sec="tr-history">History and alerts</button><button data-sec="tr-tools">Search tools</button></nav>
       <h2 class="sect" id="tr-live">Live trading</h2>
       <div class="grid">
         <div class="card hl" id="deskTrades"></div>
         <div class="card" id="deskStash"></div>
       </div>
+      <h2 class="sect" id="tr-market">Market</h2>
+      <div class="card" id="deskMarket"></div>
       <h2 class="sect" id="tr-history">History and alerts</h2>
       <div class="card" id="deskHistory"></div>
       <div class="grid">
         <div class="card" id="deskWatch"></div>
         <div class="card" id="deskAlerts"></div>
       </div>
-      <div class="card" id="deskChat"></div>
+      <div class="grid">
+        <div class="card" id="deskPush"></div>
+        <div class="card" id="deskChat"></div>
+      </div>
       <h2 class="sect" id="tr-tools">Search tools</h2>
     </div>
     <div id="tradeTools" style="display:grid;gap:16px"></div>

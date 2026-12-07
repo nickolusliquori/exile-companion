@@ -79,7 +79,7 @@ async function checkAlerts(manual){
   for(const w of ws){
     const v=watchPrice(w,P);if(v==null||!isFinite(v)) continue;
     w.last=v;w.lastAt=Date.now();const tr=P.trend[w.name]||trendOf((P.items[w.name]||[])[0]);w.trend=tr?Math.round(tr.ch*10)/10:null;
-    if(v<=w.target&&(!w.notifiedAt||Date.now()-w.notifiedAt>6*3600e3)){w.notifiedAt=Date.now();DESK.notify({kind:"milestones",title:`Price alert: ${w.name}`,body:`Now ${fmt(v)}c on poe.ninja (your target: ${fmt(w.target)}c).`})}
+    if(v<=w.target&&(!w.notifiedAt||Date.now()-w.notifiedAt>6*3600e3)){w.notifiedAt=Date.now();DESK.notify({kind:"milestones",push:"alerts",title:`Price alert: ${w.name}`,body:`Now ${fmt(v)}c on poe.ninja (your target: ${fmt(w.target)}c).`})}
   }
   save();renderAlerts();
 }
@@ -110,7 +110,7 @@ function recordSales(listed,P){
   const rate=c=>c==="chaos"?1:c==="divine"?(P.div||0):(P.cur[c]||null);
   sold.forEach(x=>{const r=rate(x.cur);S.sales=(S.sales||[]).concat([{t:Date.now(),name:x.name,amount:x.amount*x.qty,cur:x.cur,chaos:r?x.amount*x.qty*r:null,tab:x.tab}]).slice(-500)});
   S.listed=listed;
-  if(sold.length&&DESK) DESK.notify({kind:"trades",title:`${sold.length} item${sold.length>1?"s":""} sold`,body:sold.slice(0,3).map(x=>x.name).join(", ")+(sold.length>3?"…":"")});
+  if(sold.length&&DESK) DESK.notify({kind:"trades",push:"trades",title:`${sold.length} item${sold.length>1?"s":""} sold`,body:sold.slice(0,3).map(x=>x.name).join(", ")+(sold.length>3?"…":"")});
   return sold;
 }
 function renderSales(){

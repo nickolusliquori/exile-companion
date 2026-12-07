@@ -1,7 +1,7 @@
 // Exile Companion desktop: main process.
 // Windows: companion (main), overlay (click-through, always on top), price check popup.
 "use strict";
-const { app, BrowserWindow, WebContentsView, session, globalShortcut, ipcMain, clipboard, screen, shell, dialog, Menu, Notification, safeStorage } = require("electron");
+const { app, BrowserWindow, WebContentsView, session, globalShortcut, ipcMain, clipboard, screen, shell, dialog, Menu, Notification, safeStorage, powerMonitor } = require("electron");
 const { webHostAllowed, blockNavigation, mediaHostAllowed } = require("./lib/webhosts");
 const fs = require("fs");
 const path = require("path");
@@ -75,6 +75,9 @@ const DEFAULTS = {
   overlayHover: true,             // hover an overlay button to click it (no click-mode hotkey needed)
   alertStyle: "auto",             // "auto": in-game alerts while you play, Windows notifications otherwise; "game"; "windows"
   overlayRel: {},                 // overlay positions relative to the game window
+  pushMode: "off",                // away alerts to Discord/phone: "off", "away", "always" (the address itself is kept encrypted)
+  pushAwayMin: 3,                 // "away" = the game hasn't had your attention (no input, or another window) for this many minutes
+  pushKinds: { trades: true, whispers: false, alerts: true },
   overlayStyle: "hud",            // "hud": widgets placed over the game; "panel": the classic side panel; "both"
   hud: null,                      // widget layout: positions (fractions of the game window), size, see-through, where each shows
   infoHotkey: "Ctrl+Alt+D",       // item info: tiers, value, Path of Building and links, without a trade search
@@ -185,6 +188,7 @@ function createOverlay() {
 /* ---------------- immersive overlays: follow the game window, step aside on alt-tab, hover to click ----------------
    lib/gamewin.js asks Windows which window is in front and where the game window is. Nothing is read from the game. */
 const { createGameWatch } = require("./lib/gamewin");
+const push = require("./lib/push");
 let GAMEWIN = { game: null, active: false, self: false, seen: false, rect: null }, overlaysShown = true, followingNow = false;
 const followOn = () => cfg.overlayFollow !== false;
 // show overlays unless you've switched to another program while the game is running
@@ -216,6 +220,7 @@ function applyOverlayVisibility() {
 }
 function onGameWindow(st) {
   const prevRect = GAMEWIN.rect;
+  if ((GAMEWIN.active || GAMEWIN.self) && !(st.active || st.self)) gameAttentionAt = Date.now();
   GAMEWIN = st;
   sendMain("gamewin", { active: st.active, seen: st.seen, game: st.game });
   applyOverlayVisibility();
@@ -761,7 +766,8 @@ function onLogText(g, text) {
       if (!ev.length) return;
       sendMain("log:events", ev);
       for (const e of ev) {
-        if (e.type === "whisper" && e.dir === "in" && e.trade) notify({ kind: "trades", title: `Trade: ${e.name}`, body: `${e.trade.item} for ${e.trade.amount} ${e.trade.currency}${e.trade.tab ? ` (tab "${e.trade.tab}", left ${e.trade.left}, top ${e.trade.top})` : ""}` });
+        if (e.type === "whisper" && e.dir === "in" && !e.trade) pushMaybe("whispers", `Whisper from ${e.name}`, e.text || "");
+        if (e.type === "whisper" && e.dir === "in" && e.trade) notify({ kind: "trades", push: "trades", title: `Trade: ${e.name}`, body: `${e.trade.item} for ${e.trade.amount} ${e.trade.currency}${e.trade.tab ? ` (tab "${e.trade.tab}", left ${e.trade.left}, top ${e.trade.top})` : ""}` });
       }
       if (overlayWin && ev.some((e) => e.type === "whisper" || e.type === "join")) overlayWin.webContents.send("overlay:trades", ev.filter((e) => e.type === "whisper" || e.type === "join"));
 }
@@ -839,7 +845,39 @@ function acctStatus() {
 }
 
 /* ---------------- notifications ---------------- */
-function notify({ title, body, kind, actions }) {
+/* away alerts: your own Discord webhook or ntfy topic */
+const pushLimit = push.createLimiter();
+let gameAttentionAt = Date.now();
+function awayMs() {
+  let idle = 0; try { idle = powerMonitor.getSystemIdleTime() * 1000; } catch (e) {}
+  const gone = GAMEWIN.seen && !GAMEWIN.active && !GAMEWIN.self ? Date.now() - gameAttentionAt : 0;
+  return Math.max(idle, gone);
+}
+async function pushSend(msg, force) {
+  const target = push.targetOf(secretStore.get("pushUrl"));
+  if (!target) return { ok: false, error: "Add a Discord webhook or ntfy address first." };
+  if (!force) { const t = pushLimit.take(); if (!t) return { ok: false, error: "held back" }; if (t.held) msg = { ...msg, body: `${msg.body || ""} (+${t.held} more since the last alert)` }; }
+  const r = push.requestFor(target, msg);
+  const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 8000);
+  try {
+    const res = await fetch(r.url, { method: r.method, headers: { ...r.headers, "User-Agent": userAgent() }, body: r.body, redirect: "error", signal: ac.signal });
+    return res.ok ? { ok: true, kind: target.kind } : { ok: false, error: `${target.kind === "discord" ? "Discord" : "ntfy"} answered ${res.status}.` };
+  } catch (e) { return { ok: false, error: e.name === "AbortError" ? "No answer within 8 seconds." : "Couldn't send: " + e.message }; }
+  finally { clearTimeout(to); }
+}
+function pushMaybe(tag, title, body) {
+  if (SMOKE && !pushSmoke) return;
+  if (!tag || !(cfg.pushKinds || {})[tag] || !push.shouldSend(cfg.pushMode, awayMs(), cfg.pushAwayMin)) return;
+  pushSend({ title, body, tag }).then((r) => { if (!r.ok && r.error !== "held back") LOG.warn("push", "away alert: " + r.error); });
+}
+let pushSmoke = false;
+ipcMain.handle("push:set", (e, url) => { const v = String(url || "").trim(); if (v && !push.targetOf(v)) return { ok: false, error: "That isn't a Discord webhook (https://discord.com/api/webhooks/…) or an ntfy topic address (https://ntfy.sh/your-topic)." }; secretStore.set("pushUrl", v || null); return pushStatus(); });
+ipcMain.handle("push:status", () => pushStatus());
+ipcMain.handle("push:test", () => pushSend({ title: "Exile Companion test", body: "Away alerts work. Trade requests will show up here while you're away from the game.", tag: "trades" }, true));
+function pushStatus() { const t = push.targetOf(secretStore.get("pushUrl")); return { ok: true, has: !!t, kind: t ? t.kind : null, host: t ? new URL(t.url).hostname : null }; }
+
+function notify({ title, body, kind, actions, push: pushTag }) {
+  if (pushTag) pushMaybe(pushTag, title, body);
   if (kind && cfg.notify && cfg.notify[kind] === false) return;
   if (wantGameAlert()) { gameAlert({ title, body, kind, actions }); return; }
   if (!Notification.isSupported()) return;
@@ -1705,6 +1743,30 @@ async function runSmoke() {
       const editOff = !(await js(hudWin.webContents, "document.body.classList.contains('edit')"));
       GAMEWIN = { game: null, active: false, self: false, seen: false, rect: null }; cfg.overlayStyle = wasStyle; toggleOverlay(!!wasVis); applyOverlayVisibility();
       return { ok: /Smoke Strand/i.test(txt) && !/Act steps/.test(txt) && sized && panelHidden && !away && editOn && editOff, info: `text "${txt.replace(/\s+/g, " ").slice(0, 80)}" · bounds ${b ? [b.x, b.y, b.width, b.height].join(",") : "-"} vs game ${g ? [g.x, g.y, g.width, g.height].join(",") : "-"} · panel hidden ${panelHidden} · alt-tab ${away ? "still shown" : "hidden"} · move mode ${editOn}/${editOff}` };
+    });
+    await run("away alerts: trade whispers go to your own address only when they should", async () => {
+      const keep = { url: secretStore.get("pushUrl"), mode: cfg.pushMode, kinds: cfg.pushKinds, min: cfg.pushAwayMin }, realFetch = globalThis.fetch, sent = [];
+      globalThis.fetch = async (url, o) => { sent.push({ url: String(url), body: JSON.parse(o.body), redirect: o.redirect }); return { ok: true, status: 200 }; };
+      pushSmoke = true;
+      try {
+        const bad = await new Promise((r) => r(push.targetOf("https://example.com/a/b")));
+        secretStore.set("pushUrl", "https://ntfy.sh/ec-smoke-test");
+        cfg.pushKinds = { trades: true, whispers: false, alerts: true }; cfg.pushMode = "always";
+        notify({ kind: "trades", push: "trades", title: "Trade: SmokeBuyer", body: "Headhunter for 100 divine" }); await wait(300);
+        pushMaybe("whispers", "Whisper from Someone", "hi"); await wait(300);
+        cfg.pushMode = "away"; cfg.pushAwayMin = 600; await wait(4200);
+        notify({ kind: "trades", push: "trades", title: "Trade: NotAway", body: "x" }); await wait(300);
+        cfg.pushMode = "off"; notify({ kind: "trades", push: "trades", title: "Trade: Off", body: "x" }); await wait(300);
+        const one = sent.length === 1 && sent[0].url === "https://ntfy.sh/" && sent[0].body.topic === "ec-smoke-test" && /SmokeBuyer/.test(sent[0].body.title) && sent[0].redirect === "error";
+        return { ok: !bad && one, info: `sent ${sent.length}: ${sent.map((x) => x.body.title).join(", ")} · bad address refused ${!bad}` };
+      } finally {
+        globalThis.fetch = realFetch; pushSmoke = false; secretStore.set("pushUrl", keep.url || null);
+        cfg.pushMode = keep.mode; cfg.pushKinds = keep.kinds; cfg.pushAwayMin = keep.min;
+      }
+    });
+    await run("market movers: rising and falling items from live poe.ninja prices", async () => {
+      const r = await js(mainWin.webContents, "loadMarket(true).then(()=>{const a=marketMovers(MKT.P,{}),d=marketMovers(MKT.P,{span:'1d'});return {n:a.count,r:a.risers.length,f:a.fallers.length,d:d.count,top:(a.risers[0]||{}).name,cats:a.cats.length,err:MKT.err,html:(document.getElementById('deskMarket')||{}).innerHTML||''}}).catch(e=>({err:String(e)}))");
+      return { ok: !!r && !r.err && r.n > 20 && r.r + r.f > 0 && r.cats > 2 && /Climbing/.test(r.html), info: r ? `${r.n} items, ${r.r} climbing / ${r.f} falling (24 h: ${r.d}), top riser ${r.top}, ${r.cats} categories${r.err ? " · " + r.err : ""}` : "no answer" };
     });
     await run("item info hotkey: the price window shows the item without a trade search", async () => {
       showPrice("Item Class: Rings\r\nRarity: Rare\r\nSmoke Coil\r\nGold Ring\r\n--------\r\nItem Level: 80\r\n--------\r\n+40 to maximum Life\r\n+30% to Fire Resistance\r\n", false, "info");

@@ -129,6 +129,8 @@ General options and your builds, a **hotkey recorder**, **Look and feel** (three
 - **Browser over the game:** the in-app browser in an always-on-top window (Ctrl+Shift+B), sharing your trade-site sign-in.
 - **Path of Building numbers:** the price check shows what an item does to your build (DPS, life, ES, EHP, resistances), calculated by your own Path of Building running in the background. The upgrade finder can rank trade results by real DPS and EHP per divine, and Build tools compares support gems for your main skill.
 - **Loot per map:** what each map added to your loot tabs, priced with poe.ninja, and which maps pay best per hour.
+- **Away alerts:** trade requests, sales, price alerts and new listings sent to your own Discord channel (webhook) or phone (ntfy app) while you're away from the game, or always. Trading → History and alerts.
+- **Market movers:** what's climbing and falling in your league over 24 hours or 7 days, from poe.ninja, with cheap and thinly traded items left out. Trading → Market.
 - **Twitch chat commands:** !build, !level, !map, !deaths, !profit, !league and your own, answered in your chat from what the app knows (sign in with a code; mods-only and cooldowns).
 - **Phone screen:** the overlay's information on your phone over your home network (QR code; private link; read-only; off by default).
 - **Cheat sheets:** your own images (Betrayal board, Lab layout) shown over the game with a hotkey, or **automatically** when you enter the Lab, a Heist, Delve, a map or any zone you name.

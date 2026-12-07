@@ -110,6 +110,8 @@ const HELP={
   deskHistory:"Your finished trades and profit. Whisper trades are logged when the game says Trade accepted after the buyer joins you (or after you visit a seller); PoE 1 stash snapshots add sales too. Export as CSV.",
   deskWatch:"Re-runs up to 5 trade searches every few minutes and alerts you when new listings appear. It uses the normal trade search within GGG's rate limits; no sign-in needed.",
   deskAlerts:"Get a notification when an item drops to your target price.",
+  deskPush:"Sends trade requests (and anything else you tick) to your own Discord channel or your phone while you're away from the game.",
+  deskMarket:"What's climbing and falling in price in your league, from poe.ninja.",
   deskCheats:"Your own reference images (Betrayal board, Lab layout) shown over the game with a hotkey.",
   deskNews:"New posts from pathofexile.com/news, such as patch notes.",
   setGeneral:"Rerun the setup wizard, swap builds and change price-check options.",
@@ -385,7 +387,7 @@ const CARD_ICONS={acctRecipe:"coins",ttSaved:"save",mediaNow:"bell",mediaPlayer:
   craftGearList:"sword",craftPlan:"hammer",craftProfit:"coins",craftCalc:"calc",craftRef:"news",
   sessTimer:"hourglass",sessGameLog:"news",sessAdd:"list",sessProfit:"coins",sessRecap:"clock",sessLog:"list",
   acctChar:"user",acctNet:"chest",acctFinds:"search",acctCx:"chart",acctSales:"trade",
-  deskLog:"news",deskOverlay:"monitor",deskPrice:"coins",deskTrades:"trade",deskAlerts:"bell",deskHistory:"chart",deskWatch:"bell",deskCheats:"image",deskNews:"news",deskRules:"scale",
+  deskLog:"news",deskOverlay:"monitor",deskPrice:"coins",deskTrades:"trade",deskAlerts:"bell",deskPush:"bell",deskMarket:"chart",deskHistory:"chart",deskWatch:"bell",deskCheats:"image",deskNews:"news",deskRules:"scale",
   setGeneral:"gear",setHotkeys:"key",acctConn:"user",deskDiscord:"chat",deskUpdates:"refresh",deskBackup:"save",sessSync:"phone",deskStream:"video"};
 function ensureCardIcons(){
   for(const id in CARD_ICONS){const el=document.getElementById(id);if(!el||!el.firstElementChild)continue;const h=el.querySelector("h2");if(!h||h.querySelector(".ico-h"))continue;h.insertAdjacentHTML("afterbegin",svgIcon(CARD_ICONS[id],"ico-h"))}
