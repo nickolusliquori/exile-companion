@@ -93,6 +93,31 @@ function handlers.compare(req)
   return out
 end
 
+-- node power: for each reachable notable and keystone, the build's numbers with it (and the passives on the way to it)
+-- allocated, the same way Path of Building's own power report works. Nothing in the build changes.
+function handlers.power(req)
+  if not loaded then return { ok = false, error = "no build loaded" } end
+  local calcFunc = build.calcsTab:GetMiscCalculator()
+  local now = pick(calcFunc({}, true))
+  local maxDist, limit = tonumber(req.maxDist) or 8, tonumber(req.limit) or 220
+  local cand = {}
+  for _, node in pairs(build.spec.nodes) do
+    local kind = node.type
+    if not node.alloc and node.path and node.pathDist and node.pathDist > 0 and node.pathDist <= maxDist
+      and (kind == "Notable" or kind == "Keystone") and not node.ascendancyName then cand[#cand + 1] = node end
+  end
+  table.sort(cand, function(a, b) return a.pathDist < b.pathDist end)
+  local out = {}
+  for i, node in ipairs(cand) do
+    if i > limit then break end
+    local add = {}
+    for _, n in ipairs(node.path) do add[n] = true end
+    local ok, o = pcall(function() return calcFunc({ addNodes = add }, true) end)
+    if ok and o then local p = pick(o); out[#out + 1] = { id = node.id, dist = node.pathDist, dps = p.dps, life = p.life, ehp = p.ehp, es = p.es } end
+  end
+  return { ok = true, now = now, nodes = out, tried = #cand }
+end
+
 -- gem comparisons for the main skill: what each support adds, what +1 level to the skill gem adds, and the best
 -- compatible supports in place of the weakest one. Everything is put back afterwards.
 function handlers.gems(req)

@@ -719,6 +719,20 @@ async function pobGems() {
   } catch (e) { return { ok: false, error: e.message }; }
 }
 ipcMain.handle("pob:gems", () => pobGems());
+// node power on the tree (PoE 1): Path of Building tries each reachable notable and keystone
+ipcMain.handle("pob:power", () => pobPower());
+async function pobPower() {
+  const st = PB.poe1;
+  if (cfg.pobEnabled === false) return { ok: false, off: true };
+  if (!pobAvailable("poe1")) return { ok: false, unavailable: true };
+  const r0 = pobGetRunner("poe1"); if (!r0) return { ok: false, missing: true };
+  if (!st.xml) return { ok: false, error: "Import your build first (Build page)." };
+  pobTouch("poe1");
+  try {
+    const lb = await r0.ensureBuild(st.xml); if (!lb.ok) return { ok: false, error: "Path of Building couldn't load your build: " + (lb.error || "") };
+    return await r0.request({ op: "power", maxDist: 8, limit: 220 }, 240000);
+  } catch (e) { return { ok: false, error: e.message }; }
+}
 ipcMain.handle("pob:status", (e, game) => pobStatus(game));
 ipcMain.handle("pob:pick", async (e, game) => {
   const g = pbGame(game || cfg.game);
@@ -1786,6 +1800,14 @@ async function runSmoke() {
       if (priceWin && !priceWin.isDestroyed()) coin = await js(priceWin.webContents, "(async()=>{try{await loadStatic()}catch(e){}const d=document.createElement('div');d.innerHTML=coin('divine')+coin('chaos');document.body.appendChild(d);await new Promise(r=>setTimeout(r,2500));const im=[...d.querySelectorAll('img.coin')];const r={n:im.length,ok:im.filter(i=>i.naturalWidth>0).length};d.remove();return r})()");
       return { ok: main.map > 0 && socks >= 6 && main.asc && coin.n === 2 && coin.ok === 2, info: `map art ${main.map}px · sockets on the doll ${socks} · ascendancy art ${main.asc} · currency icons ${coin.ok}/${coin.n}` };
     });
+    await run("game-style tooltips: gems, passives, ascendancy tree, damage breakdown", async () => {
+      const w = mainWin.webContents;
+      const r = await js(w, `(async()=>{showTab('build');renderBuild();await loadScriptOnce('gemtips.js','GEMTIPS');const sk=currentSkills(B);const g=sk.find(x=>x.gems&&x.gems.length);const gt=g?gemTipHtml(g.gems[0],g):'';
+        const dmg=document.getElementById('buildDamage');const dmgOk=!!dmg&&/Damage breakdown/.test(dmg.innerHTML);
+        showTab('trees');await new Promise(r=>setTimeout(r,2500));const cv=document.getElementById('ascCanvas');
+        return {gem:/th GEM/.test(gt)&&/tdesc|tm/.test(gt),gems:Object.keys(GEMTIPS.poe1).length,dmg:dmgOk,asc:!!cv&&cv.width>0,ascN:window.ASCTREE?Object.keys(ASCTREE.asc).length:0}})()`);
+      return { ok: r.gem && r.dmg && r.asc && r.ascN > 15, info: `gem tooltip ${r.gem} (${r.gems} gems) · damage card ${r.dmg} · ascendancy tree ${r.asc} (${r.ascN} ascendancies)` };
+    });
     await run("away alerts: trade whispers go to your own address only when they should", async () => {
       const keep = { url: secretStore.get("pushUrl"), mode: cfg.pushMode, kinds: cfg.pushKinds, min: cfg.pushAwayMin }, realFetch = globalThis.fetch, sent = [];
       globalThis.fetch = async (url, o) => { sent.push({ url: String(url), body: JSON.parse(o.body), redirect: o.redirect }); return { ok: true, status: 200 }; };
@@ -1951,6 +1973,9 @@ async function runSmoke() {
       const r3 = await pobCompare(tradeText, ["Ring 1"], "poe1");
       const tg = Date.now(), g = await pobGems(), gms = Date.now() - tg;
       rep.pobGems = g && g.ok ? { skill: g.skill, current: g.current, levelUp: g.levelUp, replace: g.replace, top: (g.candidates || []).slice(0, 5), tried: g.tried, ms: gms, restored: Math.abs((g.check || 0) - (g.base || 0)) < 0.01 } : g;
+      const tp = Date.now(), pw = await pobPower(), pms = Date.now() - tp;
+      if (!pw || !pw.ok || !(pw.nodes || []).length) step("Path of Building node power", false, JSON.stringify(pw).slice(0, 300));
+      else { const best = pw.nodes.slice().sort((x, y) => y.dps - x.dps)[0]; step("Path of Building node power", true, `${pw.nodes.length} of ${pw.tried} reachable notables and keystones in ${pms} ms; best DPS node ${best.id} ${((best.dps / (pw.now.dps || 1) - 1) * 100).toFixed(1)}% (${best.dist} points)`); }
       pobStop("poe1");
       const b = r.ok && r.summary && r.summary.best, b3 = r3.ok && r3.summary && r3.summary.best;
       const same = b3 && Math.abs((b3.d.life || 0) - ((r.summary.all.find((x) => x.slot === "Ring 1") || {}).d || {}).life) < 0.5;

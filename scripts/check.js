@@ -927,6 +927,53 @@ try {
   ok("1.53: GGG's pictures for currency, uniques and maps; sockets and links; stash grid; map, card and ascendancy art");
 } catch (e) { fail("1.53 visuals: " + e.message); }
 
+// 1.54: game-style tooltips for gems and passives, ascendancy tree, jewels, damage breakdown, node power
+try {
+  const u9 = fs.readFileSync(path.join(appDir, "js", "09-ui.js"), "utf8");
+  const tips = new Function("esc", "stripTags", "isP2", "loadScriptOnce", "window",
+    "let GEMTIPS_P=null,tipFor=null;const GEMTIPS=window.GEMTIPS;" + u9.slice(u9.indexOf("function gemTipHtml("), u9.indexOf("function tipItemFor(")) + "; return {gemTipHtml, passiveTipHtml};")(
+    (x) => String(x), (x) => x, () => false, () => Promise.resolve(), { GEMTIPS: { poe1: { Fireball: ["Projectile, Spell", "Unleashes a ball of fire.", ["25% chance to Ignite"], 750] } } });
+  const gt = tips.gemTipHtml({ name: "Fireball", level: 20, quality: 20 }, { label: "Main", slot: "Weapon 1" });
+  assert(/th GEM/.test(gt) && /Projectile, Spell/.test(gt) && /0\.75 sec/.test(gt) && /25% chance to Ignite/.test(gt) && /In Main \(Weapon 1\)/.test(gt), "gem tooltip: " + gt);
+  assert(/<div>Support<\/div>/.test(tips.gemTipHtml({ name: "Added Fire Damage Support", level: 1 })), "supports are labelled");
+  const pt = tips.passiveTipHtml([1, 0, 0, "k", "Resolute Technique", "Your hits can't be evaded\nNever deal critical strikes"], "Allocated", "#0f0");
+  assert(/th KEYSTONE/.test(pt) && (pt.match(/class="tm"/g) || []).length === 2 && /Allocated/.test(pt), "keystone tooltip");
+  // GGG's tooltip art is protected, so the frames are CSS
+  const css = fs.readFileSync(path.join(appDir, "css", "app.css"), "utf8");
+  assert(!/poecdn\.com\/protected/.test(css + u9), "no protected GGG art");
+  // data files
+  const gtxt = fs.readFileSync(path.join(appDir, "gemtips.js"), "utf8"), G2 = {}; new Function("window", gtxt)(G2);
+  assert(Object.keys(G2.GEMTIPS.poe1).length > 500 && Object.keys(G2.GEMTIPS.poe2).length > 500, "gem tooltip data for both games");
+  const atxt = fs.readFileSync(path.join(appDir, "ascdata.js"), "utf8"), A2 = {}; new Function("window", atxt)(A2);
+  const asc = A2.ASCTREE.asc, an = Object.keys(asc);
+  assert(an.length >= 19 && an.includes("Necromancer") && asc.Necromancer.nodes.length > 10 && /^https:\/\/web\.poecdn\.com\//.test(A2.ASCTREE.sheet[0]), "ascendancy trees from GGG's export");
+  // jewel radius is read from the item text
+  const c1 = fs.readFileSync(path.join(appDir, "js", "01-core.js"), "utf8");
+  assert(/Radius:/.test(c1) && /it\.radius=/.test(c1), "jewel radius is parsed");
+  const f7 = fs.readFileSync(path.join(appDir, "js", "07-features.js"), "utf8");
+  const JR = new Function(f7.match(/const JEWEL_R=\{[^}]*\};/)[0] + "return JEWEL_R;")();
+  assert(JR.large === 1500 && JR.medium === 1200 && JR.small === 800, "jewel radii");
+  // damage breakdown
+  const r2 = fs.readFileSync(path.join(appDir, "js", "02-render.js"), "utf8");
+  const dh = new Function("fmt", "DESK", r2.match(/function damageHtml\([\s\S]*?\n\}/)[0] + "; return damageHtml;")((v) => String(Math.round(v)), null);
+  const d1 = dh({ stats: { TotalDPS: 1000, IgniteDPS: 500, AverageHit: 200, Speed: 5, CritChance: 50, CombinedDPS: 1500 } });
+  assert(/class="dbar"/.test(d1) && /Hit 67%/.test(d1) && /Ignite 33%/.test(d1) && /Average hit/.test(d1), "damage breakdown bar and rows");
+  assert(/headline numbers/.test(dh({ stats: { CombinedDPS: 10 } })), "thin exports explain why");
+  // weapon set II
+  assert(/data-ws/.test(r2) && /S\.weaponSet/.test(r2), "weapon set switch");
+  // node power: PoB handler, IPC and preload
+  const lua = fs.readFileSync(path.join(__dirname, "..", "pob", "pob-server.lua"), "utf8");
+  assert(/function handlers\.power/.test(lua) && /addNodes = add/.test(lua), "Path of Building power handler");
+  assert(/ipcMain\.handle\("pob:power"/.test(fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8")) && /pobPower:/.test(fs.readFileSync(path.join(__dirname, "..", "preload.js"), "utf8")), "node power is wired up");
+  const pg = new Function("TV", f7.match(/function powerGain\(p\)\{[^\n]*\}/)[0] + ";" + f7.match(/function powerTop\(n\)\{[^\n]*\}/)[0] + "; return {powerGain, powerTop};");
+  const TVx = { powerM: "dps", power: { now: { dps: 1000, life: 5000 }, nodes: { 1: { id: 1, dist: 1, dps: 1100, life: 5000 }, 2: { id: 2, dist: 4, dps: 1200, life: 5000 }, 3: { id: 3, dist: 1, dps: 990, life: 5000 } } } };
+  const pw = pg(TVx);
+  assert(Math.abs(pw.powerGain(TVx.power.nodes[1]) - 10) < 1e-9, "gain is a percentage");
+  const top = pw.powerTop(5).map((x) => x.p.id);
+  assert(top[0] === 1 && top[1] === 2 && !top.includes(3), "best per point first, losses left out: " + top);
+  ok("1.54: gem and passive tooltips, ascendancy trees, jewel radii, damage breakdown, weapon sets, node power");
+} catch (e) { fail("1.54 visuals: " + e.message); }
+
 // immersive overlays: game window detection (Windows answers only about windows; nothing from the game)
 try {
   const { createGameWatch, isGameWindow } = require("../lib/gamewin");

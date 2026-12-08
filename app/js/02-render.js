@@ -125,18 +125,23 @@ function renderRail(){
   ids.forEach(el=>{el.innerHTML=html;el.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{S.view=b.dataset.rv;save();renderAll()})});
 }
 function gearHtml(){
-  const m=slotMapOf(B),doll=(S.gearView||"list")==="doll";
+  const raw=slotMapOf(B),doll=(S.gearView||"list")==="doll";
+  // weapon set II: the swap weapons take the weapon slots (like pressing X in game)
+  const hasSwap=!!(raw["Weapon 1 Swap"]||raw["Weapon 2 Swap"]),ws=hasSwap&&S.weaponSet===2?2:1;
+  const m={...raw};if(ws===2){m["Weapon 1"]=raw["Weapon 1 Swap"]||null;m["Weapon 2"]=raw["Weapon 2 Swap"]||null}
+  const slotOf=s=>ws===2&&/^Weapon [12]$/.test(s)?s+" Swap":s;
   const sp=currentSpec(B),jw=sp?sp.jewels.map((id,i)=>[`Tree jewel ${i+1}`,B.items[id]]).filter(x=>x[1]):[];
   const selC=it=>it&&INSP.kind==="item"&&INSP.id===it.id?" sel":"";
-  const rowH=(slot,ic,it)=>it?`<button class="gslot ${it.rarity||""}${selC(it)}" data-insp="${esc(it.id)}" data-slot="${esc(slot)}">${artHtml(it,ic)}<span class="gtxt"><span class="gnm">${esc(it.name||it.base)}</span>${it.base&&it.base!==it.name?`<span class="gbase">${esc(it.base)}</span>`:""}</span><span class="gsl">${linksOf(it)>=4?`<span class="lbadge">${linksOf(it)}L</span>`:""}${esc(slot)}</span></button>`
+  const rowH=(slot,ic,it)=>it?`<button class="gslot ${it.rarity||""}${selC(it)}" data-insp="${esc(it.id)}" data-slot="${esc(slotOf(slot))}">${artHtml(it,ic)}<span class="gtxt"><span class="gnm">${esc(it.name||it.base)}</span>${it.base&&it.base!==it.name?`<span class="gbase">${esc(it.base)}</span>`:""}</span><span class="gsl">${linksOf(it)>=4?`<span class="lbadge">${linksOf(it)}L</span>`:""}${esc(slot)}</span></button>`
     :`<div class="gslot empty">${artHtml(null,ic)}<span class="gtxt"><span class="gnm muted">Empty</span></span><span class="gsl">${esc(slot)}</span></div>`;
   const used=GEAR_SLOTS.filter(([s])=>m[s]||!/^Flask [45]$|^Weapon 2$/.test(s)||m["Weapon 2"]);
   const list=`<div class="gslots">${used.map(([s,ic])=>rowH(s,ic,m[s])).join("")}</div>${jw.length?`<h3 class="small muted" style="margin:6px 0 0">Jewels in the tree</h3><div class="gslots">${jw.map(([s,it])=>rowH(s,"jewel",it)).join("")}</div>`:""}`;
   const fit=(it,p,slot)=>{const a=itemArt(it);if(!a)return artHtml(it,"","dart");const k=Math.min(p[2]/a.w,p[3]/a.h);
     return `<span class="dbox" style="width:${a.w*k/p[2]*100}%;height:${a.h*k/p[3]*100}%"><img class="gart" src="${esc(a.url)}" data-ar="${a.w/a.h}" alt="">${socketsHtml(it,a.w,a.h,socketGems(B,slot,it))}</span>`};
-  const dollH=`<div class="doll">${GEAR_SLOTS.map(([s,ic])=>{const p=DOLL[s],it=m[s];return `<${it?"button":"div"} class="dcell ${it?it.rarity||"":"empty"}${selC(it)}" style="grid-column:${p[0]}/span ${p[2]};grid-row:${p[1]}/span ${p[3]}" ${it?`data-insp="${esc(it.id)}" data-slot="${esc(s)}" aria-label="${esc(s)}: ${esc(it.name||it.base)}${linksOf(it)>=2?` (${linksOf(it)}-link)`:""}"`:`aria-label="${esc(s)}: empty"`}>${it?fit(it,p,s):artHtml(null,ic,"dart")}</${it?"button":"div"}>`}).join("")}</div>
+  const dollH=`<div class="doll">${GEAR_SLOTS.map(([s,ic])=>{const p=DOLL[s],it=m[s];return `<${it?"button":"div"} class="dcell ${it?it.rarity||"":"empty"}${selC(it)}" style="grid-column:${p[0]}/span ${p[2]};grid-row:${p[1]}/span ${p[3]}" ${it?`data-insp="${esc(it.id)}" data-slot="${esc(slotOf(s))}" aria-label="${esc(s)}: ${esc(it.name||it.base)}${linksOf(it)>=2?` (${linksOf(it)}-link)`:""}"`:`aria-label="${esc(s)}: empty"`}>${it?fit(it,p,slotOf(s)):artHtml(null,ic,"dart")}</${it?"button":"div"}>`}).join("")}</div>
     ${jw.length?`<div class="row" style="justify-content:center;gap:6px;margin-top:8px">${jw.map(([s,it])=>`<button class="dcell jw ${it.rarity||""}${selC(it)}" data-insp="${esc(it.id)}" data-slot="${esc(s)}" title="${esc(s)}: ${esc(it.name)}">${artHtml(it,"jewel","dart")}</button>`).join("")}</div>`:""}`;
-  return `<div class="row" style="justify-content:space-between"><h2>Gear</h2><div class="seg" role="group" aria-label="Gear view"><button aria-pressed="${!doll}" data-gv="list">List</button><button aria-pressed="${doll}" data-gv="doll">Paper doll</button></div></div>${Object.keys(m).length||jw.length?(doll?dollH:list):'<p class="muted" style="margin:0">No items in this export.</p>'}`;
+  const wsSeg=hasSwap?`<div class="seg wset" role="group" aria-label="Weapon set"><button aria-pressed="${ws===1}" data-ws="1" title="Weapon set I">I</button><button aria-pressed="${ws===2}" data-ws="2" title="Weapon set II (swap)">II</button></div>`:"";
+  return `<div class="row" style="justify-content:space-between"><h2>Gear</h2><div class="row" style="gap:8px">${wsSeg}<div class="seg" role="group" aria-label="Gear view"><button aria-pressed="${!doll}" data-gv="list">List</button><button aria-pressed="${doll}" data-gv="doll">Paper doll</button></div></div></div>${Object.keys(m).length||jw.length?(doll?dollH:list):'<p class="muted" style="margin:0">No items in this export.</p>'}`;
 }
 function histHtml(){
   const slot=B===C&&C!==G?"current":"goal",h=store.get("hist."+slot,[]);
@@ -165,9 +170,9 @@ function renderInsp(){
       <div class="row" style="gap:6px"><button class="btn primary small" data-ia="craft">Plan a craft for this slot</button><button class="btn ghost small" data-ia="upgrade">Find an upgrade</button><button class="btn ghost small" data-ia="close">Close</button></div>
       <p class="small muted" style="margin:0">${esc(INSP.slot||"")}</p>`;
   } else if(INSP.kind==="gem"){const [gi,ji]=String(INSP.id).split(":").map(Number),g=currentSkills(B)[gi],gem=g&&g.gems[ji];
-    if(gem)body=`<div class="insp-title">${esc(gem.name)}</div><div class="row" style="gap:6px"><span class="pill">Level ${gem.level}</span><span class="pill">Quality ${gem.quality}%</span>${gem.enabled?"":'<span class="pill warn">disabled</span>'}${/Support/i.test(gem.name)||gem.support?'<span class="pill">Support</span>':""}</div>
-      <p class="small" style="margin:0">In <b>${esc(g.label||g.slot||"a skill group")}</b>${g.slot&&g.label?` · ${esc(g.slot)}`:""}, linked with ${g.gems.filter((x,k)=>k!==ji).map(x=>esc(x.name)).join(", ")||"nothing else"}.</p>
-      <div class="row" style="gap:6px"><a class="btn ghost small" href="https://www.poewiki.net/wiki/${encodeURIComponent(gem.name.replace(/ /g,"_"))}" target="_blank" rel="noopener">Open on the wiki</a><button class="btn ghost small" data-ia="close">Close</button></div>`}
+    if(gem){const ga=gemArt(gem.name);body=`${ga&&ga.url?`<div class="insp-art"><span class="gembig"><img src="${esc(ga.url)}" alt=""></span></div>`:""}<div class="itip">${gemTipHtml(gem,g)}</div>
+      <p class="small" style="margin:0">Linked with ${g.gems.filter((x,k)=>k!==ji).map(x=>esc(x.name)).join(", ")||"nothing else"}.</p>
+      <div class="row" style="gap:6px"><a class="btn ghost small" href="https://www.poewiki.net/wiki/${encodeURIComponent(gem.name.replace(/ /g,"_"))}" target="_blank" rel="noopener">Open on the wiki</a><button class="btn ghost small" data-ia="close">Close</button></div>`}}
   if(!body){const sp=currentSpec(B);
     body=`<p class="small muted" style="margin:0">Click an item or gem to see it here.</p>
       <h4 class="insp-h">This build</h4>
@@ -183,8 +188,28 @@ function renderInsp(){
 }
 const inspTabs=()=>`<div class="seg insp-tabs" role="tablist" aria-label="Details panel"><button role="tab" aria-selected="${INSP.tab!=="history"}" aria-pressed="${INSP.tab!=="history"}" data-it="details">Details</button><button role="tab" aria-selected="${INSP.tab==="history"}" aria-pressed="${INSP.tab==="history"}" data-it="history">History</button></div>`;
 function bindInspTabs(el){el.querySelectorAll("[data-it]").forEach(b=>b.onclick=()=>{INSP.tab=b.dataset.it;renderInsp()})}
+/* where the damage comes from (Path of Building's numbers, as exported) */
+function damageHtml(b){
+  const st=b.stats||{},n=k=>st[k]==null||isNaN(st[k])?null:+st[k];
+  const pct=v=>v==null?null:(Math.round(v*10)/10)+"%",num=v=>v==null?null:fmt(v),sec=v=>v==null?null:(Math.round(v*100)/100)+"/s";
+  const groups=[
+    ["Hit",[["Average hit",num(n("AverageHit"))],["Average damage",num(n("AverageDamage"))],["Uses per second",sec(n("Speed"))],["Hit chance",pct(n("HitChance"))],["Crit chance",pct(n("CritChance"))],["Crit multiplier",n("CritMultiplier")==null?null:Math.round(n("CritMultiplier")*100)+"%"],["Hit DPS",num(n("TotalDPS"))]]],
+    ["Damage over time",[["Bleed",num(n("BleedDPS"))],["Ignite",num(n("IgniteDPS"))],["Poison",num(n("PoisonDPS"))],["Other damage over time",num(n("TotalDot"))],["Impale",num(n("ImpaleDPS"))]]],
+    ["Totals",[["Combined DPS",num(n("CombinedDPS"))],["With culling",num(n("CullingDPS"))]]],
+    ["Cost",[["Mana per use",num(n("ManaCost"))],["Mana per second",num(n("ManaPerSecondCost"))],["Life per use",num(n("LifeCost"))]]],
+    ["Recovery",[["Life regen",num(n("LifeRegenRecovery"))],["Life leech",num(n("LifeLeechGainRate"))],["Mana regen",num(n("ManaRegenRecovery"))],["Energy shield regen",num(n("EnergyShieldRegenRecovery"))],["Energy shield recharge",num(n("EnergyShieldRecharge"))]]],
+  ].map(([t,rows])=>[t,rows.filter(r=>r[1]!=null&&r[1]!=="0")]).filter(g=>g[1].length);
+  // the share of each damage source, as a bar
+  const parts=[["Hit",n("TotalDPS"),"#d8b25a"],["Bleed",n("BleedDPS"),"#c0392b"],["Ignite",n("IgniteDPS"),"#e67e22"],["Poison",n("PoisonDPS"),"#58a55c"],["Impale",n("ImpaleDPS"),"#9aa0a6"],["Other",n("TotalDot"),"#8e6fd1"]].filter(p=>p[1]>0);
+  const tot=parts.reduce((a,p)=>a+p[1],0);
+  const bar=parts.length>1?`<div class="dbar" role="img" aria-label="${parts.map(p=>`${p[0]} ${Math.round(p[1]/tot*100)}%`).join(", ")}">${parts.map(p=>`<span style="flex:${p[1]};background:${p[2]}" title="${p[0]}: ${fmt(p[1])} (${Math.round(p[1]/tot*100)}%)"></span>`).join("")}</div><div class="dleg">${parts.map(p=>`<span><i style="background:${p[2]}"></i>${p[0]} ${Math.round(p[1]/tot*100)}%</span>`).join("")}</div>`:"";
+  const thin=groups.length<=1&&groups.every(g=>g[0]!=="Hit");
+  return `<h2>Damage breakdown</h2>${bar}${groups.length?`<div class="dgrid">${groups.map(([t,rows])=>`<div><h4 class="insp-h" style="margin:0 0 4px">${t}</h4>${rows.map(([k,v])=>`<div class="rrow"><span>${k}</span><span class="v num">${v}</span></div>`).join("")}</div>`).join("")}</div>`:""}
+    ${thin?`<p class="note" style="margin:0">This export only has the headline numbers. ${typeof DESK!=="undefined"&&DESK&&DESK.pobStats?"Recalculate with Path of Building (Build tools) for the full breakdown.":"A fresh export from Path of Building includes the full breakdown."}</p>`:""}`;
+}
 function renderBuild(){
   const sp=currentSpec(B);
+  {const el=$("buildDamage");if(el)el.innerHTML=damageHtml(B)}
   $("buildSummary").innerHTML=`${ascBgHtml(B)}
     <div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">${esc(B.ascend||B.className)} <span class="muted small">Level ${B.level} · ${esc(T.main)}</span></h2>
     ${sp?`<span class="small muted">${sp.nodes} passives · tree ${esc(sp.version.replace("_","."))}</span>`:""}</div>
@@ -196,11 +221,12 @@ function renderBuild(){
   const sk=currentSkills(B);
   $("buildSkills").innerHTML=`<h2>Skills & links</h2>`+(sk.length?`<div class="sgrid">${sk.map((s,gi)=>s.gems.length?`
     <div class="sg ${gi===B.mainSocketGroup-1?"main":""}"><h4>${esc(s.label||s.slot||"Group "+(gi+1))}${s.slot&&s.label?` · ${esc(s.slot)}`:""}${!s.enabled?" · disabled":""}</h4>
-    ${s.gems.map((g,ji)=>{const ga=gemArt(g.name);return `<button class="gem gc-${ga?ga.col:"w"}${INSP.kind==="gem"&&INSP.id===gi+":"+ji?" sel":""}" data-gem="${gi}:${ji}"><span class="gimg">${ga&&ga.url?`<img class="gart" src="${esc(ga.url)}" alt="" loading="lazy">`:""}<span class="gdot"${ga&&ga.url?" hidden":""}></span></span><span class="gname${g.enabled?"":" muted"}">${esc(g.name)}</span><span class="muted num small">${g.level}/${g.quality}</span></button>`}).join("")}</div>`:"").join("")}</div>`:'<p class="muted">No skills in this export.</p>');
+    ${s.gems.map((g,ji)=>{const ga=gemArt(g.name);return `<button class="gem gc-${ga?ga.col:"w"}${INSP.kind==="gem"&&INSP.id===gi+":"+ji?" sel":""}" data-gem="${gi}:${ji}" data-gemtip="${gi}:${ji}"><span class="gimg">${ga&&ga.url?`<img class="gart" src="${esc(ga.url)}" alt="" loading="lazy">`:""}<span class="gdot"${ga&&ga.url?" hidden":""}></span></span><span class="gname${g.enabled?"":" muted"}">${esc(g.name)}</span><span class="muted num small">${g.level}/${g.quality}</span></button>`}).join("")}</div>`:"").join("")}</div>`:'<p class="muted">No skills in this export.</p>');
   bindArt($("buildSkills"));if(!window.ITEMART)itemArt({});
   $("buildGear").innerHTML=gearHtml();bindArt($("buildGear"));
   $("buildNotes").innerHTML=`<h2>Guide notes</h2>${B.notes?`<div style="white-space:pre-wrap;max-height:320px;overflow:auto" class="small">${esc(B.notes)}</div>`:'<p class="muted" style="margin:0">This build has no notes. Guide authors often put leveling steps and gear priorities here.</p>'}`;
   document.querySelectorAll("#buildGear [data-gv]").forEach(b=>b.onclick=()=>{S.gearView=b.dataset.gv;save();renderBuild()});
+  document.querySelectorAll("#buildGear [data-ws]").forEach(b=>b.onclick=()=>{S.weaponSet=+b.dataset.ws;save();renderBuild()});
   document.querySelectorAll("#buildGear [data-insp]").forEach(b=>b.onclick=()=>{INSP.tab="details";INSP.kind="item";INSP.id=b.dataset.insp;INSP.slot=b.dataset.slot;renderBuild();if(innerWidth<1180){const e=$("inspBuild");if(e)e.scrollIntoView({behavior:"smooth",block:"nearest"})}});
   document.querySelectorAll("#buildSkills [data-gem]").forEach(b=>b.onclick=()=>{INSP.tab="details";INSP.kind="gem";INSP.id=b.dataset.gem;renderBuild()});
   const tgt=B;

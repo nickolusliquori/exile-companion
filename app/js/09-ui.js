@@ -110,6 +110,7 @@ const HELP={
   deskHistory:"Your finished trades and profit. Whisper trades are logged when the game says Trade accepted after the buyer joins you (or after you visit a seller); PoE 1 stash snapshots add sales too. Export as CSV.",
   deskWatch:"Re-runs up to 5 trade searches every few minutes and alerts you when new listings appear. It uses the normal trade search within GGG's rate limits; no sign-in needed.",
   deskAlerts:"Get a notification when an item drops to your target price.",
+  buildDamage:"Where your damage comes from, from Path of Building: hit, speed, crit, damage over time, costs and recovery. Shows what your export includes.",
   deskPush:"Sends trade requests (and anything else you tick) to your own Discord channel or your phone while you're away from the game.",
   deskMarket:"What's climbing and falling in price in your league, from poe.ninja.",
   deskCheats:"Your own reference images (Betrayal board, Lab layout) shown over the game with a hotkey.",
@@ -399,7 +400,7 @@ const CARD_ICONS={acctRecipe:"coins",ttSaved:"save",mediaNow:"bell",mediaPlayer:
   craftGearList:"sword",craftPlan:"hammer",craftProfit:"coins",craftCalc:"calc",craftRef:"news",
   sessTimer:"hourglass",sessGameLog:"news",sessAdd:"list",sessProfit:"coins",sessRecap:"clock",sessLog:"list",
   acctChar:"user",acctNet:"chest",acctFinds:"search",acctCx:"chart",acctSales:"trade",
-  deskLog:"news",deskOverlay:"monitor",deskPrice:"coins",deskTrades:"trade",deskAlerts:"bell",deskPush:"bell",deskMarket:"chart",deskHistory:"chart",deskWatch:"bell",deskCheats:"image",deskNews:"news",deskRules:"scale",
+  deskLog:"news",deskOverlay:"monitor",deskPrice:"coins",deskTrades:"trade",deskAlerts:"bell",buildDamage:"chart",deskPush:"bell",deskMarket:"chart",deskHistory:"chart",deskWatch:"bell",deskCheats:"image",deskNews:"news",deskRules:"scale",
   setGeneral:"gear",setHotkeys:"key",acctConn:"user",deskDiscord:"chat",deskUpdates:"refresh",deskBackup:"save",sessSync:"phone",deskStream:"video"};
 function ensureCardIcons(){
   for(const id in CARD_ICONS){const el=document.getElementById(id);if(!el||!el.firstElementChild)continue;const h=el.querySelector("h2");if(!h||h.querySelector(".ico-h"))continue;h.insertAdjacentHTML("afterbegin",svgIcon(CARD_ICONS[id],"ico-h"))}
@@ -411,7 +412,7 @@ const tipEl=document.createElement("div");tipEl.id="itemTip";tipEl.setAttribute(
 function itemTipHtml(it){
   const r=(it.rarity||"NORMAL").toUpperCase();
   const mod=m=>`<div class="tm ${m.crafted?"crafted":m.fractured?"fractured":""}">${esc(m.text)}</div>`;
-  const flags=(it.flags||[]).filter(f=>!/^(Corrupted|Mirrored|Twice Corrupted)$/i.test(f));
+  const flags=(it.flags||[]).filter(f=>!/^(Corrupted|Mirrored|Twice Corrupted|Shaper|Elder|Crusader|Hunter|Redeemer|Warlord|Searing Exarch|Eater of Worlds|Synthesised|Fractured)$/i.test(f));
   const bad=(it.flags||[]).filter(f=>/^(Corrupted|Mirrored|Twice Corrupted)$/i.test(f));
   const sections=[];
   const props=[];if(it.ilvl)props.push(`<div class="tp">Item Level: <b>${it.ilvl}</b></div>`);if(flags.length)props.push(`<div class="tp">${flags.map(esc).join(" · ")}</div>`);
@@ -420,17 +421,47 @@ function itemTipHtml(it){
   if(it.mods&&it.mods.length)sections.push(it.mods.map(mod).join(""));
   if(bad.length)sections.push(bad.map(f=>`<div class="tm corrupt">${esc(f)}</div>`).join(""));
   const two=(r==="RARE"||r==="UNIQUE")&&it.base&&it.base!==it.name;
-  return `<div class="th ${r}"><div>${esc(it.name||it.base||"Item")}</div>${two?`<div>${esc(it.base)}</div>`:""}</div><div class="tb ${r}">${sections.length?sections.join('<div class="tsep"></div>'):'<div class="tp">No mods</div>'}</div>`;
+  const inf=(it.flags||[]).filter(f=>/^(Shaper|Elder|Crusader|Hunter|Redeemer|Warlord|Searing Exarch|Eater of Worlds|Synthesised|Fractured)$/i.test(f));
+  if(it.radius)sections.unshift(`<div class="tp">Radius: <b>${esc(it.radius)}</b></div>`);
+  return `<div class="th ${r}"><div>${esc(it.name||it.base||"Item")}</div>${two?`<div>${esc(it.base)}</div>`:""}${inf.length?`<div class="tinf">${inf.map(f=>`<span class="inf inf-${f.toLowerCase().replace(/\s+/g,"-")}">${esc(f)}</span>`).join("")}</div>`:""}</div><div class="tb ${r}">${sections.length?sections.join('<div class="tsep"></div>'):'<div class="tp">No mods</div>'}</div>`;
+}
+/* a gem's tooltip, like the game's: teal frame, tags, level and quality, description, what it does */
+let GEMTIPS_P=null;
+function gemTipHtml(gem,group){
+  const T=window.GEMTIPS&&GEMTIPS[typeof isP2==="function"&&isP2()?"poe2":"poe1"];
+  if(!T&&!GEMTIPS_P&&typeof loadScriptOnce==="function")GEMTIPS_P=loadScriptOnce("gemtips.js","GEMTIPS").then(()=>{tipFor=null;if(typeof renderInsp==="function")renderInsp()}).catch(()=>{});
+  const g=T&&(T[gem.name]||T[String(gem.name).replace(/ Support$/,"")]),sup=/Support/i.test(gem.name)||(g&&/Support/.test(g[0]))||gem.support;
+  const props=[];if(g&&g[0])props.push(`<div class="tp">${esc(g[0])}</div>`);
+  props.push(`<div class="tp">Level: <b>${gem.level||1}</b>${gem.quality?` · Quality: <b>+${gem.quality}%</b>`:""}</div>`);
+  if(g&&g[3])props.push(`<div class="tp">Cast Time: <b>${(g[3]/1000).toFixed(2)} sec</b></div>`);
+  const sec=[props.join("")];
+  if(g&&g[1])sec.push(`<div class="tdesc">${esc(g[1])}</div>`);
+  if(g&&g[2]&&g[2].length)sec.push(g[2].map(l=>`<div class="tm">${esc(l)}</div>`).join(""));
+  if(group)sec.push(`<div class="tp tstate">${gem.enabled===false?"Disabled · ":""}In ${esc(group.label||group.slot||"a skill group")}${group.slot&&group.label?` (${esc(group.slot)})`:""}</div>`);
+  return `<div class="th GEM"><div>${esc(gem.name)}</div>${sup?"<div>Support</div>":""}</div><div class="tb GEM">${sec.join('<div class="tsep"></div>')}</div>`;
+}
+/* a passive's tooltip, like the tree's: notables in gold, keystones larger */
+function passiveTipHtml(n,stateLab,stateCol,extra){
+  const k={s:"PASSIVE",n:"NOTABLE",k:"KEYSTONE",m:"MASTERY",j:"JEWEL",c:"PASSIVE"}[n[3]]||"PASSIVE";
+  const kindName={s:"Passive",n:"Notable",k:"Keystone",m:"Mastery",j:"Jewel Socket",c:"Class Start"}[n[3]]||"";
+  const lines=n[5]?stripTags(n[5]).split("\n").filter(Boolean):[];
+  const sec=[];if(lines.length)sec.push(lines.map(l=>`<div class="tm">${esc(l)}</div>`).join(""));
+  if(extra)sec.push(extra);
+  if(stateLab)sec.push(`<div class="tstate" style="color:${stateCol}">${esc(stateLab)}</div>`);
+  return `<div class="ptip"><div class="th ${k}"><div>${esc(n[4]||kindName)}</div></div><div class="tb ${k}">${sec.length?sec.join('<div class="tsep"></div>'):`<div class="tp">${kindName}</div>`}</div></div>`;
 }
 function tipItemFor(el){const b=el.dataset.tipb==="c"?C:G;return b&&b.items?b.items[el.dataset.item]:null}
 function placeTip(x,y){const z=ZF(),R=tipEl.getBoundingClientRect(),r={width:R.width/z,height:R.height/z},W=innerWidth/z,H=innerHeight/z,pad=14;x/=z;y/=z;let L=x+pad,T=y+pad;if(L+r.width>W-8)L=Math.max(8,x-r.width-pad);if(T+r.height>H-8)T=Math.max(8,H-r.height-8);tipEl.style.left=L+"px";tipEl.style.top=T+"px"}
 let tipFor=null;
-function showTip(el,x,y){const it=tipItemFor(el);if(!it){hideTip();return}if(tipFor!==el){tipEl.innerHTML=itemTipHtml(it);tipFor=el}tipEl.hidden=false;placeTip(x,y)}
+function showTip(el,x,y){
+  if(el.dataset.gemtip){const [gi,ji]=el.dataset.gemtip.split(":").map(Number),g=currentSkills(B)[gi],gem=g&&g.gems[ji];if(!gem){hideTip();return}
+    if(tipFor!==el||!tipEl.innerHTML){tipEl.innerHTML=gemTipHtml(gem,g);tipFor=el}tipEl.hidden=false;placeTip(x,y);return}
+  const it=tipItemFor(el);if(!it){hideTip();return}if(tipFor!==el){tipEl.innerHTML=itemTipHtml(it);tipFor=el}tipEl.hidden=false;placeTip(x,y)}
 function hideTip(){tipEl.hidden=true;tipFor=null}
 setInterval(()=>{if(tipFor&&(!tipFor.isConnected||!tipFor.offsetParent))hideTip()},400);
 if(matchMedia("(hover:hover)").matches){
-  document.addEventListener("mousemove",e=>{const el=e.target.closest&&e.target.closest("[data-item][data-tipb]");if(el)showTip(el,e.clientX,e.clientY);else if(!tipEl.hidden)hideTip()},{passive:true});
-  document.addEventListener("focusin",e=>{const el=e.target.closest&&e.target.closest("[data-item][data-tipb]");if(el){const r=el.getBoundingClientRect();showTip(el,r.right,r.top)}});
+  document.addEventListener("mousemove",e=>{const el=e.target.closest&&e.target.closest("[data-item][data-tipb],[data-gemtip]");if(el)showTip(el,e.clientX,e.clientY);else if(!tipEl.hidden)hideTip()},{passive:true});
+  document.addEventListener("focusin",e=>{const el=e.target.closest&&e.target.closest("[data-item][data-tipb],[data-gemtip]");if(el){const r=el.getBoundingClientRect();showTip(el,r.right,r.top)}});
   document.addEventListener("focusout",hideTip);
   addEventListener("scroll",hideTip,{passive:true});
   document.addEventListener("keydown",e=>{if(e.key==="Escape")hideTip()});

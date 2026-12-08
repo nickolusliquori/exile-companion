@@ -36,7 +36,7 @@ TD2="$(git -C "$W/pob2" ls-tree -d --name-only HEAD src/TreeData/ | sed 's#.*/##
 git -C "$W/pob2" sparse-checkout set --no-cone "/src/TreeData/$TD2/tree.json"
 
 echo "Regenerating (trees $SV / $AV, RePoE $RV, PoB $PV)"
-FILES="app/treedata.js app/atlasdata.js app/classart.js app/craftdata.js app/mapmods.js app/timelessdata.js app/clusterdata.js app/itemart.js app/poe2ids.js"
+FILES="app/treedata.js app/atlasdata.js app/ascdata.js app/classart.js app/craftdata.js app/mapmods.js app/timelessdata.js app/clusterdata.js app/itemart.js app/gemtips.js app/poe2ids.js"
 B="$W/before"; mkdir -p "$B"; for f in $FILES; do cp "$f" "$B/$(basename "$f")"; done
 python3 scripts/trees.py "$W/skill" "$W/atlas" "$SV" "$AV"
 python3 scripts/craftdata.py "$W/repoe/data" "$RV"
@@ -44,6 +44,7 @@ python3 scripts/mapmods.py "$W/repoe/data" "$RV"
 python3 scripts/clusters.py "$W/pob" "$PV"
 python3 scripts/timeless.py "$W/pob" "$PV"
 python3 scripts/itemart.py "$W/repoe/data" "$W/repoe2/data" "$RV / $RV2"
+python3 scripts/gemtips.py "$W/repoe/data" "$W/repoe2/data" "$RV / $RV2"
 python3 scripts/poe2ids.py "$W/repoe2/data" "$W/pob2/src/TreeData/$TD2/tree.json" "$RV2 / $TD2"
 python3 scripts/keep-if-same.py "$B" $FILES
 

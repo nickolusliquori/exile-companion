@@ -51,7 +51,57 @@ def build(D):
     if cs: out["classStarts"] = cs
     art = build_art(D, keep, idx)
     if art: out["art"] = art
+    asc = build_asc(D, pos)
+    if asc: out["_asc"] = asc   # written to its own file (app/ascdata.js), not into the tree data
     return out
+
+# Each ascendancy drawn like the game's ascendancy panel: its nodes relative to its start node (the centre of its
+# circle art), the edges (arcs where GGG draws arcs), and GGG's sprites for the art, frames and icons at one zoom.
+def build_asc(D, pos):
+    S = D.get("sprites") or {}; z = "0.3835"
+    sheet = (S.get("ascendancy") or {}).get(z)
+    if not sheet: return None
+    R = D["constants"]["orbitRadii"]
+    by = {}
+    for k, v in D["nodes"].items():
+        if v.get("ascendancyName") and "group" in v and not v.get("isMultipleChoiceOption"): by.setdefault(v["ascendancyName"], []).append((k, v))
+    icons, ix = [], {}
+    def ico(p):
+        if p not in ix: ix[p] = len(icons); icons.append(p)
+        return ix[p]
+    out = {}
+    for name, nodes in by.items():
+        start = next((v for k, v in nodes if v.get("isAscendancyStart")), None)
+        if not start: continue
+        sx, sy = pos(start); idx = {}; arr = []
+        for k, v in nodes:
+            x, y = pos(v); idx[k] = len(arr)
+            t = "start" if v.get("isAscendancyStart") else ("n" if v.get("isNotable") else "s")
+            arr.append([int(k), x - sx, y - sy, t, v.get("name", ""), "\n".join(v.get("stats", [])), ico(v.get("icon", "")) if v.get("icon") else -1])
+        edges = set()
+        for k, v in nodes:
+            for o in v.get("out", []):
+                if o not in idx: continue
+                w = D["nodes"][o]
+                if v["group"] == w["group"] and v.get("orbit", 0) == w.get("orbit", 0) and v.get("orbit", 0) > 0:
+                    g = D["groups"][str(v["group"])]
+                    a, b = sorted((idx[k], idx[o])); edges.add((a, b, round(g["x"] - sx), round(g["y"] - sy), R[v.get("orbit", 0)]))
+                else:
+                    a, b = sorted((idx[k], idx[o])); edges.add((a, b))
+        key = "Classes" + name.replace(" ", "")
+        art = sheet["coords"].get(key)
+        out[name] = {"nodes": arr, "edges": [list(e) for e in sorted(edges)], "art": [art["x"], art["y"], art["w"], art["h"]] if art else None}
+    if not out: return None
+    def lv(k):
+        l = (S.get(k) or {}).get(z)
+        return [l["filename"], l["w"], l["h"]] if l else None
+    coords = {}
+    for k in ("normalActive", "normalInactive", "notableActive", "notableInactive"):
+        l = (S.get(k) or {}).get(z)
+        if l: coords[k] = {str(ix[p]): [c["x"], c["y"], c["w"], c["h"]] for p, c in l["coords"].items() if p in ix}
+    frames = {k: [c["x"], c["y"], c["w"], c["h"]] for k, c in sheet["coords"].items() if k.startswith("Ascendancy")}
+    return {"z": float(z), "sheet": [sheet["filename"], sheet["w"], sheet["h"]], "frames": frames,
+            "iconSheets": {k: lv(k) for k in coords}, "icons": coords, "asc": out}
 
 # GGG ships sprite sheets with each tree release (hosted on web.poecdn.com) for tools to draw the tree like the game.
 # Two of the five zoom levels are kept: a small one for the overview and a sharp one for close up.
@@ -160,6 +210,10 @@ if __name__ == "__main__":
         pass
     atlas_categories(a, AD, prev)
     s["v"] = sv; a["v"] = av
+    asc = s.pop("_asc", None); a.pop("_asc", None)
+    if asc:
+        asc["v"] = sv
+        write(os.path.join(app, "ascdata.js"), "ASCTREE", f"skilltree-export ({sv})", asc)
     write(os.path.join(app, "treedata.js"), "SKILLTREE", f"skilltree-export ({sv})", s)
     write_classart(os.path.join(app, "classart.js"), json.load(open(os.path.join(skill, "data.json"), encoding="utf-8")), sv)
     write(os.path.join(app, "atlasdata.js"), "ATLASTREE", f"atlastree-export ({av})", a)

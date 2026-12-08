@@ -443,6 +443,42 @@ function tvDrawArt(ctx,d,st,w,h){
   });
   return drawn;
 }
+/* node power: how much each reachable notable or keystone would add (Path of Building, desktop) */
+async function loadPower(){
+  if(TV.powerBusy)return;TV.powerBusy=true;TV.powerErr=null;renderTrees();
+  try{const r=await DESK.pobPower();
+    if(r&&r.ok){const m={};(r.nodes||[]).forEach(n=>m[n.id]=n);TV.power={now:r.now,nodes:m,tried:r.tried};TV.powerM=TV.powerM||"dps"}
+    else TV.powerErr=r&&(r.off?"Path of Building is turned off in Settings.":r.unavailable||r.missing?"Set up Path of Building in Build tools first.":r.error)||"Couldn't calculate."}
+  catch(e){TV.powerErr=e.message}
+  TV.powerBusy=false;renderTrees();
+}
+function powerGain(p){if(!TV.power||!p)return null;const m=TV.powerM||"dps",now=TV.power.now&&TV.power.now[m];if(!now)return null;return (p[m]-now)/now*100}
+function powerTop(n){if(!TV.power)return [];return Object.values(TV.power.nodes).map(p=>({p,g:powerGain(p)})).filter(x=>x.g>0.05).sort((a,b)=>b.g/b.p.dist-a.g/a.p.dist).slice(0,n)}
+function tvDrawPower(ctx,d){
+  if(!TV.power)return;const top=powerTop(400),max=Math.max(0.1,...top.map(x=>x.g));
+  top.forEach(({p,g},k)=>{const i=d.nodes.findIndex(n=>n[0]===p.id);if(i<0)return;const n=d.nodes[i],x=n[1]*TV.scale+TV.ox,y=n[2]*TV.scale+TV.oy;
+    const t=Math.sqrt(g/max),r=Math.max(5,((TV_R[n[3]]||TV_R.s)[0]+30)*TV.scale*2.4);
+    const gr=ctx.createRadialGradient(x,y,r*.3,x,y,r);gr.addColorStop(0,`rgba(255,${Math.round(200-150*t)},40,${.25+.5*t})`);gr.addColorStop(1,"rgba(255,120,40,0)");
+    ctx.fillStyle=gr;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    if(k<12&&TV.scale>0.12){ctx.fillStyle="#ffd38a";ctx.font="bold 12px "+getComputedStyle(document.body).fontFamily;ctx.textAlign="center";ctx.fillText(`+${g.toFixed(g<10?1:0)}%`,x,y+r*.55+12)}
+  });
+}
+/* jewels in their tree sockets: the jewel's picture, and the ring the game draws for its radius */
+const JEWEL_R={small:800,medium:1200,large:1500,"very large":1800,massive:2880};
+function tvJewels(d){
+  const b=TV.mode==="current"&&C&&C!==G?C:G;if(!b)return [];
+  const sp=b===G?(G.specs[(TV.stage||G.activeSpec||1)-1]||G.specs[0]):currentSpec(b);if(!sp||!sp.sockets)return [];
+  return sp.sockets.map(s=>{const it=b.items[s.itemId],i=d.nodes.findIndex(n=>n[0]===+s.node);return it&&i>=0?{i,it}:null}).filter(Boolean);
+}
+function tvDrawJewels(ctx,d,jw,art){
+  jw.forEach(({i,it})=>{const n=d.nodes[i],x=n[1]*TV.scale+TV.ox,y=n[2]*TV.scale+TV.oy;
+    const r=JEWEL_R[String(it.radius||"").toLowerCase()];
+    if(r){ctx.save();ctx.strokeStyle="rgba(150,210,190,.55)";ctx.fillStyle="rgba(120,190,170,.05)";ctx.lineWidth=Math.max(1,TV.scale*8);ctx.setLineDash([Math.max(3,TV.scale*40),Math.max(3,TV.scale*30)]);ctx.beginPath();ctx.arc(x,y,r*TV.scale,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore()}
+    const a=typeof itemArt==="function"?itemArt(it):null;if(!a||TV.scale<.05)return;
+    const u=a.url;let im=TVART.img[u];if(!im){im=new Image();im.onload=()=>{TVART.ok[u]=1;tvDraw()};im.onerror=()=>{TVART.ok[u]=-1};im.src=u;TVART.img[u]=im}
+    if(TVART.ok[u]===1){const s=(art?62:44)*TV.scale*1.6;ctx.drawImage(im,x-s/2,y-s/2,s,s)}
+  });
+}
 function tvDraw(){
   cancelAnimationFrame(TV.raf);
   TV.raf=requestAnimationFrame(()=>{
@@ -454,7 +490,9 @@ function tvDraw(){
     const X=x=>x*TV.scale+TV.ox,Y=y=>y*TV.scale+TV.oy;
     const stratMech=TV.kind==="atlas"?STRAT_MECH[(STRATS.find(s=>s.id===S.strat)||{}).id]:null;
     const q=TV.search.trim().toLowerCase();
+    tvDrawPower(ctx,d);
     const art=tvArtOn(d)?tvDrawArt(ctx,d,st,w,h):null;
+    const jw=TV.kind==="skill"?tvJewels(d):[];
     // edges
     ctx.lineWidth=Math.max(1,TV.scale*6);
     if(!art)for(const [i,j,arc] of d.edges){
@@ -480,6 +518,7 @@ function tvDraw(){
       // names: everywhere on the plain tree; with the art (busy enough already) only keystones and what changes against the guide
       if((n[3]==="k"||n[3]==="n")&&TV.scale>0.09&&(!art||(TV.scale<0.3&&(n[3]==="k"||st[i]==="add"||st[i]==="remove"||TV.sel===i)))){ctx.fillStyle="#e8dfcf";ctx.font="11px "+getComputedStyle(document.body).fontFamily;ctx.textAlign="center";ctx.fillText(n[4],x,y-big-4)}
     });
+    tvDrawJewels(ctx,d,jw,art);
   });
 }
 function tvFit(){
@@ -505,7 +544,7 @@ function tvTip(i,px,py){
   const n=TV.data[TV.kind].nodes[i];const sets=tvSets();const s=tvState(n[0],sets);
   const lab=TV.kind==="skill"?{shared:TV.mode==="diff"?"You have it, and so does the guide":"Allocated",add:"In the guide: take it",remove:"Not in the guide: refund it",none:""}[s]:{shared:"Allocated",add:"In your plan",none:""}[s];
   const kindName={s:"Passive",n:"Notable",k:"Keystone",m:"Mastery",j:"Jewel socket",c:"Class start"}[n[3]]||"";
-  tip.innerHTML=`<b>${esc(n[4]||kindName)}</b> <span class="muted small">${kindName}${TV.kind==="atlas"&&n[8]&&n[8]!=="general"?" · "+esc(n[8]):""}</span>${n[5]?`<div class="small" style="white-space:pre-line">${esc(stripTags(n[5]))}</div>`:""}${lab?`<div class="small" style="color:${TV_COL[s]}">${lab}</div>`:""}`;
+  tip.innerHTML=passiveTipHtml(n,lab,TV_COL[s],TV.kind==="atlas"&&n[8]&&n[8]!=="general"?`<div class="tp">${esc(n[8])}</div>`:"");
   const z=ZF(),B=$("tvWrap").getBoundingClientRect(),box={width:B.width/z,height:B.height/z};tip.hidden=false;
   const tw=tip.offsetWidth,th=tip.offsetHeight;tip.style.left=Math.min(box.width-tw-4,Math.max(4,px+14))+"px";tip.style.top=Math.min(box.height-th-4,Math.max(4,py+14))+"px";
 }
@@ -546,7 +585,50 @@ function renderTvSel(){
   const sets=tvSets(),s=tvState(n[0],sets);
   const lab=TV.kind==="skill"?{shared:TV.mode==="diff"?"You have it, and so does the guide":"Allocated",add:"In the guide: take it",remove:"Not in the guide: refund it",none:"Not allocated"}[s]:{shared:"Allocated",add:"In your plan",none:"Not allocated"}[s];
   const kindName={s:"Passive",n:"Notable",k:"Keystone",m:"Mastery",j:"Jewel socket",c:"Class start"}[n[3]]||"";
-  el.innerHTML=`<div class="insp-title">${esc(n[4]||kindName)}</div><div class="row" style="gap:6px"><span class="pill">${kindName}</span><span class="pill ${s==="add"?"good":s==="remove"?"bad":s==="shared"?"gold":""}">${lab}</span></div>${n[5]?`<div class="small" style="white-space:pre-line">${esc(stripTags(n[5]))}</div>`:""}`;
+  el.innerHTML=passiveTipHtml(n,lab,TV_COL[s]||"var(--muted)");
+}
+/* your ascendancy, like the game's ascendancy panel: GGG's circle art, frames and icons (app/ascdata.js) */
+let ASC_P=null;const ASCV={hover:null};
+function ascName(){const b=TV.mode==="current"&&C?C:G;return b&&b.ascend&&b.ascend!=="None"?b.ascend:null}
+function renderAscPanel(){
+  const host=$("tvAsc");if(!host)return;const name=ascName();
+  if(TV.kind!=="skill"||!name){host.innerHTML="";return}
+  if(!window.ASCTREE){host.innerHTML=`<p class="small muted" style="margin:0">Loading your ascendancy…</p>`;if(!ASC_P)ASC_P=loadScriptOnce("ascdata.js","ASCTREE").then(renderAscPanel).catch(()=>{host.innerHTML=""});return}
+  const A=ASCTREE,a=A.asc[name];if(!a){host.innerHTML="";return}
+  host.innerHTML=`<h4 class="insp-h">${esc(name)}</h4><div class="ascwrap"><canvas id="ascCanvas" width="580" height="580" aria-label="${esc(name)} ascendancy passives"></canvas><div id="ascTip" hidden></div></div>`;
+  drawAsc();
+  const cv=$("ascCanvas"),tip=$("ascTip");
+  const at=e=>{const r=cv.getBoundingClientRect(),k=cv.width/r.width,x=(e.clientX-r.left)*k,y=(e.clientY-r.top)*k;const L=ascLayout();let best=null,bd=1e9;a.nodes.forEach((n,i)=>{const [px,py]=L.p(n);const d=Math.hypot(px-x,py-y);if(d<bd&&d<(n[3]==="n"?34:24))bd=d,best=i});return best};
+  cv.onmousemove=e=>{const i=at(e);if(i!==ASCV.hover){ASCV.hover=i;drawAsc()}if(i==null){tip.hidden=true;return}
+    const n=a.nodes[i],s=tvState(n[0],tvSets()),lab={shared:"Allocated",add:"In the guide: take it",remove:"Not in the guide: refund it",none:""}[s];
+    tip.innerHTML=passiveTipHtml([n[0],0,0,n[3]==="n"?"n":"s",n[4],n[5]],lab,TV_COL[s]);tip.hidden=false;
+    const r=cv.getBoundingClientRect(),wr=cv.parentElement.getBoundingClientRect();tip.style.left=Math.min(wr.width-tip.offsetWidth,Math.max(0,e.clientX-wr.left-tip.offsetWidth/2))+"px";tip.style.top=(e.clientY-wr.top+18)+"px"};
+  cv.onmouseleave=()=>{ASCV.hover=null;tip.hidden=true;drawAsc()};
+}
+function ascLayout(){const W=580,k=W/2/700;return {k,p:n=>[W/2+n[1]*k,W/2+n[2]*k]}}
+function ascImg(u){let im=TVART.img[u];if(!im){im=new Image();im.decoding="async";im.onload=()=>{TVART.ok[u]=1;drawAsc()};im.onerror=()=>{TVART.ok[u]=-1};im.src=u;TVART.img[u]=im}return TVART.ok[u]===1?im:null}
+function drawAsc(){
+  const cv=$("ascCanvas");if(!cv||!window.ASCTREE)return;const A=ASCTREE,a=A.asc[ascName()];if(!a)return;
+  const ctx=cv.getContext("2d"),W=cv.width,L=ascLayout(),k=L.k/A.z;ctx.clearRect(0,0,W,W);
+  const sh=ascImg(A.sheet[0]),sets=tvSets();
+  if(sh&&a.art){const [x,y,w,h]=a.art,s=w*k;ctx.drawImage(sh,x,y,w,h,W/2-s/2,W/2-s/2,s,s)}
+  else{ctx.fillStyle="#120e0a";ctx.beginPath();ctx.arc(W/2,W/2,W/2-4,0,Math.PI*2);ctx.fill()}
+  ctx.lineCap="round";
+  a.edges.forEach(e=>{const n1=a.nodes[e[0]],n2=a.nodes[e[1]],s1=tvState(n1[0],sets),s2=tvState(n2[0],sets),on=s1!=="none"&&s2!=="none";
+    ctx.strokeStyle=on?(s1===s2?TV_COL[s1]:TV_COL.shared):"rgba(70,60,45,.95)";ctx.lineWidth=on?6:4;ctx.beginPath();
+    const [x1,y1]=L.p(n1),[x2,y2]=L.p(n2);
+    if(e.length>2){const cx=W/2+e[2]*L.k,cy=W/2+e[3]*L.k,r=e[4]*L.k;const a1=Math.atan2(y1-cy,x1-cx),a2=Math.atan2(y2-cy,x2-cx);let da=a2-a1;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;ctx.arc(cx,cy,r,a1,a1+da,da<0)}
+    else{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2)}ctx.stroke()});
+  a.nodes.forEach((n,i)=>{const [x,y]=L.p(n),s=tvState(n[0],sets),lit=s==="shared"||s==="remove",big=n[3]==="n";
+    if(n[3]==="start"){if(sh){const f=A.frames.AscendancyMiddle;if(f){const w=f[2]*k;ctx.drawImage(sh,f[0],f[1],f[2],f[3],x-w/2,y-w/2,w,f[3]*k)}}return}
+    const key=(big?"notable":"normal")+(lit?"Active":"Inactive"),isrc=A.iconSheets[key],im=isrc&&ascImg(isrc[0]),c=A.icons[key]&&A.icons[key][n[6]];
+    if(im&&c){const w=c[2]*k;ctx.save();ctx.beginPath();ctx.arc(x,y,w/2*.92,0,Math.PI*2);ctx.clip();ctx.drawImage(im,c[0],c[1],c[2],c[3],x-w/2,y-w/2,w,c[3]*k);ctx.restore()}
+    else{ctx.fillStyle=lit?"#c9a45c":"#3a3226";ctx.beginPath();ctx.arc(x,y,big?16:11,0,Math.PI*2);ctx.fill()}
+    const fr=A.frames["AscendancyFrame"+(big?"Large":"Small")+(lit?"Allocated":"Normal")];
+    if(sh&&fr){const w=fr[2]*k;ctx.drawImage(sh,fr[0],fr[1],fr[2],fr[3],x-w/2,y-fr[3]*k/2,w,fr[3]*k)}
+    if(s==="add"||s==="remove"){ctx.strokeStyle=TV_COL[s];ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,y,(big?34:24),0,Math.PI*2);ctx.stroke()}
+    if(ASCV.hover===i){ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,(big?36:26),0,Math.PI*2);ctx.stroke()}
+  });
 }
 // Σ: add up what a set of allocated passives gives ("+12% to Fire Resistance" + "+10% to Fire Resistance" = +22%)
 function treeTotals(d,ids){
@@ -558,7 +640,7 @@ function treeTotals(d,ids){
       nums.forEach((v,i)=>e.vals[i]+=+v);e.n++;sums.set(key,e)})});
   return [...sums.values()].map(e=>{let i=0;const text=e.key.replace(/#/g,()=>{const v=e.vals[i++];return String(Math.round(v*10)/10)});return {text,n:e.n,num:e.vals.length>0}}).sort((a,b)=>b.n-a.n||a.text.localeCompare(b.text));
 }
-function renderTreeSide(){
+function renderTreeSide(){if(typeof drawAsc==="function")setTimeout(drawAsc,0);
   const el=$("tvSide");if(!el) return;const d=TV.data[TV.kind];
   if(TV.kind==="skill"){
     const sets=tvSets();const nm=id=>{const n=d&&d.nodes.find(x=>x[0]===id);return n?n[4]:null};
@@ -571,10 +653,13 @@ function renderTreeSide(){
       ${C&&C!==G?"":emptyBox("Import your current character (or sync it from your account) to see what's left to buy.",[["Import current character","importCurrent"]].concat(DESK?[["Sync from account","syncChar"]]:[]))}
       ${notable(add).length?`<p class="small" style="margin:0"><b style="color:var(--good)">Notables to take:</b> ${notable(add).map(esc).join(", ")}</p>`:""}
       ${notable(rem).length?`<p class="small" style="margin:0"><b style="color:var(--bad)">Notables to refund:</b> ${notable(rem).map(esc).join(", ")}</p>`:""}
+      ${TV.powerErr?`<p class="small" style="margin:0;color:var(--bad)">${esc(TV.powerErr)}</p>`:""}
+      ${TV.power?`<div><b class="small">Best next passives (${{dps:"DPS",life:"life",ehp:"EHP"}[TV.powerM||"dps"]} per point)</b><ol class="ptop">${powerTop(8).map(({p,g})=>{const n=d&&d.nodes.find(x=>x[0]===p.id);return n?`<li><button class="linklike" data-pgo="${p.id}">${esc(n[4])}</button> <span class="num good">+${g.toFixed(1)}%</span> <span class="muted small">${p.dist} point${p.dist>1?"s":""}</span></li>`:""}).join("")||'<li class="muted small">Nothing reachable adds to this.</li>'}</ol></div>`:""}
       ${tot.length?`<details class="ttot"${TV.totOpen?" open":""}><summary><b>Σ What ${which===sets.b&&TV.mode==="current"?"your":"the guide's"} passives add up to</b> <span class="muted small">(${tot.length} lines)</span></summary>
         <input type="search" id="tvTotQ" placeholder="Filter, e.g. life or fire" value="${esc(TV.totQ||"")}" style="width:100%;margin:6px 0">
         <ul class="ttl">${tot.filter(t=>!TV.totQ||t.text.toLowerCase().includes(TV.totQ.toLowerCase())).slice(0,80).map(t=>`<li><span>${esc(t.text)}</span>${t.n>1?`<span class="muted small num">×${t.n}</span>`:""}</li>`).join("")}</ul>
         <p class="note" style="margin:0">Masteries and jewels aren't counted. Ascendancy passives aren't in this tree.</p></details>`:""}`;
+    el.querySelectorAll("[data-pgo]").forEach(b=>b.onclick=()=>{const i=d.nodes.findIndex(n=>n[0]===+b.dataset.pgo);if(i<0)return;const n=d.nodes[i],c=$("tvCanvas");TV.scale=Math.max(TV.scale,0.3);TV.ox=c.clientWidth/2-n[1]*TV.scale;TV.oy=c.clientHeight/2-n[2]*TV.scale;TV.sel=i;renderTvSel();tvDraw()});
     const tq=$("tvTotQ");if(tq)tq.oninput=()=>{TV.totQ=tq.value;const p=tq.selectionStart;renderTreeSide();const n=$("tvTotQ");if(n){n.focus();n.setSelectionRange(p,p)}};
     const dt=el.querySelector("details.ttot");if(dt)dt.ontoggle=()=>{TV.totOpen=dt.open};
   } else {
@@ -592,21 +677,23 @@ async function renderTrees(){
   const specs=G?G.specs:[];
   el.innerHTML=`<div class="row" style="justify-content:space-between"><div class="seg" id="tvKind"><button aria-pressed="${TV.kind==="skill"}" data-v="skill">Skill tree</button><button aria-pressed="${TV.kind==="atlas"}" data-v="atlas">Atlas tree</button></div>
       <div class="row">${TV.kind==="skill"?`${specs.length>1?`<select id="tvStage" aria-label="Guide stage">${specs.map((s,i)=>`<option value="${i+1}"${(TV.stage||G.activeSpec)===i+1?" selected":""}>${esc(s.title)}</option>`).join("")}</select>`:""}<div class="seg" id="tvMode"><button aria-pressed="${TV.mode==="diff"}" data-v="diff">Compare</button><button aria-pressed="${TV.mode==="goal"}" data-v="goal">Guide</button><button aria-pressed="${TV.mode==="current"}" data-v="current">Mine</button></div>`:""}
-      <input type="text" id="tvSearch" placeholder="Search nodes" value="${esc(TV.search)}" style="width:150px"><button class="btn ghost small" id="tvFitBtn">Fit</button></div></div>
+      <input type="text" id="tvSearch" placeholder="Search nodes" value="${esc(TV.search)}" style="width:150px"><button class="btn ghost small" id="tvFitBtn">Fit</button>${TV.kind==="skill"&&typeof DESK!=="undefined"&&DESK&&DESK.pobPower?`<button class="btn ghost small" id="tvPowerBtn" title="Path of Building tries each reachable notable and keystone and colours it by what it adds">${TV.powerBusy?"Calculating…":TV.power?"Node power: on":"Node power"}</button>${TV.power?`<select id="tvPowerM" aria-label="Node power shows"><option value="dps"${TV.powerM==="dps"?" selected":""}>DPS</option><option value="life"${TV.powerM==="life"?" selected":""}>Life</option><option value="ehp"${TV.powerM==="ehp"?" selected":""}>EHP</option></select>`:""}`:""}</div></div>
     <div id="tvWrap" style="position:relative;height:max(420px,calc(100vh - 250px));border:1px solid var(--line);border-radius:6px;background:#0b0a08;overflow:hidden;touch-action:none">
       <canvas id="tvCanvas" style="width:100%;height:100%;display:block;cursor:grab" aria-label="${TV.kind==="skill"?"Passive skill tree":"Atlas passive tree"}"></canvas>
-      <div id="tvTip" hidden style="position:absolute;max-width:300px;background:var(--panel);border:1px solid var(--gold-dim);border-radius:6px;padding:8px 10px;pointer-events:none;display:grid;gap:3px;z-index:2"></div>
+      <div id="tvTip" hidden style="position:absolute;max-width:340px;pointer-events:none;z-index:2"></div>
       <div class="small" style="position:absolute;left:8px;bottom:6px;display:flex;gap:10px;color:var(--muted)">${TV.kind==="skill"?'<span style="color:#c9a45c">● shared</span><span style="color:var(--good)">● to take</span><span style="color:var(--bad)">● to refund</span>':'<span style="color:#c9a45c">● allocated</span><span style="color:var(--good)">● in plan</span><span>colours: mechanic</span>'}</div>
     </div>
     <p class="small muted" id="tvStatus" role="status" style="margin:0"></p>
     <p class="note" style="margin:0">Drag to move, scroll or pinch to zoom, hover (or tap) a node for details. Tree data: GGG's 3.30 export.</p>`;
-  const ins=$("inspTrees");if(ins)ins.innerHTML=`<div class="insp"><div id="tvSel" style="display:grid;gap:6px"></div><h4 class="insp-h">${TV.kind==="skill"?"Compared with the guide":"Your atlas"}</h4><div id="tvSide" style="display:grid;gap:6px"></div></div>`;
-  renderTvSel();
+  const ins=$("inspTrees");if(ins)ins.innerHTML=`<div class="insp"><div id="tvSel" style="display:grid;gap:6px"></div><div id="tvAsc"></div><h4 class="insp-h">${TV.kind==="skill"?"Compared with the guide":"Your atlas"}</h4><div id="tvSide" style="display:grid;gap:6px"></div></div>`;
+  renderTvSel();renderAscPanel();
   $("tvKind").onclick=async e=>{const v=e.target.dataset.v;if(v&&v!==TV.kind){TV.kind=v;TV.search="";await renderTrees()}};
   const md=$("tvMode");if(md)md.onclick=e=>{const v=e.target.dataset.v;if(v){TV.mode=v;md.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));tvDraw();renderTreeSide()}};
   const sg=$("tvStage");if(sg)sg.onchange=()=>{TV.stage=+sg.value;tvDraw();renderTreeSide()};
   $("tvSearch").oninput=e=>{TV.search=e.target.value;tvDraw()};
   $("tvFitBtn").onclick=()=>{tvFit();tvDraw()};
+  {const pb=$("tvPowerBtn");if(pb)pb.onclick=()=>{if(TV.power&&!TV.powerBusy){TV.power=null;renderTrees();return}loadPower()};
+   const pm=$("tvPowerM");if(pm)pm.onchange=()=>{TV.powerM=pm.value;renderTreeSide();tvDraw()}}
   tvBind();
   if(await tvEnsure()){
     if(!TV.fitted[TV.kind]){const sets=tvSets();const ids=TV.kind==="skill"?new Set([...sets.a,...sets.b]):sets.a;if(ids.size)tvFocus(ids);else tvFit();TV.fitted[TV.kind]=true}

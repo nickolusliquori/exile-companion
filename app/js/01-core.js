@@ -51,6 +51,7 @@ function parseItem(raw,id){
     if((m=l.match(/^Item Level:\s*(\d+)/i))){it.ilvl=+m[1];continue}
     if((m=l.match(/^Implicits:\s*(\d+)/i))){implCount=+m[1];body.length=0;continue}
     if((m=l.match(/^Sockets:\s*([RGBWAD][RGBWAD\- ]*)$/i))){it.sockets=m[1].trim().toUpperCase();continue}
+    if((m=l.match(/^Radius:\s*([A-Za-z ]+)$/i))){it.radius=m[1].trim();continue}
     if(META_KEYS.test(l)) continue;
     if(/^(Shaper|Elder|Crusader|Hunter|Redeemer|Warlord|Searing Exarch|Eater of Worlds|Synthesised|Fractured) Item$/i.test(l)){it.flags.push(l.replace(/ Item$/,""));continue}
     if(/^(Corrupted|Mirrored|Split|Unidentified|Twice Corrupted)$/i.test(l)){it.flags.push(l);continue}

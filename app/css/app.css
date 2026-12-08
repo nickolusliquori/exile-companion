@@ -213,7 +213,7 @@ dialog{background:linear-gradient(#21180f,#120d09);border:1px solid var(--gold-d
 .tag{border:1px solid currentColor;opacity:.9}
 .note{border-top-color:#33281b}
 #tvWrap{background:radial-gradient(circle at 50% 45%,#16110b,#080605 75%)!important;border-color:#3a2d1f!important;box-shadow:inset 0 0 40px rgba(0,0,0,.8)}
-#tvTip{background:linear-gradient(#211810,#120d09)!important;box-shadow:0 8px 24px rgba(0,0,0,.7)}
+#tvTip{box-shadow:0 8px 24px rgba(0,0,0,.7)}
 @media (prefers-reduced-motion:reduce){nav button,.btn,.item{transition:none}}
 /* grouped navigation + search palette */
 #groups{padding-top:2px;gap:2px}
@@ -371,20 +371,40 @@ nav button{display:inline-flex;align-items:center}
 .ico-h{width:18px;height:18px;vertical-align:-3px;margin-right:8px;color:var(--gold-dim);flex:none}
 h2 .ico-h{filter:drop-shadow(0 0 6px rgba(212,174,98,.25))}
 #itemTip{position:fixed;z-index:60;pointer-events:none;min-width:240px;max-width:380px;background:rgba(5,4,3,.97);border:1px solid #3d3121;box-shadow:0 12px 40px rgba(0,0,0,.85);font-family:var(--body);text-align:center}
-:is(#itemTip,.itip) .th{padding:6px 14px;font:700 1rem/1.25 var(--display);letter-spacing:.02em;border-bottom:1px solid #000}
-:is(#itemTip,.itip) .th.NORMAL{color:#c8c8c8;background:linear-gradient(#3a3a3a,#1c1c1c)}
-:is(#itemTip,.itip) .th.MAGIC{color:#8888ff;background:linear-gradient(#26264a,#121224)}
-:is(#itemTip,.itip) .th.RARE{color:#ffff77;background:linear-gradient(#4a4318,#221e0b)}
-:is(#itemTip,.itip) .th.UNIQUE{color:#e0823a;background:linear-gradient(#4f2a12,#241307)}
-:is(#itemTip,.itip) .tb{padding:8px 14px 10px;font-size:.86rem;line-height:1.4}
-:is(#itemTip,.itip) .tp{color:#8c8c8c}:is(#itemTip,.itip) .tp b{color:#e8e8e8;font-weight:400}
-:is(#itemTip,.itip) .tm{color:#8888ff}
-:is(#itemTip,.itip) .tm.crafted{color:#b4b4ff}
-:is(#itemTip,.itip) .tm.fractured{color:#a29162}
-:is(#itemTip,.itip) .tm.corrupt{color:#d20000}
-:is(#itemTip,.itip) .tsep{height:1px;margin:7px auto;width:80%;background:linear-gradient(90deg,transparent,#6d5a3a,transparent)}
-:is(#itemTip,.itip) .tb.UNIQUE .tsep{background:linear-gradient(90deg,transparent,#8a4a20,transparent)}
-:is(#itemTip,.itip) .tb.RARE .tsep{background:linear-gradient(90deg,transparent,#7a7230,transparent)}
+:is(#itemTip,.itip,.ptip){--rc:#c8c8c8;--rd:#3a3a3a;--rm:#6e6e6e}
+/* the game's tooltip look (GGG keeps its own frames private, so this is drawn here): a header in the rarity's colour
+   with pointed wings, small-caps serif text, separators with a diamond in the middle */
+:is(#itemTip,.itip,.ptip){font-family:"Fontin SmallCaps","Fontin",Georgia,"Times New Roman",serif;font-variant:small-caps}
+:is(#itemTip,.itip,.ptip) .th{position:relative;padding:5px 34px 6px;text-align:center;font-size:1.12rem;line-height:1.2;font-weight:400;font-variant:small-caps;letter-spacing:.01em;color:var(--rc);
+  background:linear-gradient(90deg,transparent 0,var(--rd) 22px,color-mix(in srgb,var(--rm) 55%,#000) 50%,var(--rd) calc(100% - 22px),transparent 100%);
+  border-top:1px solid color-mix(in srgb,var(--rm) 70%,#000);border-bottom:1px solid color-mix(in srgb,var(--rm) 70%,#000);text-shadow:0 1px 2px #000}
+:is(#itemTip,.itip,.ptip) .th::before,:is(#itemTip,.itip,.ptip) .th::after{content:"";position:absolute;top:50%;width:12px;height:12px;background:linear-gradient(135deg,var(--rc),var(--rm));transform:translateY(-50%) rotate(45deg);box-shadow:0 0 0 2px #0b0907,0 0 0 3px var(--rm)}
+:is(#itemTip,.itip,.ptip) .th::before{left:12px}:is(#itemTip,.itip,.ptip) .th::after{right:12px}
+:is(#itemTip,.itip,.ptip) .th>div+div{font-size:.95em}
+:is(#itemTip,.itip,.ptip) .th.NORMAL{--rc:#c8c8c8;--rd:#2c2c2c;--rm:#7a7a7a}
+:is(#itemTip,.itip,.ptip) .th.MAGIC{--rc:#8888ff;--rd:#1d1d3e;--rm:#4f4fa8}
+:is(#itemTip,.itip,.ptip) .th.RARE{--rc:#ffff77;--rd:#3a3412;--rm:#a59a3b}
+:is(#itemTip,.itip,.ptip) .th.UNIQUE{--rc:#e0823a;--rd:#3d1f0c;--rm:#a45d26}
+:is(#itemTip,.itip,.ptip) .th.GEM{--rc:#1ba29b;--rd:#0d2e2c;--rm:#1d7a74}
+:is(#itemTip,.itip,.ptip) .th.PASSIVE{--rc:#d8cbb0;--rd:#2b241a;--rm:#7d6c50}
+:is(#itemTip,.itip,.ptip) .th.NOTABLE{--rc:#ffd38a;--rd:#3b2c12;--rm:#b8913f}
+:is(#itemTip,.itip,.ptip) .th.KEYSTONE{--rc:#ffe9b8;--rd:#45320f;--rm:#d6a94a;font-size:1.25rem}
+:is(#itemTip,.itip,.ptip) .th.MASTERY{--rc:#d9c6f0;--rd:#2a2038;--rm:#7d63a3}
+:is(#itemTip,.itip,.ptip) .th.JEWEL{--rc:#9fd6c4;--rd:#14302a;--rm:#3f8a75}
+:is(#itemTip,.itip,.ptip) .tb{padding:8px 14px 10px;font-size:.92rem;line-height:1.4;text-align:center}
+:is(#itemTip,.itip,.ptip) .tp{color:#7f7f7f}:is(#itemTip,.itip,.ptip) .tp b{color:#e8e8e8;font-weight:400}
+:is(#itemTip,.itip,.ptip) .tm{color:#8888ff}
+:is(#itemTip,.itip,.ptip) .tm.crafted{color:#b4b4ff}
+:is(#itemTip,.itip,.ptip) .tm.fractured{color:#a29162}
+:is(#itemTip,.itip,.ptip) .tm.corrupt{color:#d20000}
+:is(#itemTip,.itip,.ptip) .tdesc{color:#1ba29b;font-style:italic;font-variant:normal;font-size:.88rem}
+:is(#itemTip,.itip,.ptip) .tflav{color:#af6025;font-style:italic;font-variant:normal}
+:is(#itemTip,.itip,.ptip) .tstate{font-variant:normal;font-size:.85rem}
+:is(#itemTip,.itip,.ptip) .tsep{position:relative;height:1px;margin:8px auto;width:86%;background:linear-gradient(90deg,transparent,var(--sc,#6d5a3a) 20%,var(--sc,#6d5a3a) 80%,transparent)}
+:is(#itemTip,.itip,.ptip) .tsep::after{content:"";position:absolute;left:50%;top:50%;width:5px;height:5px;background:var(--sc,#6d5a3a);transform:translate(-50%,-50%) rotate(45deg)}
+:is(#itemTip,.itip,.ptip) .tb.UNIQUE{--sc:#a45d26}:is(#itemTip,.itip,.ptip) .tb.RARE{--sc:#a59a3b}:is(#itemTip,.itip,.ptip) .tb.MAGIC{--sc:#4f4fa8}
+:is(#itemTip,.itip,.ptip) .tb.NORMAL{--sc:#7a7a7a}:is(#itemTip,.itip,.ptip) .tb.GEM{--sc:#1d7a74}:is(#itemTip,.itip,.ptip) .tb.NOTABLE,:is(#itemTip,.itip,.ptip) .tb.KEYSTONE{--sc:#b8913f}
+.ptip{background:rgba(5,4,3,.97);border:1px solid #3d3121;min-width:220px;max-width:340px}
 body.compact{font-size:14px}
 body.compact main{padding:10px;gap:10px}
 body.compact section.tab.on,body.compact .grid{gap:10px}
@@ -589,3 +609,18 @@ img.mpic{width:26px;height:26px;object-fit:contain;vertical-align:middle;margin-
 @keyframes sgpulse{50%{box-shadow:0 0 2px rgba(201,164,92,.2)}}
 @media (prefers-reduced-motion:reduce){.sgi.on{animation:none}}
 img.gart.f3{object-fit:cover;object-position:0 0}.gico img.gart.f3{height:42px;max-width:none}
+.gembig{display:block;width:78px;height:78px;overflow:hidden;margin:0 auto}.gembig img{height:78px;width:auto;max-width:none}
+/* the ascendancy panel */
+.ascwrap{position:relative}#ascCanvas{width:100%;aspect-ratio:1;display:block;cursor:default}
+#ascTip{position:absolute;z-index:5;pointer-events:none;width:max-content;max-width:290px}
+.tinf{display:flex;gap:6px;justify-content:center;margin-top:3px;font-size:.78rem;font-variant:normal}
+.inf{padding:0 6px;border-radius:2px;border:1px solid rgba(255,255,255,.2);color:#ddd}
+.inf-shaper{color:#9fd3ff;border-color:#3b6a8c}.inf-elder{color:#c3a3e8;border-color:#5b3e7a}.inf-crusader{color:#f0e08a;border-color:#7a6a2a}
+.inf-hunter{color:#9fe08a;border-color:#3e6a2a}.inf-redeemer{color:#8adcf0;border-color:#2a627a}.inf-warlord{color:#f0a06a;border-color:#7a4a2a}
+.inf-searing-exarch{color:#ff9b6a;border-color:#8a3e1f}.inf-eater-of-worlds{color:#9fa8ff;border-color:#3e467a}.inf-synthesised{color:#c8c8c8}.inf-fractured{color:#a29162;border-color:#5a4e30}
+/* damage breakdown */
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 18px}
+.dbar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:2px 0 6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
+.dleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82rem;color:var(--muted);margin-bottom:8px}.dleg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:0}
+ol.ptop{margin:4px 0 0;padding-left:18px;display:grid;gap:2px;font-size:.88rem}
+button.linklike{background:none;border:0;padding:0;color:var(--text);font:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
