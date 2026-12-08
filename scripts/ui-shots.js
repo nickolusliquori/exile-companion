@@ -5,6 +5,7 @@ const path = require("path");
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
   p.on("pageerror", (e) => console.log("PAGEERROR " + e.message));
   const shot = async (name) => { const s64 = (await p.screenshot({ type: "jpeg", quality: 60 })).toString("base64"); for (let i = 0; i * 3000 < s64.length; i++) console.log("IMG " + name + " " + i + " " + s64.slice(i * 3000, (i + 1) * 3000)); console.log("IMGEND " + name); };
+  await p.addInitScript(() => { try { localStorage.setItem("ec330.setupDone", "1"); } catch (e) {} });
   await p.goto("file://" + path.resolve("app/index.html")); await p.waitForTimeout(1500);
   const steps = JSON.parse(process.env.SHOTS || "null") || [
     ["build", "showTab('build')"],
