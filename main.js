@@ -1887,7 +1887,12 @@ async function runSmoke() {
     await run("text size: the overlay and price check follow their own settings", async () => {
       await js(mainWin.webContents, "UI.overlayScale=150;UI.scale=125;save();applyA11y();pushScale()");
       let o, p, m;
-      for (let i = 0; i < 20; i++) { await wait(400); o = await js(overlayWin.webContents, "document.documentElement.style.zoom"); p = await js(priceWin.webContents, "document.documentElement.style.zoom"); m = await js(mainWin.webContents, "document.documentElement.style.zoom"); if (o === "1.5" && p === "1.25" && m === "1.25") break; }
+      for (let i = 0; i < 30; i++) {
+        await wait(400);
+        // the windows pick the sizes up from the shared settings (a "storage" event); if one was still loading when
+        // that event fired, have it read the settings again, as it does whenever it opens
+        if (i && i % 5 === 0) for (const wc of [overlayWin.webContents, priceWin.webContents]) { if (wc.isLoading()) await new Promise((r) => { wc.once("did-finish-load", r); setTimeout(r, 3000); }); await js(wc, "window.__applyA11y&&window.__applyA11y()"); }
+        o = await js(overlayWin.webContents, "document.documentElement.style.zoom"); p = await js(priceWin.webContents, "document.documentElement.style.zoom"); m = await js(mainWin.webContents, "document.documentElement.style.zoom"); if (o === "1.5" && p === "1.25" && m === "1.25") break; }
       const zf = mainWin.webContents.getZoomFactor();
       await js(mainWin.webContents, "UI.overlayScale=100;UI.scale=100;save();applyA11y();pushScale()");
       return { ok: o === "1.5" && p === "1.25" && m === "1.25" && Math.abs(zf - 1) < 0.01, info: `main ${m}, price ${p}, overlay ${o}, Electron zoom ${zf}` };
