@@ -1777,6 +1777,15 @@ async function runSmoke() {
       return { ok: art && art.n > 0 && art.ok === art.n && art.gems > 5 && art.port === 2 && tree.sheets >= 3 && !tree.failed && fileOk,
         info: `gear rows ${art && art.rows}, pictures ${art && art.ok}/${art && art.n} (gems ${art && art.gems}), portraits ${art && art.port} · tree sheets ${tree.sheets} loaded, ${tree.failed} failed · build file ${fileOk ? "ok" : JSON.stringify(f).slice(0, 300)}` };
     });
+    await run("GGG's pictures: currency icons from GGG's trade data, map art, sockets on the paper doll, ascendancy art", async () => {
+      const w = mainWin.webContents;
+      const main = await js(w, "(async()=>{showTab('build');S.gearView='doll';renderBuild();await new Promise(r=>setTimeout(r,2500));const m=mapArt('Strand Map');const im=new Image();const ok=await new Promise(r=>{im.onload=()=>r(im.naturalWidth);im.onerror=()=>r(0);im.src=m});S.gearView='list';renderBuild();return {map:ok,socks:document.querySelectorAll('#buildGear .sock').length,asc:!!document.querySelector('#buildSummary .asc-bg')}})()");
+      // reload the doll to count sockets while it's shown
+      const socks = await js(w, "(async()=>{S.gearView='doll';renderBuild();await new Promise(r=>setTimeout(r,800));const n=document.querySelectorAll('#buildGear .sock').length;S.gearView='list';renderBuild();return n})()");
+      let coin = { n: 0 };
+      if (priceWin && !priceWin.isDestroyed()) coin = await js(priceWin.webContents, "(async()=>{try{await loadStatic()}catch(e){}const d=document.createElement('div');d.innerHTML=coin('divine')+coin('chaos');document.body.appendChild(d);await new Promise(r=>setTimeout(r,2500));const im=[...d.querySelectorAll('img.coin')];const r={n:im.length,ok:im.filter(i=>i.naturalWidth>0).length};d.remove();return r})()");
+      return { ok: main.map > 0 && socks >= 6 && main.asc && coin.n === 2 && coin.ok === 2, info: `map art ${main.map}px · sockets on the doll ${socks} · ascendancy art ${main.asc} · currency icons ${coin.ok}/${coin.n}` };
+    });
     await run("away alerts: trade whispers go to your own address only when they should", async () => {
       const keep = { url: secretStore.get("pushUrl"), mode: cfg.pushMode, kinds: cfg.pushKinds, min: cfg.pushAwayMin }, realFetch = globalThis.fetch, sent = [];
       globalThis.fetch = async (url, o) => { sent.push({ url: String(url), body: JSON.parse(o.body), redirect: o.redirect }); return { ok: true, status: 200 }; };

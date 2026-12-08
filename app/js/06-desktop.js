@@ -215,7 +215,9 @@ function apiItem(it,id){
     mods:[...(it.fracturedMods||[]).map(t=>({text:stripTags(t),fractured:true})),...(it.explicitMods||[]).map(t=>({text:stripTags(t)})),...(it.craftedMods||[]).map(t=>({text:stripTags(t),crafted:true}))],
     flags:[...(it.corrupted?["Corrupted"]:[]),...(it.fractured?["Fractured"]:[]),...(it.identified===false?["Unidentified"]:[])],
     links:Math.max(0,...Object.values((it.sockets||[]).reduce((a,s)=>{a[s.group]=(a[s.group]||0)+1;return a},{}))),
-    stack:it.stackSize||1,raw:"",icon:it.icon||null};
+    stack:it.stackSize||1,raw:"",icon:it.icon||null,w:it.w||null,h:it.h||null,
+    // GGG's sockets [{group, sColour}] -> "R-G-B B" like Path of Building writes them
+    sockets:(it.sockets||[]).length?Object.values((it.sockets||[]).reduce((a,s)=>{(a[s.group]=a[s.group]||[]).push(String(s.sColour||s.attr||"W").replace(/^DV$/,"D")[0]);return a},{})).map(g=>g.join("-")).join(" "):null};
 }
 function buildFromCharacter(ch,prev){
   const items={},slots=[],skills=[];let n=0;
@@ -255,20 +257,43 @@ function syncDiff(a,b){
   return out.length?out:["No changes."];
 }
 
+/* ---------- GGG's pictures that come with poe.ninja's prices: currency, fragments, uniques, maps ---------- */
+const POECDN=/^https:\/\/web\.poecdn\.com\//;
+function pIcons(P,d){
+  if(!d)return;P.icon=P.icon||{};
+  const put=(name,id,img)=>{if(!img)return;const u=/^https?:/.test(img)?img:"https://web.poecdn.com"+img;if(!POECDN.test(u))return;if(name&&!P.icon[name])P.icon[name]=u;if(id&&!P.icon["id:"+id])P.icon["id:"+id]=u};
+  (d.currencyDetails||[]).forEach(c=>put(c.name,c.tradeId,c.icon));
+  [(d.core&&d.core.items)||[],d.items||[]].forEach(a=>(Array.isArray(a)?a:Object.entries(a).map(([id,v])=>({id,...v}))).forEach(x=>x&&put(x.name||x.text,x.id,x.image||x.icon)));
+}
+function iconOf(P,name){
+  if(!P||!name)return null;const ic=P.icon&&P.icon[name];if(ic)return ic;
+  const l=(P.items&&(P.items[name]||P.items["map:"+name]))||null;const u=l&&l.find(x=>x.icon)&&l.find(x=>x.icon).icon;
+  return u&&POECDN.test(u)?u:null;
+}
+// an amount with the currency's own icon (divine, exalted or chaos), from the same price data
+function coinUrl(P,id){return P&&P.icon&&(P.icon["id:"+id]||P.icon[{divine:"Divine Orb",chaos:"Chaos Orb",exalted:"Exalted Orb"}[id]])||null}
+function moneyHtml(c,P){
+  if(c==null)return "–";const p2=typeof isP2==="function"&&isP2();let v,id;
+  if(P&&P.div&&Math.abs(c)>=P.div){v=(c/P.div).toFixed(Math.abs(c/P.div)>=10?1:2);id="divine"}
+  else if(p2&&P&&P.cur&&P.cur["Exalted Orb"]){v=fmt(c/P.cur["Exalted Orb"]);id="exalted"}else{v=fmt(c);id="chaos"}
+  const u=coinUrl(P,id);return u?`<span class="amt">${v}<img class="coin" src="${esc(u)}" alt="${id}" title="${{divine:"Divine Orb",chaos:"Chaos Orb",exalted:"Exalted Orb"}[id]}"></span>`:moneyTxt(c,P);
+}
+const picHtml=(url,cls)=>url&&POECDN.test(url)?`<img class="${cls||"pic"}" src="${esc(url)}" alt="" loading="lazy">`:"";
+
 /* ---------- prices from poe.ninja (for net worth & stash finds) ---------- */
 let NINJA=null;
 async function ninjaPrices(force){
   if(NINJA&&!force&&NINJA.game===curGame()&&Date.now()-NINJA.at<15*60e3) return NINJA;
   const lg=await ninjaLeagueId();
-  const P={at:Date.now(),cur:{chaos:1,"Chaos Orb":1},items:{},ex:{},trend:{},tmeta:{},div:null,league:lg,game:curGame()};
+  const P={at:Date.now(),cur:{chaos:1,"Chaos Orb":1},items:{},ex:{},trend:{},tmeta:{},icon:{},div:null,league:lg,game:curGame()};
   const get=async u=>{try{const r=await DESK.http({url:u,cacheMs:15*60e3});return r&&r.data}catch(e){return null}};
   if(P.game==="poe2"){await ninjaPrices2(P,lg,get);NINJA=P;return P}
-  for(const t of ["Currency","Fragment"]){const d=await get(`https://poe.ninja/poe1/api/economy/stash/current/currency/overview?league=${encodeURIComponent(lg)}&type=${t}`);(d&&d.lines||[]).forEach(l=>{P.cur[l.currencyTypeName]=l.chaosEquivalent;const tr=trendOf(l);if(tr){P.trend[l.currencyTypeName]=tr;P.tmeta[l.currencyTypeName]={cat:t==="Currency"?"Currency":"Fragments",n:l.receive&&l.receive.count}}})}
+  for(const t of ["Currency","Fragment"]){const d=await get(`https://poe.ninja/poe1/api/economy/stash/current/currency/overview?league=${encodeURIComponent(lg)}&type=${t}`);pIcons(P,d);(d&&d.lines||[]).forEach(l=>{P.cur[l.currencyTypeName]=l.chaosEquivalent;const tr=trendOf(l);if(tr){P.trend[l.currencyTypeName]=tr;P.tmeta[l.currencyTypeName]={cat:t==="Currency"?"Currency":"Fragments",n:l.receive&&l.receive.count}}})}
   P.div=P.cur["Divine Orb"]||null;
   for(const t of ["DivinationCard","Essence","Oil","Fossil","Resonator","DeliriumOrb","Omen","Tattoo","Artifact","Thread","AllflameEmber","Astrolabe","Runegraft","DjinnCoin"]){
     const d=await get(`https://poe.ninja/poe1/api/economy/exchange/current/overview?league=${encodeURIComponent(lg)}&type=${t}`);
     if(!d||!d.lines) continue;
-    const core=d.core||{};const names={};
+    const core=d.core||{};const names={};pIcons(P,d);
     [core.items||[],d.items||[]].forEach(items=>(Array.isArray(items)?items:Object.entries(items).map(([id,v])=>({id,...v}))).forEach(x=>{if(x&&x.id&&(x.name||x.text))names[x.id]=x.name||x.text}));
     const primary=String(core.primary||"chaos").toLowerCase();
     const mult=primary.includes("div")?(P.div||0):1;
@@ -287,7 +312,7 @@ async function ninjaPrices2(P,lg,get){
     const d=await get(`${base}/exchange/current/overview?league=${encodeURIComponent(lg)}&type=${t}`);
     if(!d||!d.lines||!d.core)continue;
     const k=d.core.primary==="chaos"?1:(d.core.rates&&d.core.rates.chaos)||null;if(!k)continue;
-    const names={};[d.core.items||[],d.items||[]].forEach(a=>a.forEach(x=>{if(x&&x.id&&x.name)names[x.id]=x.name}));
+    const names={};[d.core.items||[],d.items||[]].forEach(a=>a.forEach(x=>{if(x&&x.id&&x.name)names[x.id]=x.name}));pIcons(P,d);
     if(d.core.primary==="divine")P.div=k;
     d.lines.forEach(l=>{const nm=names[l.id];if(!nm||l.primaryValue==null)return;const v=l.primaryValue*k;(t==="Currency"?P.cur:P.ex)[nm]=v;P.cur[l.id]=P.cur[l.id]??v;const tr=trendOf(l);if(tr){P.trend[nm]=tr;P.tmeta[nm]={cat:marketCat(t)}}});
   }
@@ -323,7 +348,7 @@ function renderMarket(){
   const el=$("deskMarket");if(!el)return;
   const P=MKT.P&&MKT.P.game===curGame()?MKT.P:null;
   const val=v=>P&&P.div&&v>=P.div?(v/P.div).toFixed(v>=P.div*10?0:1)+" div":fmt(v)+"c";
-  const list=(rows,up)=>rows.length?`<ul class="mkt">${rows.map(r=>`<li><span class="mkt-n"><b>${esc(r.name)}</b><span class="small muted">${esc(r.cat)}</span></span><span class="num small">${val(r.v)}</span>${typeof trendHtml==="function"?`<span class="mkt-s">${trendHtml({ch:r.ch,data:r.data})}</span>`:`<span class="pill ${up?"good":"bad"} num">${up?"+":""}${r.ch.toFixed(Math.abs(r.ch)<10?1:0)}%</span>`}</li>`).join("")}</ul>`:`<p class="small muted" style="margin:0">Nothing ${up?"climbing":"falling"} much right now.</p>`;
+  const list=(rows,up)=>rows.length?`<ul class="mkt">${rows.map(r=>`<li>${picHtml(iconOf(P,r.name),"mico")||'<span class="mico"></span>'}<span class="mkt-n"><b>${esc(r.name)}</b><span class="small muted">${esc(r.cat)}</span></span><span class="num small">${moneyHtml(r.v,P)}</span>${typeof trendHtml==="function"?`<span class="mkt-s">${trendHtml({ch:r.ch,data:r.data})}</span>`:`<span class="pill ${up?"good":"bad"} num">${up?"+":""}${r.ch.toFixed(Math.abs(r.ch)<10?1:0)}%</span>`}</li>`).join("")}</ul>`:`<p class="small muted" style="margin:0">Nothing ${up?"climbing":"falling"} much right now.</p>`;
   const m=P?marketMovers(P,{span:MKT.span,cat:MKT.cat}):null;
   el.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Market movers</h2><span class="small muted">${P?`${esc(P.league)} · poe.ninja`:""}</span></div>
     <div class="row small"><div class="seg" role="group" aria-label="Over">${[["1d","Last 24 h"],["7d","7 days"]].map(([v,l])=>`<button data-ms="${v}" aria-pressed="${MKT.span===v}">${l}</button>`).join("")}</div>
@@ -516,8 +541,8 @@ function renderNetWorth(){
       <label class="small row">Auto<select id="nwEvery">${[[0,"Off"],[30,"30 min"],[60,"1 hour"]].map(([v,t])=>`<option value="${v}"${(+S.netEvery||0)===v?" selected":""}>${t}</option>`).join("")}</select></label></div>
     ${ACCT.busy&&ACCT.snapBusy?`<p class="small muted" style="margin:0">${esc(ACCT.busy)}</p>`:""}
     ${ACCT.tabs?`<details class="small"><summary style="cursor:pointer">Tabs to include (${ACCT.tabs.filter(t=>S.netTabs[t.id]!==false).length}/${ACCT.tabs.length})</summary><div style="display:grid;gap:2px;margin-top:6px;max-height:200px;overflow:auto">${ACCT.tabs.map(t=>`<label class="row"><input type="checkbox" data-nt="${esc(t.id)}"${S.netTabs[t.id]!==false?" checked":""}> ${esc(t.name)} <span class="muted">${esc(t.type||"")}</span></label>`).join("")}</div></details>`:""}
-    ${L&&L.top.length?`<details class="small"><summary style="cursor:pointer">Most valuable items</summary><div class="tw"><table><thead><tr><th>Item</th><th>Tab</th><th>Value</th><th>7 days</th></tr></thead><tbody>${L.top.map(x=>`<tr><td>${x.icon&&DESK?`<img src="${esc(x.icon)}" alt="" class="ico">`:""}${x.qty>1?x.qty+"× ":""}${esc(x.name)}</td><td>${esc(x.tab)}</td><td class="num">${fmt(x.v)}c</td><td>${x.tr!=null?trendHtml({ch:x.tr,data:[]}):""}</td></tr>`).join("")}</tbody></table></div></details>`:""}
-    ${L?`<details class="small"><summary style="cursor:pointer">By tab</summary><ul class="clean" style="margin-top:6px">${Object.entries(L.byTab).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<li class="row" style="justify-content:space-between"><span>${esc(k)}</span><span class="num">${fmt(v)}c</span></li>`).join("")}</ul></details>`:""}
+    ${L&&L.top.length?`<details class="small"><summary style="cursor:pointer">Most valuable items</summary><div class="tw"><table><thead><tr><th>Item</th><th>Tab</th><th>Value</th><th>7 days</th></tr></thead><tbody>${L.top.map(x=>`<tr><td>${x.icon&&DESK?`<img src="${esc(x.icon)}" alt="" class="ico">`:""}${x.qty>1?x.qty+"× ":""}${esc(x.name)}</td><td>${esc(x.tab)}</td><td class="num">${moneyHtml(x.v,NINJA)}</td><td>${x.tr!=null?trendHtml({ch:x.tr,data:[]}):""}</td></tr>`).join("")}</tbody></table></div></details>`:""}
+    ${L?`<details class="small"><summary style="cursor:pointer">By tab</summary><ul class="clean" style="margin-top:6px">${Object.entries(L.byTab).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<li class="row" style="justify-content:space-between"><span>${esc(k)}</span><span class="num">${moneyHtml(v,NINJA)}</span></li>`).join("")}</ul></details>`:""}
     <p class="note" style="margin:0">Values use poe.ninja prices for currency, fragments, cards, essences and similar, uniques and gems. Rares aren't valued (see Stash finds). Reading tabs is slow on purpose: GGG limits how fast stash data can be fetched.</p>`;
   $("nwSnap").onclick=()=>snapshotNetWorth(false);
   el.querySelectorAll("[data-nwr]").forEach(b=>b.onclick=()=>{S.nwRange=b.dataset.nwr;save();renderNetWorth()});
@@ -790,8 +815,31 @@ if(DESK&&DESK.stashStatus){
   DESK.onStashStatus(st=>{STASH_ST=st||STASH_ST;renderStashCard();if(st&&st.calibrated)toast("Stash grid saved. Trades will now show where the item is.")});
   DESK.onStashHotkey(()=>{const tr=latestStashTrade();if(tr)stashShow(tr);else if(DESK.overlayHint)DESK.overlayHint("No trade request with a stash position yet.")});
 }
+/* a mini stash tab for a trade request: the whispered cell, and (with stash access) the tab's items with GGG's pictures */
+const STASHVIEW={};   // tab name (lower case) -> {items, quad, at} or {err, at}
+function tabByName(name){return (ACCT.tabs||[]).find(t=>t.name&&t.name.toLowerCase()===String(name||"").toLowerCase())||null}
+async function loadStashView(name){
+  const t=tabByName(name);if(!t||!DESK||!DESK.stashTab)return;const k=String(name).toLowerCase(),v=STASHVIEW[k];
+  if(v&&(v.busy||Date.now()-v.at<5*60e3&&!v.err))return;
+  STASHVIEW[k]={...(v||{}),busy:true};renderTrades();
+  try{const r=await DESK.stashTab({account:ACCT.status&&ACCT.status.accountName,league:S.league||(LIVE.cfg&&LIVE.cfg.league),tab:t});
+    STASHVIEW[k]=r&&r.ok?{items:Array.isArray(r.data)?r.data:[],at:Date.now(),quad:/quad/i.test(t.type||"")}:{err:(r&&r.error)||"Couldn't read the tab.",at:Date.now()}}
+  catch(e){STASHVIEW[k]={err:e.message,at:Date.now()}}
+  renderTrades();
+}
+function stashGridHtml(t){
+  if(!t.tab||!t.left||!t.top)return "";
+  const v=STASHVIEW[String(t.tab).toLowerCase()],quad=v&&v.quad!=null&&v.items?v.quad:quadTab(t.tab),n=quad?24:12,cell=100/n,x=t.left-1,y=t.top-1;
+  const items=(v&&v.items)||[];let target=null;
+  items.forEach(it=>{if(x>=it.x&&x<it.x+(it.w||1)&&y>=it.y&&y<it.y+(it.h||1))target=it});
+  const box=(it,on)=>`<span class="sgi${on?" on":""}" style="left:${it.x*cell}%;top:${it.y*cell}%;width:${(it.w||1)*cell}%;height:${(it.h||1)*cell}%">${it.icon&&POECDN.test(it.icon)?`<img src="${esc(it.icon)}" alt="" loading="lazy">`:""}</span>`;
+  const can=!!(tabByName(t.tab)&&DESK&&DESK.stashTab);
+  return `<div class="sgw"><div class="sgrid" style="--n:${n}" role="img" aria-label="Stash tab ${esc(t.tab)}: left ${t.left}, top ${t.top}">${items.map(it=>box(it,it===target)).join("")}${target?"":box({x,y,w:1,h:1},true)}</div>
+    <div class="small muted">${target?`<b>${esc(stripTags(target.name)||stripTags(target.typeLine))}</b> in "${esc(t.tab)}"`:`"${esc(t.tab)}", left ${t.left}, top ${t.top}`}${v&&v.busy?" · reading the tab…":v&&v.err?` · ${esc(v.err)}`:!v&&can?` · <button class="btn ghost small" data-tsv="${esc(t.tab)}">Show the tab's items</button>`:""}</div></div>`;
+}
 function tradeLi(t,i,list){return `<li class="sg"><div class="row" style="justify-content:space-between"><b>${esc(t.name)}</b>${t.joined?'<span class="pill good">in your area</span>':`<span class="muted">${new Date(t.t).toLocaleTimeString()}</span>`}</div>
-  <div>${esc(t.item)} · <b>${esc(t.amount)} ${esc(t.currency)}</b>${t.tab?` <span class="muted">· "${esc(t.tab)}" left ${t.left}, top ${t.top}</span>`:""}</div>
+  <div>${esc(t.item)} · <b>${esc(t.amount)} ${esc(t.currency)}</b>${t.tab&&list!=="in"?` <span class="muted">· "${esc(t.tab)}" left ${t.left}, top ${t.top}</span>`:""}</div>
+  ${list==="in"?stashGridHtml(t):""}
   ${t.hint?`<div class="small" style="color:var(--${t.hint.cls==="bad"?"bad":t.hint.cls==="warn"?"warn":t.hint.cls==="good"?"good":"muted"})">${esc(t.hint.text)}</div>`:""}
   <div class="row" style="margin-top:4px">${tradeCmds(t).map(([l,c],j)=>`<button class="btn ghost small" data-tc="${list}:${i}:${j}" title="${esc(c)}">${esc(l)}</button>`).join("")}${list==="in"&&t.tab&&t.left?`<button class="btn small" data-tsh="${i}" title="Outline it on the stash grid over the game (${esc(keyName((LIVE.cfg&&LIVE.cfg.stashHotkey)||"Ctrl+Shift+G"))})">Show in stash</button>`:""}${list==="in"&&!t.logged?`<button class="btn ghost small" data-tsold="${i}" title="Log it in your trade history now">Mark sold</button>`:""}${list==="in"?`<button class="btn ghost small" data-tig="${i}" title="Hide trade requests from ${esc(t.name)}">Ignore</button>`:""}<button class="btn ghost small" data-tx="${list}:${i}">Dismiss</button></div></li>`}
 function renderTrades(){
@@ -811,6 +859,7 @@ function renderTrades(){
       ${tradeCfg().ignore.length?`<p style="margin:0">Ignoring: ${tradeCfg().ignore.map((n,i)=>`${esc(n)} <button class="btn ghost small" data-tun="${i}" aria-label="Stop ignoring ${esc(n)}">×</button>`).join(" ")}</p>`:'<p class="muted" style="margin:0">Nobody ignored. Use Ignore on a request to hide that player\'s requests.</p>'}</details>`;
   const listOf=k=>k==="out"?BUYS:TRADES;
   el.querySelectorAll("[data-tsh]").forEach(b=>b.onclick=()=>stashShow(TRADES[+b.dataset.tsh]));
+  el.querySelectorAll("[data-tsv]").forEach(b=>b.onclick=()=>loadStashView(b.dataset.tsv));
   el.querySelectorAll("[data-tc]").forEach(b=>b.onclick=()=>{const [k,i,j]=b.dataset.tc.split(":");const t=listOf(k)[+i];DESK.copy(tradeCmds(t)[+j][1]);b.textContent="Copied"});
   el.querySelectorAll("[data-tx]").forEach(b=>b.onclick=()=>{const [k,i]=b.dataset.tx.split(":");const L=listOf(k),t=L.splice(+i,1)[0];renderTrades();publishOverlay();toast(`Dismissed ${t.name}'s ${k==="out"?"listing":"request"}.`,()=>{L.splice(+i,0,t);renderTrades();publishOverlay()})});
   const setReps=f=>{const r=(S.tradeReplies||DEFAULT_REPLIES).map(x=>({...x}));f(r);S.tradeReplies=r;save()};
@@ -1059,9 +1108,9 @@ function renderHistory(){
   el.innerHTML=`<h2>Trade history and profit</h2>
     <div class="row" style="justify-content:space-between"><div class="seg" role="group" aria-label="Range">${[["1d","Today"],["7d","7 days"],["all","All"]].map(([k,l])=>`<button aria-pressed="${HIST_RANGE===k}" data-hr="${k}">${l}</button>`).join("")}</div>
       <span class="small muted">${g==="poe2"?"PoE 2":"PoE 1"} trades</span></div>
-    <div class="stats"><div class="stat"><div class="k">Sold</div><div class="v num">${moneyTxt(T.sold,P)}</div><div class="small muted">${T.ns} trade${T.ns===1?"":"s"}</div></div><div class="stat"><div class="k">Bought</div><div class="v num">${moneyTxt(T.bought,P)}</div><div class="small muted">${T.nb} trade${T.nb===1?"":"s"}</div></div><div class="stat"><div class="k">Net</div><div class="v num" style="color:var(--${T.net>=0?"good":"bad"})">${moneyTxt(T.net,P)}</div></div></div>
+    <div class="stats"><div class="stat"><div class="k">Sold</div><div class="v num">${moneyHtml(T.sold,P)}</div><div class="small muted">${T.ns} trade${T.ns===1?"":"s"}</div></div><div class="stat"><div class="k">Bought</div><div class="v num">${moneyHtml(T.bought,P)}</div><div class="small muted">${T.nb} trade${T.nb===1?"":"s"}</div></div><div class="stat"><div class="k">Net</div><div class="v num" style="color:var(--${T.net>=0?"good":"bad"})">${moneyHtml(T.net,P)}</div></div></div>
     ${T.unk?`<p class="small muted" style="margin:0">${T.unk} trade${T.unk===1?"":"s"} paid in a currency poe.ninja has no price for aren't in the totals.</p>`:""}
-    ${top.length?`<h3>Best sellers</h3><ul class="clean small">${top.map(b=>`<li class="row" style="justify-content:space-between"><span>${esc(b.item)}${b.n>1?` <span class="muted">×${b.n}</span>`:""}</span><b class="num">${moneyTxt(b.c,P)}</b></li>`).join("")}</ul>`:""}
+    ${top.length?`<h3>Best sellers</h3><ul class="clean small">${top.map(b=>`<li class="row" style="justify-content:space-between"><span>${esc(b.item)}${b.n>1?` <span class="muted">×${b.n}</span>`:""}</span><b class="num">${moneyHtml(b.c,P)}</b></li>`).join("")}</ul>`:""}
     ${L.length?`<h3>Trades</h3><div class="tw" style="max-height:280px;overflow:auto"><table><thead><tr><th></th><th>Item</th><th>Price</th><th>With</th><th>When</th><th></th></tr></thead><tbody>${L.slice(0,100).map(x=>`<tr><td><span class="pill ${x.kind==="sold"?"good":""}">${x.kind==="sold"?"Sold":"Bought"}</span></td><td>${esc(x.item)}</td><td class="num">${esc(x.amount)} ${esc(x.currency)}</td><td class="small">${x.src==="stash"?'<span class="muted" title="Worked out from your stash snapshots">stash</span>':esc(x.who)}</td><td class="small muted">${ago(x.t)}</td><td>${x.src==="stash"?"":`<button class="btn ghost small" data-thx="${esc(x.id)}" aria-label="Remove this trade">×</button>`}</td></tr>`).join("")}</tbody></table></div>`
       :`<p class="small muted" style="margin:0">Finished whisper trades show up here by themselves: the app sees "Trade accepted" in your game log after a buyer from your trade requests joins you, or after you visit a seller. Sales through a merchant or the currency exchange aren't in the log.</p>`}
     <details class="small"><summary style="cursor:pointer">Add a trade yourself</summary>

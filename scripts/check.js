@@ -886,6 +886,39 @@ try {
   ok("1.52: gem pictures and colours, class portraits from GGG's sheets, tree totals add up, build history diff");
 } catch (e) { fail("1.52 visuals: " + e.message); }
 
+// 1.53: GGG's pictures everywhere: currency icons, sockets and links, stash grid, map and card art, ascendancy art
+try {
+  const load = (f, v) => { const w = {}; new Function("window", fs.readFileSync(path.join(appDir, f), "utf8"))(w); return w[v]; };
+  const IA = load("itemart.js", "ITEMART"), CA = load("classart.js", "CLASSART");
+  assert(/^Maps\//.test(IA.poe1.m["Strand Map"]) && /^Divination\//.test(IA.poe1.m["The Doctor"]) && IA.poe2.m["Waystone (Tier 1)"], "map, waystone and card pictures");
+  assert(CA.big.Deadeye && CA.big.Deadeye[3] > 300, "a large ascendancy portrait for the Build header");
+  const d6 = fs.readFileSync(path.join(appDir, "js", "06-desktop.js"), "utf8");
+  const ic = new Function("esc", "fmt", "isP2", "moneyTxt", d6.slice(d6.indexOf("const POECDN="), d6.indexOf("/* ---------- prices from poe.ninja")) + "; return {pIcons, iconOf, moneyHtml};")((x) => String(x), (n) => String(Math.round(n)), () => false, (c) => c + "c");
+  const P = { div: 200, cur: {}, items: { "Headhunter": [{ icon: "https://web.poecdn.com/gen/image/x/HH.png" }], "map:Strand": [{ icon: "https://evil.example/x.png" }] } };
+  ic.pIcons(P, { currencyDetails: [{ name: "Divine Orb", tradeId: "divine", icon: "https://web.poecdn.com/gen/image/d.png" }, { name: "Chaos Orb", tradeId: "chaos", icon: "https://web.poecdn.com/gen/image/c.png" }] });
+  ic.pIcons(P, { core: { items: [{ id: "exalted", name: "Exalted Orb", image: "/gen/image/e.png" }] }, items: [{ id: "x", name: "Bad", image: "https://evil.example/b.png" }] });
+  assert(ic.iconOf(P, "Headhunter") && ic.iconOf(P, "Exalted Orb") === "https://web.poecdn.com/gen/image/e.png" && !ic.iconOf(P, "Bad") && !ic.iconOf(P, "Strand"), "pictures only from GGG's image server");
+  assert(/<img class="coin" src="https:\/\/web\.poecdn\.com\/gen\/image\/d\.png"/.test(ic.moneyHtml(400, P)) && /c\.png/.test(ic.moneyHtml(50, P)), "amounts carry the currency's own icon");
+  // sockets: PoB's "Sockets:" line and GGG's sockets array both become "R-G-B B"
+  const c1 = fs.readFileSync(path.join(appDir, "js", "01-core.js"), "utf8");
+  assert(/it\.sockets=m\[1\]/.test(c1), "Path of Building sockets are read");
+  const api = new Function("stripTags", "FRAME", d6.match(/function apiItem\([\s\S]*?\n\}/)[0] + "; return apiItem;")((x) => x, {});
+  assert.strictEqual(api({ typeLine: "Vaal Regalia", w: 2, h: 3, sockets: [{ group: 0, sColour: "R" }, { group: 0, sColour: "G" }, { group: 1, sColour: "B" }] }, "1").sockets, "R-G B", "GGG's sockets keep their link groups");
+  const r2 = fs.readFileSync(path.join(appDir, "js", "02-render.js"), "utf8");
+  const sk = new Function(r2.slice(r2.indexOf("function socketsOf("), r2.indexOf("function artHtml(")) + "; return {socketsOf, linksOf, socketsHtml};")();
+  assert(sk.linksOf({ sockets: "G-G-G-G-B-R" }) === 6 && sk.linksOf({ sockets: "R-G B-B" }) === 2 && sk.linksOf({}) === 0, "link counts");
+  const h6 = sk.socketsHtml({ sockets: "R-G-B-B-B-B" }, 2, 3);
+  assert((h6.match(/class="sock /g) || []).length === 6 && (h6.match(/class="slink /g) || []).length === 5, "six sockets, five links");
+  // stash grid: the whispered cell finds the item covering it
+  const sg = d6.slice(d6.indexOf("function stashGridHtml("), d6.indexOf("function tradeLi("));
+  const STASHVIEW = { sell: { items: [{ x: 2, y: 4, w: 2, h: 3, icon: "https://web.poecdn.com/x.png", typeLine: "Vaal Regalia", name: "Doom Shell" }], at: Date.now(), quad: false } };
+  const gh = new Function("STASHVIEW", "quadTab", "esc", "stripTags", "POECDN", "tabByName", "DESK", sg + "; return stashGridHtml;")(STASHVIEW, () => false, (x) => String(x), (x) => x, /^https:\/\/web\.poecdn\.com\//, () => null, null);
+  const g1 = gh({ tab: "sell", left: 4, top: 6 });
+  assert(/Doom Shell/.test(g1) && (g1.match(/sgi on/g) || []).length === 1, "the whispered cell lights up the item covering it");
+  assert(/--n:12/.test(gh({ tab: "other", left: 1, top: 1 })), "a tab without items still shows the cell");
+  ok("1.53: GGG's pictures for currency, uniques and maps; sockets and links; stash grid; map, card and ascendancy art");
+} catch (e) { fail("1.53 visuals: " + e.message); }
+
 // immersive overlays: game window detection (Windows answers only about windows; nothing from the game)
 try {
   const { createGameWatch, isGameWindow } = require("../lib/gamewin");

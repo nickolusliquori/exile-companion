@@ -6,7 +6,8 @@ Usage: python3 scripts/itemart.py <PoE 1 RePoE data folder> <PoE 2 RePoE data fo
 The pictures themselves are GGG's, served from web.poecdn.com/image/Art/2DItems/<path>.png; this file only maps names
 to those paths and to the item's inventory size (for the paper doll). Output per game: b (bases) and u (uniques),
 name -> [path without "Art/2DItems/" and ".dds", width, height]; g (gems), name -> [path or "", colour r/g/b/w],
-under the gem's name and, for supports, also without " Support" (how Path of Building names them).
+under the gem's name and, for supports, also without " Support" (how Path of Building names them); m (maps,
+waystones and divination cards), name -> path.
 """
 import json, os, sys
 
@@ -25,6 +26,12 @@ def one(folder):
     B = json.load(open(os.path.join(folder, "base_items.json"), encoding="utf-8"))
     U = json.load(open(os.path.join(folder, "uniques.json"), encoding="utf-8"))
     b, u = {}, {}
+    m = {}
+    for k, v in B.items():
+        # maps and waystones (the current atlas series wins over older map art), divination cards
+        if v.get("item_class") in ("Map", "DivinationCard") and v.get("name") and v.get("visual_identity") and not v["name"].startswith("["):
+            p = short(v["visual_identity"]["dds_file"])
+            if v["name"] not in m or "MapWorlds" in k: m[v["name"]] = p
     for v in B.values():
         if v.get("item_class") not in CLASSES or not v.get("name") or not v.get("visual_identity"): continue
         if v.get("release_state") == "unreleased" or v["name"].startswith("["): continue
@@ -47,7 +54,7 @@ def one(folder):
         col = (v.get("color") or "w").lower()[:1]
         g.setdefault(name, [art, col])
         if name.endswith(" Support"): g.setdefault(name[:-8], [art, col])
-    return {"b": b, "u": u, "g": g}
+    return {"b": b, "u": u, "g": g, "m": m}
 
 if __name__ == "__main__":
     p1, p2, label = sys.argv[1:4]

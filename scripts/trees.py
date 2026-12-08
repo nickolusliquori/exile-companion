@@ -121,9 +121,10 @@ def atlas_categories(data, D, previous):
 # zoom of GGG's sprite sheets (web.poecdn.com)
 def write_classart(path, D, label):
     S = D.get("sprites") or {}
-    out = {"asc": {}, "cls": {}, "v": label}
+    out = {"asc": {}, "cls": {}, "big": {}, "v": label}
     z = "0.1246"
     a = (S.get("ascendancy") or {}).get(z); s = (S.get("startNode") or {}).get(z)
+    ab = (S.get("ascendancy") or {}).get("0.3835")   # a larger copy for the Build page header
     for c in D.get("classes", []):
         if s and ("center" + c["name"].lower()) in s["coords"]:
             k = s["coords"]["center" + c["name"].lower()]
@@ -133,6 +134,9 @@ def write_classart(path, D, label):
             if a and key in a["coords"]:
                 k = a["coords"][key]
                 out["asc"][asc["name"]] = [a["filename"], k["x"], k["y"], k["w"], k["h"], a["w"], a["h"]]
+            if ab and key in ab["coords"]:
+                k = ab["coords"][key]
+                out["big"][asc["name"]] = [ab["filename"], k["x"], k["y"], k["w"], k["h"], ab["w"], ab["h"]]
     with open(path, "w", encoding="utf-8") as f:
         f.write("/* Class and ascendancy portraits from GGG's passive tree sprite sheets (web.poecdn.com). See scripts/trees.py. */\n")
         f.write("window.CLASSART" + "=" + json.dumps(out, separators=(",", ":")) + ";\n")

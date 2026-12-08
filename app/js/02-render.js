@@ -13,10 +13,23 @@ function renderHeader(){
 let CLASSART_P=null;
 function portraitHtml(b,size){
   if(!b)return "";size=size||22;
-  if(!window.CLASSART){if(!CLASSART_P&&typeof loadScriptOnce==="function")CLASSART_P=loadScriptOnce("classart.js","CLASSART").then(()=>renderHeader()).catch(()=>{});return ""}
+  if(!window.CLASSART){if(!CLASSART_P&&typeof loadScriptOnce==="function")CLASSART_P=loadScriptOnce("classart.js","CLASSART").then(()=>{renderHeader();renderBuild()}).catch(()=>{});return ""}
   const a=CLASSART.asc[b.ascend]||CLASSART.cls[b.className];if(!a)return "";
   const [u,x,y,w,h,sw,sh]=a,k=size/Math.min(w,h);
   return `<span class="cport" aria-hidden="true" style="width:${size}px;height:${size}px;background-image:url('${u}');background-size:${(sw*k).toFixed(1)}px ${(sh*k).toFixed(1)}px;background-position:-${(x*k).toFixed(1)}px -${(y*k).toFixed(1)}px"></span>`;
+}
+// map, waystone and divination card pictures (GGG's art, paths from app/itemart.js)
+function mapArt(name){
+  const A=window.ITEMART&&ITEMART[typeof isP2==="function"&&isP2()?"poe2":"poe1"];if(!A){itemArt({});return null}
+  const n=String(name||"").trim(),p=A.m&&(A.m[n]||A.m[n+" Map"]);return p?ART_BASE+p+".png?scale=1":null;
+}
+const mapPic=(name,cls)=>{const u=mapArt(name);return u?`<img class="${cls||"mpic"}" src="${esc(u)}" alt="" loading="lazy">`:""};
+// the ascendancy's art, large and faded, behind the Build page header (GGG's passive tree sprite sheet)
+function ascBgHtml(b){
+  if(!b||!window.CLASSART){portraitHtml(b);return ""}
+  const a=CLASSART.big&&CLASSART.big[b.ascend];if(!a)return "";
+  const [u,x,y,w,h,sw,sh]=a,size=260,k=size/w;
+  return `<span class="asc-bg" aria-hidden="true" style="width:${size}px;height:${(h*k).toFixed(0)}px;background-image:url('${u}');background-size:${(sw*k).toFixed(0)}px ${(sh*k).toFixed(0)}px;background-position:-${(x*k).toFixed(0)}px -${(y*k).toFixed(0)}px"></span>`;
 }
 // gem pictures (PoE 1) and the gem's colour (both games), from app/itemart.js
 function gemArt(name){
@@ -35,7 +48,7 @@ let ITEMART_P=null;
 function itemArt(it){
   if(!it)return null;if(it.icon)return {url:it.icon,w:it.w||2,h:it.h||2};
   const A=window.ITEMART&&ITEMART[typeof isP2==="function"&&isP2()?"poe2":"poe1"];
-  if(!A){if(!ITEMART_P&&typeof loadScriptOnce==="function")ITEMART_P=loadScriptOnce("itemart.js","ITEMART").then(()=>{renderBuild()}).catch(()=>{});return null}
+  if(!A){if(!ITEMART_P&&typeof loadScriptOnce==="function")ITEMART_P=loadScriptOnce("itemart.js","ITEMART").then(()=>{typeof renderAll==="function"?renderAll():renderBuild()}).catch(()=>{});return null}
   const r=String(it.rarity||"").toUpperCase();
   let hit=(r==="UNIQUE"&&A.u[it.name])||A.b[it.base]||A.b[String(it.base||"").replace(/^Superior /,"")]||A.u[it.name];
   // magic items carry their prefix and suffix in the name: find the longest base name inside it
@@ -47,6 +60,24 @@ const GEAR_SLOTS=[["Weapon 1","sword"],["Weapon 2","shield"],["Helmet","helmet"]
 const DOLL={"Weapon 1":[1,1,2,4],"Weapon 2":[7,1,2,4],"Helmet":[4,1,2,2],"Amulet":[6,2,1,1],"Body Armour":[4,3,2,3],"Ring 1":[3,4,1,1],"Ring 2":[6,4,1,1],"Gloves":[1,5,2,2],"Boots":[7,5,2,2],"Belt":[4,6,2,1],"Flask 1":[2,7,1,2],"Flask 2":[3,7,1,2],"Flask 3":[4,7,1,2],"Flask 4":[5,7,1,2],"Flask 5":[6,7,1,2]};
 const INSP={kind:null,id:null,slot:null,tab:"details"};
 function slotMapOf(b){const m={};currentSlots(b).forEach(s=>{if(b.items[s.itemId])m[s.name]=b.items[s.itemId]});return m}
+/* sockets and links over the item art, laid out like the game: two columns snaking downwards (one column for
+   one-wide items), link bars between linked sockets */
+function socketsOf(it){
+  const s=it&&it.sockets;if(!s)return null;const out=[];let gi=0;
+  s.split(/\s+/).forEach(g=>{g.split("-").forEach((c,i)=>out.push({c:c[0],g:gi,linked:i>0}));gi++});
+  return out.length?out:null;
+}
+function linksOf(it){const s=socketsOf(it);if(!s)return 0;const c={};s.forEach(x=>c[x.g]=(c[x.g]||0)+1);return Math.max(...Object.values(c))}
+function socketsHtml(it,w,h){
+  const s=socketsOf(it);if(!s)return "";w=Math.max(1,Math.min(2,w||2));h=Math.max(1,h||Math.ceil(s.length/w));
+  const pos=i=>{if(w===1)return [0,i];const r=Math.floor(i/2),c=i%2;return [r%2===0?c:1-c,r]};
+  const cx=x=>(x+.5)/w*100,cy=y=>(y+.5)/h*100;
+  let html="";
+  s.forEach((x,i)=>{if(!x.linked)return;const [ax,ay]=pos(i-1),[bx,by]=pos(i);
+    html+=`<span class="slink ${ax===bx?"v":"h"}" style="left:${Math.min(cx(ax),cx(bx))}%;top:${Math.min(cy(ay),cy(by))}%;${ax===bx?`height:${Math.abs(cy(by)-cy(ay))}%`:`width:${Math.abs(cx(bx)-cx(ax))}%`}"></span>`});
+  s.forEach((x,i)=>{const [px,py]=pos(i);html+=`<span class="sock s-${x.c}" style="left:${cx(px)}%;top:${cy(py)}%;width:${100/w*.42}%"></span>`});
+  return `<span class="socks" aria-label="${linksOf(it)}-link">${html}</span>`;
+}
 function artHtml(it,icon,cls){const a=itemArt(it);return `<span class="${cls||"gico"}">${a?`<img class="gart" src="${esc(a.url)}" alt="" loading="lazy">`:""}<span class="gglyph"${a?" hidden":""}>${svgIcon(icon,"ico-g")}</span></span>`}
 function bindArt(el){el.querySelectorAll("img.gart").forEach(i=>{i.onerror=()=>{i.hidden=true;const g=i.nextElementSibling;if(g)g.hidden=false}})}
 const R_COLORS={fire:"#ef7a4d",cold:"#6db3f2",lightning:"#f0d34f",chaos:"#cf72e0"};
@@ -79,11 +110,13 @@ function gearHtml(){
   const m=slotMapOf(B),doll=(S.gearView||"list")==="doll";
   const sp=currentSpec(B),jw=sp?sp.jewels.map((id,i)=>[`Tree jewel ${i+1}`,B.items[id]]).filter(x=>x[1]):[];
   const selC=it=>it&&INSP.kind==="item"&&INSP.id===it.id?" sel":"";
-  const rowH=(slot,ic,it)=>it?`<button class="gslot ${it.rarity||""}${selC(it)}" data-insp="${esc(it.id)}" data-slot="${esc(slot)}">${artHtml(it,ic)}<span class="gtxt"><span class="gnm">${esc(it.name||it.base)}</span>${it.base&&it.base!==it.name?`<span class="gbase">${esc(it.base)}</span>`:""}</span><span class="gsl">${esc(slot)}</span></button>`
+  const rowH=(slot,ic,it)=>it?`<button class="gslot ${it.rarity||""}${selC(it)}" data-insp="${esc(it.id)}" data-slot="${esc(slot)}">${artHtml(it,ic)}<span class="gtxt"><span class="gnm">${esc(it.name||it.base)}</span>${it.base&&it.base!==it.name?`<span class="gbase">${esc(it.base)}</span>`:""}</span><span class="gsl">${linksOf(it)>=4?`<span class="lbadge">${linksOf(it)}L</span>`:""}${esc(slot)}</span></button>`
     :`<div class="gslot empty">${artHtml(null,ic)}<span class="gtxt"><span class="gnm muted">Empty</span></span><span class="gsl">${esc(slot)}</span></div>`;
   const used=GEAR_SLOTS.filter(([s])=>m[s]||!/^Flask [45]$|^Weapon 2$/.test(s)||m["Weapon 2"]);
   const list=`<div class="gslots">${used.map(([s,ic])=>rowH(s,ic,m[s])).join("")}</div>${jw.length?`<h3 class="small muted" style="margin:6px 0 0">Jewels in the tree</h3><div class="gslots">${jw.map(([s,it])=>rowH(s,"jewel",it)).join("")}</div>`:""}`;
-  const dollH=`<div class="doll">${GEAR_SLOTS.map(([s,ic])=>{const p=DOLL[s],it=m[s];return `<${it?"button":"div"} class="dcell ${it?it.rarity||"":"empty"}${selC(it)}" style="grid-column:${p[0]}/span ${p[2]};grid-row:${p[1]}/span ${p[3]}" ${it?`data-insp="${esc(it.id)}" data-slot="${esc(s)}" title="${esc(s)}: ${esc(it.name||it.base)}"`:`title="${esc(s)}: empty"`}>${artHtml(it,ic,"dart")}</${it?"button":"div"}>`}).join("")}</div>
+  const fit=(it,p)=>{const a=itemArt(it);if(!a)return artHtml(it,"","dart");const k=Math.min(p[2]/a.w,p[3]/a.h);
+    return `<span class="dbox" style="width:${a.w*k/p[2]*100}%;height:${a.h*k/p[3]*100}%"><img class="gart" src="${esc(a.url)}" alt="">${socketsHtml(it,a.w,a.h)}</span>`};
+  const dollH=`<div class="doll">${GEAR_SLOTS.map(([s,ic])=>{const p=DOLL[s],it=m[s];return `<${it?"button":"div"} class="dcell ${it?it.rarity||"":"empty"}${selC(it)}" style="grid-column:${p[0]}/span ${p[2]};grid-row:${p[1]}/span ${p[3]}" ${it?`data-insp="${esc(it.id)}" data-slot="${esc(s)}" title="${esc(s)}: ${esc(it.name||it.base)}${linksOf(it)>=2?` (${linksOf(it)}-link)`:""}"`:`title="${esc(s)}: empty"`}>${it?fit(it,p):artHtml(null,ic,"dart")}</${it?"button":"div"}>`}).join("")}</div>
     ${jw.length?`<div class="row" style="justify-content:center;gap:6px;margin-top:8px">${jw.map(([s,it])=>`<button class="dcell jw ${it.rarity||""}${selC(it)}" data-insp="${esc(it.id)}" data-slot="${esc(s)}" title="${esc(s)}: ${esc(it.name)}">${artHtml(it,"jewel","dart")}</button>`).join("")}</div>`:""}`;
   return `<div class="row" style="justify-content:space-between"><h2>Gear</h2><div class="seg" role="group" aria-label="Gear view"><button aria-pressed="${!doll}" data-gv="list">List</button><button aria-pressed="${doll}" data-gv="doll">Paper doll</button></div></div>${Object.keys(m).length||jw.length?(doll?dollH:list):'<p class="muted" style="margin:0">No items in this export.</p>'}`;
 }
@@ -110,7 +143,7 @@ function renderInsp(){
     el.querySelectorAll("[data-hr]").forEach(b=>b.onclick=async()=>{const slot=B===C&&C!==G?"current":"goal",e=store.get("hist."+slot,[])[+b.dataset.hr];if(!e||!e.xml)return;const prev=slot==="goal"?G:C;await loadSlot(slot,e.xml,false);recordHistory(slot,prev,slot==="goal"?G:C,e.xml,"restored");toast("Went back to the version from "+new Date(e.at).toLocaleString())});
     return}
   if(INSP.kind==="item"&&B.items[INSP.id]){const it=B.items[INSP.id],a=itemArt(it);
-    body=`<div class="insp-art">${a?`<img class="gart" src="${esc(a.url)}" alt="">`:""}</div><div class="itip">${itemTipHtml(it)}</div>
+    body=`<div class="insp-art">${a?`<span class="ibox" style="aspect-ratio:${a.w}/${a.h}"><img class="gart" src="${esc(a.url)}" alt="">${socketsHtml(it,a.w,a.h)}</span>`:""}</div><div class="itip">${itemTipHtml(it)}</div>
       <div class="row" style="gap:6px"><button class="btn primary small" data-ia="craft">Plan a craft for this slot</button><button class="btn ghost small" data-ia="upgrade">Find an upgrade</button><button class="btn ghost small" data-ia="close">Close</button></div>
       <p class="small muted" style="margin:0">${esc(INSP.slot||"")}</p>`;
   } else if(INSP.kind==="gem"){const [gi,ji]=String(INSP.id).split(":").map(Number),g=currentSkills(B)[gi],gem=g&&g.gems[ji];
@@ -134,7 +167,7 @@ const inspTabs=()=>`<div class="seg insp-tabs" role="tablist" aria-label="Detail
 function bindInspTabs(el){el.querySelectorAll("[data-it]").forEach(b=>b.onclick=()=>{INSP.tab=b.dataset.it;renderInsp()})}
 function renderBuild(){
   const sp=currentSpec(B);
-  $("buildSummary").innerHTML=`
+  $("buildSummary").innerHTML=`${ascBgHtml(B)}
     <div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">${esc(B.ascend||B.className)} <span class="muted small">Level ${B.level} · ${esc(T.main)}</span></h2>
     ${sp?`<span class="small muted">${sp.nodes} passives · tree ${esc(sp.version.replace("_","."))}</span>`:""}</div>
     <div class="fgrid">
