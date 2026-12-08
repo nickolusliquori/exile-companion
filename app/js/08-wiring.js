@@ -159,7 +159,19 @@ function cmdkIndex(){
   document.querySelectorAll("section.tab").forEach(sec=>{const tab=sec.id.slice(4);if(!tabVisible(tab))return;
     sec.querySelectorAll(".card").forEach(c=>{if(c.hidden)return;const h=c.querySelector("h2");const t=h&&h2Text(h);if(!t)return;
       out.push({k:names[tab],t,run:()=>{showTab(tab);setTimeout(()=>{c.scrollIntoView({block:"start",behavior:"smooth"});c.classList.remove("flash");void c.offsetWidth;c.classList.add("flash")},40)}})})});
-  const seen=new Set();document.querySelectorAll("#tab-build [data-item]").forEach(b=>{const ln=(b.innerText||b.textContent).split(/\n+/).map(x=>x.trim()).filter(Boolean);const t=(ln.length>=2?ln[1]+" · "+ln[0]:ln[0]||"").slice(0,80);if(!t||seen.has(t))return;seen.add(t);out.push({k:"Item",t,run:()=>b.click()})});
+  // inside the build: gear, gems, passives and stats, so Ctrl K jumps straight to them
+  const bb=typeof viewB==="function"?viewB():null;
+  if(bb&&!(typeof isP2==="function"&&isP2())){
+    const toBuild=fn=>()=>{showTab("build");INSP.tab="details";fn();renderBuild();setTimeout(()=>{const e=document.querySelector("#tab-build .sel");if(e)e.scrollIntoView({block:"center",behavior:"smooth"})},60)};
+    currentSlots(bb).forEach(s=>{const it=bb.items[s.itemId];if(it)out.push({k:"Gear",t:`${it.name||it.base} · ${s.name}`,run:toBuild(()=>{INSP.kind="item";INSP.id=it.id;INSP.slot=s.name})})});
+    const sg=new Set();currentSkills(bb).forEach((g,gi)=>g.gems.forEach((gem,ji)=>{if(sg.has(gem.name))return;sg.add(gem.name);out.push({k:"Gem",t:`${gem.name} · ${g.label||g.slot||"group "+(gi+1)}`,run:toBuild(()=>{INSP.kind="gem";INSP.id=gi+":"+ji})})}));
+    const st=bb.stats||{},stat=(t,v,sfx)=>{if(v!=null&&!isNaN(v))out.push({k:"Stat",t:`${t}: ${fmt(+v)}${sfx||""}`,run:()=>{showTab("build");const r=[...document.querySelectorAll("#railBuild .rrow, #railBuild .rp")].find(x=>x.textContent.includes(t));if(r){r.scrollIntoView({block:"center"});r.classList.remove("flash");void r.offsetWidth;r.classList.add("flash")}}})};
+    stat("Life",st.Life);stat("Energy shield",st.EnergyShield);stat("Mana",st.Mana);stat("Effective HP",st.TotalEHP);stat("Armour",st.Armour);stat("Evasion",st.Evasion);stat("Strength",st.Str);stat("Dexterity",st.Dex);stat("Intelligence",st.Int);stat("Spell suppression",st.SpellSuppressionChance,"%");
+    const td=window.SKILLTREE;
+    if(td){const sp=currentSpec(bb),have=new Set(sp?sp.ids.map(Number):[]);
+      td.nodes.forEach((n,i)=>{if(n[3]!=="n"&&n[3]!=="k")return;out.push({k:have.has(n[0])?"Passive (taken)":"Passive",t:n[4],run:()=>{showTab("trees");setTimeout(async()=>{TV.kind="skill";if(typeof tvEnsure==="function")await tvEnsure();const c=$("tvCanvas");if(!c)return;TV.scale=0.35;TV.ox=c.clientWidth/2-n[1]*TV.scale;TV.oy=c.clientHeight/2-n[2]*TV.scale;TV.sel=i;renderTvSel();tvDraw()},400)}})});}
+    else if(typeof loadScriptOnce==="function")loadScriptOnce("treedata.js","SKILLTREE").then(()=>{if(cmdk.open){CMDK=cmdkIndex();cmdkRender()}}).catch(()=>{});
+  }
   return out;
 }
 function fuzzy(q,t){
@@ -175,7 +187,7 @@ function cmdkRender(){
   else res=CMDK.map(x=>{let m=fuzzy(q,x.t);if(!m&&q.includes(" ")){const hay=(x.t+" "+x.k).toLowerCase();if(q.split(/\s+/).every(w=>hay.includes(w)))m={sc:20,h:esc(x.t)}}
       if(!m&&x.k&&x.k.toLowerCase().startsWith(q))m={sc:5,h:esc(x.t)};return m?{x,h:m.h,sc:m.sc+(x.k==="Page"?30:0)}:null}).filter(Boolean).sort((a,b)=>b.sc-a.sc);
   CMDK_ITEMS=res.slice(0,40);CMDK_SEL=Math.min(CMDK_SEL,Math.max(0,CMDK_ITEMS.length-1));
-  $("cmdkList").innerHTML=CMDK_ITEMS.length?CMDK_ITEMS.map((r,i)=>`<li role="option" data-i="${i}" aria-selected="${i===CMDK_SEL}"><span>${r.h}</span><span class="k">${esc(r.x.k||"")}</span></li>`).join(""):'<li class="empty">Nothing matches. Try a page name like "maps" or a card like "net worth".</li>';
+  $("cmdkList").innerHTML=CMDK_ITEMS.length?CMDK_ITEMS.map((r,i)=>`<li role="option" data-i="${i}" aria-selected="${i===CMDK_SEL}"><span>${r.h}</span><span class="k">${esc(r.x.k||"")}</span></li>`).join(""):'<li class="empty">Nothing matches. Try a page name like "maps", a card like "net worth", or a gem, item or passive from your build.</li>';
   const sel=$("cmdkList").querySelector('[aria-selected="true"]');if(sel)sel.scrollIntoView({block:"nearest"});
 }
 function cmdkRun(i){const r=CMDK_ITEMS[i];if(!r)return;cmdk.close();r.x.run()}

@@ -376,6 +376,30 @@ const S=(()=>{let s=store.get("state",null);if(!s||typeof s!=="object"||Array.is
 const save=()=>store.set("state",S);
 
 function reanalyze(){TG=G?analyze(G):null;TC=C?analyze(C):null}
+/* build history: what changed each time you import (or sync) a build, with the export kept so you can go back */
+function buildDiff(a,b){
+  const d={level:a.level!==b.level?[a.level,b.level]:null,passAdd:[],passRem:[],gear:[],gemAdd:[],gemRem:[],gemLvl:[]};
+  const pa=new Set(((currentSpec(a)||{}).ids||[]).map(Number)),pb=new Set(((currentSpec(b)||{}).ids||[]).map(Number));
+  pb.forEach(x=>{if(!pa.has(x))d.passAdd.push(x)});pa.forEach(x=>{if(!pb.has(x))d.passRem.push(x)});
+  const gear=x=>Object.fromEntries(currentSlots(x).map(s=>[s.name,x.items[s.itemId]&&(x.items[s.itemId].name||x.items[s.itemId].base)]));
+  const ga=gear(a),gb=gear(b);Object.keys({...ga,...gb}).forEach(k=>{if((ga[k]||null)!==(gb[k]||null))d.gear.push([k,ga[k]||null,gb[k]||null])});
+  const gm=x=>{const m=new Map();currentSkills(x).forEach(g=>g.gems.forEach(e=>{if(!m.has(e.name))m.set(e.name,e.level)}));return m};
+  const ma=gm(a),mb=gm(b);mb.forEach((l,n)=>{if(!ma.has(n))d.gemAdd.push(n);else if(ma.get(n)!==l)d.gemLvl.push([n,ma.get(n),l])});ma.forEach((l,n)=>{if(!mb.has(n))d.gemRem.push(n)});
+  return d;
+}
+const diffEmpty=d=>!d||(!d.level&&!d.passAdd.length&&!d.passRem.length&&!d.gear.length&&!d.gemAdd.length&&!d.gemRem.length&&!d.gemLvl.length);
+function recordHistory(slot,prev,next,xml,how){
+  try{
+    const key="hist."+slot;let h=store.get(key,[]);if(!Array.isArray(h))h=[];
+    const diff=prev?buildDiff(prev,next):null;
+    if(prev&&diffEmpty(diff)&&how!=="restored")return;
+    h.unshift({at:Date.now(),how,level:next.level,asc:next.ascend||next.className,main:mainSkillName(next),diff,xml:xml||null});
+    // keep 12 entries; the exports themselves only for the last 5 (they're large)
+    let kept=0;h=h.slice(0,12).map(e=>{if(e.xml){kept++;if(kept>5)e={...e,xml:null}}return e});
+    // if storage is full, drop the oldest kept exports first
+    for(;;){try{localStorage.setItem("ec330."+key,JSON.stringify(h));break}catch(err){const i=h.map(e=>!!e.xml).lastIndexOf(true);if(i<0){h=h.slice(0,4);store.set(key,h);break}h[i]={...h[i],xml:null}}}
+  }catch(e){}
+}
 async function loadSlot(slot,xml,example,noRender){
   const b=parsePob(xml);
   if(slot==="current"){C=b;exC=!!example;if(!example)store.set("xml.current",xml)}

@@ -237,7 +237,7 @@ section.tab .card{scroll-margin-top:140px}
 #cmdkList mark{background:none;color:var(--gold);font-weight:700}
 #cmdkList .empty{color:var(--muted);cursor:default}
 .cmdk-foot{margin:0;padding:8px 14px;border-top:1px solid var(--line)}
-.card.flash{animation:flash 1.6s ease-out}
+:is(.card,.rrow,.rp).flash{animation:flash 1.6s ease-out}
 @keyframes flash{0%{box-shadow:0 0 0 2px var(--gold),0 0 30px rgba(212,174,98,.5)}100%{box-shadow:none}}
 .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
 .hgrid .btn{text-align:left;display:flex;flex-direction:column;gap:2px}
@@ -519,3 +519,23 @@ button.gem:hover{background:rgba(255,255,255,.05)}
 /* the example-build note: one slim line instead of a big banner */
 #exampleBanner{padding:8px 12px;gap:10px}#exampleBanner p{font-size:.9rem;margin:0}
 .insp-title{font:700 1.15rem/1.25 var(--display);color:var(--text)}
+
+/* gems: GGG's gem picture and the gem's colour */
+button.gem{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;border-left:3px solid transparent;padding:3px 4px 3px 6px}
+.gem.gc-r{border-left-color:#d4564b}.gem.gc-g{border-left-color:#5fbf6a}.gem.gc-b{border-left-color:#6c97ec}.gem.gc-w{border-left-color:#bdbdbd}
+.gimg{width:24px;height:24px;display:grid;place-items:center}.gimg img{max-width:24px;max-height:24px}
+.gdot{width:12px;height:12px;border-radius:50%;background:#888;box-shadow:inset 0 -2px 3px rgba(0,0,0,.5)}
+.gc-r .gdot{background:#c9463c}.gc-g .gdot{background:#4fae5a}.gc-b .gdot{background:#5a84de}
+.gname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* class portraits in the build chips */
+.cport{display:inline-block;border-radius:50%;background-repeat:no-repeat;vertical-align:middle;margin-right:6px;box-shadow:0 0 0 1px var(--gold-dim);flex:none}
+/* tree: points and Σ totals */
+.tpoints{display:flex;gap:18px}.tpoints>div{display:grid}.tpoints .k{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}.tpoints b{font:700 1.6rem/1.1 var(--display)}
+.ttot summary{cursor:pointer}.ttl{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-height:46vh;overflow:auto}
+.ttl li{display:flex;justify-content:space-between;gap:8px;font-size:.86rem;padding:2px 4px;border-bottom:1px solid rgba(255,255,255,.05);color:#8f8fff}
+/* details panel tabs and build history */
+.insp-tabs{display:flex}.insp-tabs button{flex:1}
+ol.hist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ol.hist li{display:grid;gap:2px;padding:8px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.02)}
+ol.hist li:first-child{border-color:var(--gold-dim)}
+ol.hist .good{color:var(--good)}ol.hist .bad{color:var(--bad)}

@@ -548,16 +548,35 @@ function renderTvSel(){
   const kindName={s:"Passive",n:"Notable",k:"Keystone",m:"Mastery",j:"Jewel socket",c:"Class start"}[n[3]]||"";
   el.innerHTML=`<div class="insp-title">${esc(n[4]||kindName)}</div><div class="row" style="gap:6px"><span class="pill">${kindName}</span><span class="pill ${s==="add"?"good":s==="remove"?"bad":s==="shared"?"gold":""}">${lab}</span></div>${n[5]?`<div class="small" style="white-space:pre-line">${esc(stripTags(n[5]))}</div>`:""}`;
 }
+// Σ: add up what a set of allocated passives gives ("+12% to Fire Resistance" + "+10% to Fire Resistance" = +22%)
+function treeTotals(d,ids){
+  const sums=new Map();
+  d.nodes.forEach(n=>{if(!ids.has(n[0])||n[3]==="m"||n[3]==="c"||n[3]==="j"||!n[5])return;
+    stripTags(n[5]).split("\n").forEach(line=>{line=line.trim();if(!line)return;
+      const nums=line.match(/\d+(?:\.\d+)?/g)||[];const key=line.replace(/\d+(?:\.\d+)?/g,"#");
+      const e=sums.get(key)||{key,vals:nums.map(()=>0),n:0};if(e.vals.length!==nums.length){e.vals=nums.map(()=>0)}
+      nums.forEach((v,i)=>e.vals[i]+=+v);e.n++;sums.set(key,e)})});
+  return [...sums.values()].map(e=>{let i=0;const text=e.key.replace(/#/g,()=>{const v=e.vals[i++];return String(Math.round(v*10)/10)});return {text,n:e.n,num:e.vals.length>0}}).sort((a,b)=>b.n-a.n||a.text.localeCompare(b.text));
+}
 function renderTreeSide(){
   const el=$("tvSide");if(!el) return;const d=TV.data[TV.kind];
   if(TV.kind==="skill"){
     const sets=tvSets();const nm=id=>{const n=d&&d.nodes.find(x=>x[0]===id);return n?n[4]:null};
     const add=[...sets.a].filter(i=>!sets.b.has(i)),rem=[...sets.b].filter(i=>!sets.a.has(i)),shared=[...sets.a].filter(i=>sets.b.has(i)).length;
     const notable=ids=>d?ids.map(id=>d.nodes.find(x=>x[0]===id)).filter(n=>n&&(n[3]==="n"||n[3]==="k")).map(n=>n[4]):[];
-    el.innerHTML=`<div class="row"><span class="pill gold">${shared} shared</span><span class="pill good">${add.length} to take</span><span class="pill bad">${rem.length} to refund</span></div>
+    const pts=x=>[...x].filter(id=>{const n=d&&d.nodes.find(y=>y[0]===id);return n&&n[3]!=="m"&&n[3]!=="c"}).length;
+    const which=TV.mode==="current"&&sets.b.size?sets.b:sets.a,tot=d?treeTotals(d,which):[];
+    el.innerHTML=`<div class="tpoints"><div><span class="k">Guide</span><b class="num">${pts(sets.a)}</b><span class="k">points</span></div>${sets.b.size?`<div><span class="k">You</span><b class="num">${pts(sets.b)}</b><span class="k">points</span></div>`:""}</div>
+      <div class="row"><span class="pill gold">${shared} shared</span><span class="pill good">${add.length} to take</span><span class="pill bad">${rem.length} to refund</span></div>
       ${C&&C!==G?"":emptyBox("Import your current character (or sync it from your account) to see what's left to buy.",[["Import current character","importCurrent"]].concat(DESK?[["Sync from account","syncChar"]]:[]))}
       ${notable(add).length?`<p class="small" style="margin:0"><b style="color:var(--good)">Notables to take:</b> ${notable(add).map(esc).join(", ")}</p>`:""}
-      ${notable(rem).length?`<p class="small" style="margin:0"><b style="color:var(--bad)">Notables to refund:</b> ${notable(rem).map(esc).join(", ")}</p>`:""}`;
+      ${notable(rem).length?`<p class="small" style="margin:0"><b style="color:var(--bad)">Notables to refund:</b> ${notable(rem).map(esc).join(", ")}</p>`:""}
+      ${tot.length?`<details class="ttot"${TV.totOpen?" open":""}><summary><b>Σ What ${which===sets.b&&TV.mode==="current"?"your":"the guide's"} passives add up to</b> <span class="muted small">(${tot.length} lines)</span></summary>
+        <input type="search" id="tvTotQ" placeholder="Filter, e.g. life or fire" value="${esc(TV.totQ||"")}" style="width:100%;margin:6px 0">
+        <ul class="ttl">${tot.filter(t=>!TV.totQ||t.text.toLowerCase().includes(TV.totQ.toLowerCase())).slice(0,80).map(t=>`<li><span>${esc(t.text)}</span>${t.n>1?`<span class="muted small num">×${t.n}</span>`:""}</li>`).join("")}</ul>
+        <p class="note" style="margin:0">Masteries and jewels aren't counted. Ascendancy passives aren't in this tree.</p></details>`:""}`;
+    const tq=$("tvTotQ");if(tq)tq.oninput=()=>{TV.totQ=tq.value;const p=tq.selectionStart;renderTreeSide();const n=$("tvTotQ");if(n){n.focus();n.setSelectionRange(p,p)}};
+    const dt=el.querySelector("details.ttot");if(dt)dt.ontoggle=()=>{TV.totOpen=dt.open};
   } else {
     const sets=tvSets();const counts={};if(d)d.nodes.forEach(n=>{if(sets.a.has(n[0])&&n[3]!=="m")counts[n[8]]=(counts[n[8]]||0)+1});
     el.innerHTML=`<div class="row"><span class="pill gold">${sets.a.size} allocated</span>${TV.planned?`<span class="pill good">${TV.planned.filter(x=>!sets.a.has(x)).length} more in plan</span>`:""}</div>

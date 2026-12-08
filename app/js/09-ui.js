@@ -144,7 +144,9 @@ async function importBuild(input,slot){
   if(window.exileDesktop&&/^https?:\/\//i.test(input)){link=input.slice(0,200);input=await fetchPobLink(input)}
   const xml=await decodePob(input);
   if(slot==="goal"&&exC&&C){C=null}
+  const prev=slot==="goal"?(exG?null:G):(exC?null:C);
   await loadSlot(slot,xml,false);
+  recordHistory(slot,prev,slot==="goal"?G:C,xml,link?"imported from "+link.replace(/^https?:\/\//,"").slice(0,40):"imported");
   if(slot==="goal"){S.goalLink=link;save()}   /* the guide's link, for Twitch !build */
   S.view=slot;save();renderBuild();bindItems();
 }

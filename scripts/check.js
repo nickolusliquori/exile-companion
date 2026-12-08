@@ -618,6 +618,7 @@ try {
   assert.strictEqual(label("craftdata.js"), src.repoe, "craftdata.js version matches");
   assert.strictEqual(label("mapmods.js"), src.repoe, "mapmods.js version matches");
   assert.strictEqual(label("poe2ids.js"), `${src.repoe2} / ${src.pob2Tree}`, "poe2ids.js version matches");
+  assert.strictEqual(label("classart.js"), src.skilltree, "classart.js version matches");
   assert(String(label("itemart.js")).endsWith(" / " + src.repoe2), "itemart.js version matches");
   for (const s of ["scripts/update-data.sh", "scripts/trees.py", "scripts/keep-if-same.py", ".github/workflows/data-update.yml"]) assert(fs.existsSync(path.join(root, s)), s + " exists");
   const wf = fs.readFileSync(path.join(root, ".github", "workflows", "data-update.yml"), "utf8");
@@ -859,6 +860,31 @@ try {
   assert(/"My Games", "Path of Exile 2", "BuildPlanner"/.test(m) && /JSON\.parse\(body\)/.test(m), "build files go to the game's documented folder and must be valid JSON");
   ok("GGG's look: tree sprites and frames, item pictures for PoE 1 and PoE 2, PoE 2 Build Planner IDs");
 } catch (e) { fail("GGG's look: " + e.message); }
+
+// 1.52: gem pictures and colours, class portraits, tree totals, build history
+try {
+  const load = (f, v) => { const w = {}; new Function("window", fs.readFileSync(path.join(appDir, f), "utf8"))(w); return w[v]; };
+  const IA = load("itemart.js", "ITEMART"), CA = load("classart.js", "CLASSART");
+  assert(IA.poe1.g["Lightning Arrow"][1] === "g" && IA.poe1.g["Mirage Archer"] && IA.poe1.g["Trinity"][1] === "b" && /^Gems\//.test(IA.poe1.g["Grace"][0]), "PoE 1 gems: picture and colour, supports also without \"Support\"");
+  assert(Object.keys(IA.poe2.g).length > 300 && Object.values(IA.poe2.g).every(([, c]) => /^[rgbw]$/.test(c)), "PoE 2 gems have a colour");
+  assert(CA.asc.Deadeye && CA.cls.Ranger && Object.values({ ...CA.asc, ...CA.cls }).every(([u]) => /^https:\/\/web\.poecdn\.com\/image\/passive-skill\//.test(u)), "portraits come from GGG's tree sprite sheets");
+  const f7 = fs.readFileSync(path.join(appDir, "js", "07-features.js"), "utf8");
+  const tt = new Function("stripTags", f7.match(/function treeTotals\([\s\S]*?\n\}/)[0] + "; return treeTotals;")((x) => x);
+  const d = { nodes: [[1, 0, 0, "s", "a", "+10% to Fire Resistance"], [2, 0, 0, "s", "b", "+12% to Fire Resistance\n5% increased maximum Life"], [3, 0, 0, "m", "m", "+50% to Fire Resistance"], [4, 0, 0, "n", "c", "Adds 3 to 6 Fire Damage"], [5, 0, 0, "n", "d", "Adds 2 to 4 Fire Damage"]] };
+  const tot = tt(d, new Set([1, 2, 3, 4, 5]));
+  assert(tot[0].text === "+22% to Fire Resistance" && tot[0].n === 2, "same lines add up: " + JSON.stringify(tot[0]));
+  assert(tot.some((x) => x.text === "Adds 5 to 10 Fire Damage") && !tot.some((x) => /\+50%|72%/.test(x.text)), "ranges add up per number; masteries aren't counted");
+  const c1 = fs.readFileSync(path.join(appDir, "js", "01-core.js"), "utf8");
+  const helpers = `function currentSpec(b){return b.spec}function currentSlots(b){return b.slots}function currentSkills(b){return b.skills}`;
+  const bd = new Function(helpers + c1.match(/function buildDiff\([\s\S]*?\n\}/)[0] + "; const diffEmpty=" + c1.match(/const diffEmpty=([^;]+);/)[1] + "; return {buildDiff, diffEmpty};")();
+  const A = { level: 80, spec: { ids: ["1", "2"] }, slots: [{ name: "Helmet", itemId: 1 }], items: { 1: { name: "Old Hat" } }, skills: [{ gems: [{ name: "Arc", level: 18 }, { name: "Trinity", level: 20 }] }] };
+  const B = { level: 82, spec: { ids: ["2", "3"] }, slots: [{ name: "Helmet", itemId: 1 }], items: { 1: { name: "Devoto's Devotion" } }, skills: [{ gems: [{ name: "Arc", level: 20 }, { name: "Grace", level: 20 }] }] };
+  const df = bd.buildDiff(A, B);
+  assert(JSON.stringify(df.level) === "[80,82]" && df.passAdd[0] === 3 && df.passRem[0] === 1 && df.gear[0][2] === "Devoto's Devotion" && df.gemAdd[0] === "Grace" && df.gemRem[0] === "Trinity" && df.gemLvl[0][2] === 20, "the diff sees level, passives, gear and gems");
+  assert(bd.diffEmpty(bd.buildDiff(A, A)), "an unchanged re-import records nothing");
+  assert(/hist\.\"\+slot|"hist\."\+slot/.test(c1) && /kept>5/.test(c1), "history keeps a few exports and is per slot");
+  ok("1.52: gem pictures and colours, class portraits from GGG's sheets, tree totals add up, build history diff");
+} catch (e) { fail("1.52 visuals: " + e.message); }
 
 // immersive overlays: game window detection (Windows answers only about windows; nothing from the game)
 try {

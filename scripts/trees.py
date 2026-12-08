@@ -117,6 +117,26 @@ def atlas_categories(data, D, previous):
         txt = " ".join([d.get("name", ""), " ".join(d.get("stats", [])), d.get("icon", "")]).lower()
         n.append(next((c for c, rx in ATLAS_WORDS if re.search(rx, txt)), "general"))
 
+# small portraits for the header chips: each ascendancy's circle art and each class's centre art, at the smallest
+# zoom of GGG's sprite sheets (web.poecdn.com)
+def write_classart(path, D, label):
+    S = D.get("sprites") or {}
+    out = {"asc": {}, "cls": {}, "v": label}
+    z = "0.1246"
+    a = (S.get("ascendancy") or {}).get(z); s = (S.get("startNode") or {}).get(z)
+    for c in D.get("classes", []):
+        if s and ("center" + c["name"].lower()) in s["coords"]:
+            k = s["coords"]["center" + c["name"].lower()]
+            out["cls"][c["name"]] = [s["filename"], k["x"], k["y"], k["w"], k["h"], s["w"], s["h"]]
+        for asc in c.get("ascendancies", []):
+            key = "Classes" + asc["name"].replace(" ", "")
+            if a and key in a["coords"]:
+                k = a["coords"][key]
+                out["asc"][asc["name"]] = [a["filename"], k["x"], k["y"], k["w"], k["h"], a["w"], a["h"]]
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("/* Class and ascendancy portraits from GGG's passive tree sprite sheets (web.poecdn.com). See scripts/trees.py. */\n")
+        f.write("window.CLASSART" + "=" + json.dumps(out, separators=(",", ":")) + ";\n")
+
 def write(path, var, label, data):
     with open(path, "w", encoding="utf-8") as f:
         f.write(f"/* From GGG's official {label}. Node positions follow GGG's documented orbit layout. */\n")
@@ -137,5 +157,6 @@ if __name__ == "__main__":
     atlas_categories(a, AD, prev)
     s["v"] = sv; a["v"] = av
     write(os.path.join(app, "treedata.js"), "SKILLTREE", f"skilltree-export ({sv})", s)
+    write_classart(os.path.join(app, "classart.js"), json.load(open(os.path.join(skill, "data.json"), encoding="utf-8")), sv)
     write(os.path.join(app, "atlasdata.js"), "ATLASTREE", f"atlastree-export ({av})", a)
     print(f"passive tree: {len(s['nodes'])} nodes, {len(s['edges'])} edges; atlas tree: {len(a['nodes'])} nodes, {len(a['edges'])} edges")

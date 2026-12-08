@@ -383,6 +383,7 @@ async function syncCharacter(name,quiet){
   const nb=buildFromCharacter(r.data,prevC);
   ACCT.lastSyncDiff=syncDiff(prevC&&prevC.live?prevC:null,nb);
   C=nb;exC=false;reanalyze();
+  recordHistory("current",prevC,nb,null,"synced from your account");
   S.syncChar=name;S.syncAt=Date.now();
   if(r.data.experience){S.expHist=(S.expHist||[]).filter(x=>Date.now()-x.t<6*3600e3).concat([{t:Date.now(),exp:r.data.experience}]).slice(-20)}
   save();

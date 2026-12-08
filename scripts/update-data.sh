@@ -21,9 +21,9 @@ echo "Fetching RePoE export"
 clone https://github.com/repoe-fork/repoe-fork.github.io "$W/repoe"
 git -C "$W/repoe" sparse-checkout set --no-cone /exported-version.txt /data/mods.json /data/base_items.json /data/essences.json /data/fossils.json /data/crafting_bench_options.json /data/item_classes.json
 RV="$(tr -d '\r\n ' < "$W/repoe/exported-version.txt")"
-git -C "$W/repoe" sparse-checkout add /data/uniques.json
+git -C "$W/repoe" sparse-checkout add /data/uniques.json /data/gems_minimal.json
 clone https://github.com/repoe-fork/poe2 "$W/repoe2"
-git -C "$W/repoe2" sparse-checkout set --no-cone /exported-version.txt /data/base_items.json /data/uniques.json /data/passive_skill_trees/Default.json
+git -C "$W/repoe2" sparse-checkout set --no-cone /exported-version.txt /data/base_items.json /data/uniques.json /data/skill_gems.json /data/passive_skill_trees/Default.json
 RV2="$(tr -d '\r\n ' < "$W/repoe2/exported-version.txt")"
 
 echo "Fetching Path of Building data"
@@ -36,7 +36,7 @@ TD2="$(git -C "$W/pob2" ls-tree -d --name-only HEAD src/TreeData/ | sed 's#.*/##
 git -C "$W/pob2" sparse-checkout set --no-cone "/src/TreeData/$TD2/tree.json"
 
 echo "Regenerating (trees $SV / $AV, RePoE $RV, PoB $PV)"
-FILES="app/treedata.js app/atlasdata.js app/craftdata.js app/mapmods.js app/timelessdata.js app/clusterdata.js app/itemart.js app/poe2ids.js"
+FILES="app/treedata.js app/atlasdata.js app/classart.js app/craftdata.js app/mapmods.js app/timelessdata.js app/clusterdata.js app/itemart.js app/poe2ids.js"
 B="$W/before"; mkdir -p "$B"; for f in $FILES; do cp "$f" "$B/$(basename "$f")"; done
 python3 scripts/trees.py "$W/skill" "$W/atlas" "$SV" "$AV"
 python3 scripts/craftdata.py "$W/repoe/data" "$RV"
