@@ -2,6 +2,11 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.55.1] - 2026-12-08
+
+### Fixed
+- PoE 2 currency trends came up empty: GGG's PoE 2 exchange names items by their game IDs, not trade-site names. The app now reads those (with the items' names) and prices in exalted orbs as intended.
+
 ## [1.55.0] - 2026-12-08
 
 ### Added

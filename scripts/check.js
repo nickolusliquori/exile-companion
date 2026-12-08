@@ -991,12 +991,15 @@ pending.push((async () => { try {
   assert(/cfg\.twitchChannel \|\| cfg\.gggTwitch \|\|/.test(mj) && /"Path of Exile 2" : "Path of Exile"/.test(mj) && /cxHour\(a\.id, a\.realm\)/.test(mj), "main wiring");
   // prices against exalted orbs in PoE 2, chaos in PoE 1
   const d6 = fs.readFileSync(path.join(appDir, "js", "06-desktop.js"), "utf8");
-  const cs = new Function(d6.match(/const CX_BASES=[^\n]*\n/)[0] + d6.match(/function cxSeries\([\s\S]*?\n\}/)[0] + "; return {cxSeries, CX_BASES};")();
-  const hours = [1, 2].map((h) => ({ id: h * 3600, markets: [{ league: "Dawn", market_pair: ["exalted", "divine"], volume_traded: { exalted: 400 * h, divine: 1 } }, { league: "Dawn", market_pair: ["chaos", "exalted"], volume_traded: { exalted: 10, chaos: 20 } }, { league: "Other", market_pair: ["exalted", "regal"], volume_traded: { exalted: 9, regal: 9 } }] }));
+  const cs = new Function(d6.match(/const CX_EX=[^\n]*\n/)[0] + d6.match(/const CX_BASES=[^\n]*\n/)[0] + d6.match(/function cxSeries\([\s\S]*?\n\}/)[0] + "; return {cxSeries, CX_BASES};")();
+  const EX = "Metadata/Items/Currency/CurrencyAddModToRare", DIV = "Metadata/Items/Currency/CurrencyModValues", CH = "Metadata/Items/Currency/CurrencyRerollRare";
+  const hours = [1, 2].map((h) => ({ id: h * 3600, markets: [{ league: "Dawn", market_id: `${EX}|${DIV}`, volume_traded: { [EX]: 400 * h, [DIV]: 1 } }, { league: "Dawn", market_pair: [CH, EX], volume_traded: { [EX]: 10, [CH]: 20 } }, { league: "Other", market_pair: [EX, "R"], volume_traded: { [EX]: 9, R: 9 } }, { league: "Dawn", market_pair: ["chaos", "exalted"], volume_traded: { chaos: 30, exalted: 1 } }] }));
   const o2 = cs.cxSeries(hours, "Dawn", cs.CX_BASES.poe2);
-  assert(o2.base === "exalted" && o2.rows[0].k === "divine" && o2.rows[0].pts[1].v === 800 && Math.abs(o2.rows.find((r) => r.k === "chaos").pts[0].v - 0.5) < 1e-9 && !o2.rows.some((r) => r.k === "regal"), "PoE 2 prices in exalted: " + JSON.stringify(o2.rows.map((r) => r.k)));
+  assert(o2.base === EX && o2.rows[0].k === DIV && o2.rows[0].pts[1].v === 800 && Math.abs(o2.rows.find((r) => r.k === CH).pts[0].v - 0.5) < 1e-9 && !o2.rows.some((r) => r.k === "R"), "PoE 2 prices in exalted: " + JSON.stringify(o2.rows.map((r) => r.k)));
   assert(cs.cxSeries(hours, "Dawn", cs.CX_BASES.poe1).rows[0].k === "exalted", "PoE 1 prices in chaos");
   assert(/const gems=p2\?\[\]/.test(d6) && /if\(!p2\) L\.push\("# Campaign helpers/.test(d6), "PoE 2 filter rules skip gems and links");
+  const ids = {}; new Function("window", fs.readFileSync(path.join(appDir, "poe2ids.js"), "utf8"))(ids);
+  assert(ids.POE2IDS.n["Currency/CurrencyAddModToRare"] === "Exalted Orb" && ids.POE2IDS.n["Currency/CurrencyModValues"] === "Divine Orb", "PoE 2 item names for the exchange");
   ok("1.55: PoE 2 currency exchange (in exalted) and filter upload; GGG-linked Twitch channel");
 } catch (e) { fail("1.55 API: " + e.message); } })());
 

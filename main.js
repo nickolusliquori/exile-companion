@@ -1822,12 +1822,12 @@ async function runSmoke() {
       const p1 = await ggg.currencyHour(id), p2 = await ggg.currencyHour(id, "poe2");
       const n1 = (p1.markets || []).length, n2 = (p2.markets || []).length;
       const lg2 = [...new Set((p2.markets || []).map((m) => m.league))].slice(0, 4).join(", ");
-      const ex2 = (p2.markets || []).filter((m) => (m.market_pair || String(m.market_id || "").split("|")).includes("exalted")).length;
+      const ex2 = (p2.markets || []).filter((m) => (m.market_pair || String(m.market_id || "").split("|")).includes("Metadata/Items/Currency/CurrencyAddModToRare")).length;
       // the PoE 2 loot filter takes its bases from the PoE 2 build
       const fx = '<PathOfBuilding2><Build level="90" className="Ranger" ascendClassName="Deadeye"/><Items activeItemSet="1"><Item id="1">Rarity: RARE\nDoom Loop\nGold Ring\nItem Level: 80</Item><Item id="2">Rarity: UNIQUE\nWanderlust\nWrapped Sandals</Item><ItemSet id="1"><Slot name="Ring 1" itemId="1"/><Slot name="Boots" itemId="2"/></ItemSet></Items></PathOfBuilding2>';
       const gb = await js(mainWin.webContents, `loadScriptOnce('poe2.js','Poe2').then(P=>JSON.stringify(P._test.goalBases(${JSON.stringify(fx)})))`);
       const gbo = JSON.parse(gb || "{}"), fOk = (gbo.rare || [])[0] === "Gold Ring" && (gbo.unique || [])[0] === "Wrapped Sandals";
-      return { ok: n1 > 0 && n2 > 0 && fOk, info: `PoE 2 filter bases ${fOk ? "read" : "WRONG " + gb} · PoE 1 ${n1} markets · PoE 2 ${n2} markets (${ex2} against exalted) in ${lg2 || "no leagues"} · sample ${(p2.markets || []).slice(0, 8).map((m) => (m.market_pair || [m.market_id]).join("|")).join(", ")}` };
+      return { ok: n1 > 0 && n2 > 0 && ex2 > 0 && fOk, info: `PoE 2 filter bases ${fOk ? "read" : "WRONG " + gb} · PoE 1 ${n1} markets · PoE 2 ${n2} markets (${ex2} against exalted) in ${lg2 || "no leagues"}` };
     });
     await run("away alerts: trade whispers go to your own address only when they should", async () => {
       const keep = { url: secretStore.get("pushUrl"), mode: cfg.pushMode, kinds: cfg.pushKinds, min: cfg.pushAwayMin }, realFetch = globalThis.fetch, sent = [];

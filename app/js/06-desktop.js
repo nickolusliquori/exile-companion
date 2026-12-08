@@ -591,7 +591,10 @@ function renderStashFinds(){
 }
 /* ---------- currency trends (GGG currency exchange history) ---------- */
 // PoE 1 prices against chaos; PoE 2 trades mostly in exalted orbs, so its prices are in exalted (else divine, else chaos)
-const CX_BASES={poe1:["chaos"],poe2:["exalted","divine","chaos"]},CX_UNIT={chaos:"c",exalted:"ex",divine:"div"};
+// PoE 2's history names items by GGG's item IDs (names from poe2ids.js); PoE 1's by trade-site ids
+const CX_EX="Metadata/Items/Currency/CurrencyAddModToRare",CX_DIV="Metadata/Items/Currency/CurrencyModValues",CX_CHAOS="Metadata/Items/Currency/CurrencyRerollRare";
+const CX_BASES={poe1:["chaos"],poe2:[CX_EX,CX_DIV,CX_CHAOS]};
+const CX_UNIT={chaos:"c",[CX_EX]:"ex",[CX_DIV]:"div",[CX_CHAOS]:"c"},CX_WORD={chaos:"chaos",[CX_EX]:"exalted orbs",[CX_DIV]:"divine orbs",[CX_CHAOS]:"chaos"};
 function cxSeries(hours,lg,bases){
   for(const base of bases){
     const series={};
@@ -614,6 +617,7 @@ async function loadCurrencyTrends(){
   const nowH=Math.floor(Date.now()/3600e3);
   const hours=[];
   try{
+    if(g==="poe2")await loadScriptOnce("poe2ids.js","POE2IDS").catch(()=>{});
     for(let h=24;h>=1;h--){
       const id=(nowH-h)*3600;ACCT.cxMsg=`Loading hour ${25-h} of 24…`;renderCurrencyTrends();
       const r=await DESK.currencyHour(id,g==="poe2"?"poe2":null);
@@ -630,9 +634,10 @@ function renderCurrencyTrends(){
   const el=$("acctCx");if(!el) return;
   const g=isP2()?"poe2":"poe1";if(ACCT.cxGame&&ACCT.cxGame!==g&&!ACCT.cxBusy){ACCT.cx=null;ACCT.cxMsg=null;ACCT.cxGame=null}
   const base=ACCT.cxBase&&ACCT.cxGame===g?ACCT.cxBase:CX_BASES[g][0],unit=CX_UNIT[base]||base;
-  const pretty=k=>k.replace(/[-_]/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+  const N=window.POE2IDS&&POE2IDS.n||{};
+  const pretty=k=>/^Metadata\//.test(k)?(N[k.replace("Metadata/Items/","")]||k.split("/").pop().replace(/([a-z])([A-Z])/g,"$1 $2")):k.replace(/[-_]/g," ").replace(/\b\w/g,c=>c.toUpperCase());
   el.innerHTML=`<h2>Currency trends</h2>
-    <p class="small" style="margin:0">Hourly trade data from GGG's currency exchange for your league: what each currency has been worth in ${{chaos:"chaos",exalted:"exalted orbs",divine:"divine orbs"}[base]||base} over the last 24 hours${g==="poe2"?" (Path of Exile 2)":""}.</p>
+    <p class="small" style="margin:0">Hourly trade data from GGG's currency exchange for your league: what each currency has been worth in ${CX_WORD[base]||base} over the last 24 hours${g==="poe2"?" (Path of Exile 2)":""}.</p>
     <div class="row"><button class="btn" id="cxLoad"${ACCT.cxBusy?" disabled":""}>${ACCT.cx?"Refresh":"Load last 24 hours"}</button></div>
     ${ACCT.cxMsg?`<p class="small muted" style="margin:0">${esc(ACCT.cxMsg)}</p>`:""}
     ${ACCT.cx&&ACCT.cx.length?`<div class="tw"><table><thead><tr><th>Currency</th><th>Now</th><th>24h</th><th>Trend</th><th>Hint</th></tr></thead><tbody>${ACCT.cx.map(c=>{const a=c.pts[0].v,b=c.pts[c.pts.length-1].v,ch=(b-a)/a*100;return `<tr><td>${esc(pretty(c.k))}</td><td class="num">${b>=10?fmt(b):b.toFixed(2)}${unit}</td><td class="num delta ${ch>=0?"pos":"neg"}">${ch>=0?"+":""}${ch.toFixed(1)}%</td><td>${spark(c.pts)}</td><td class="small muted">${ch>5?"Rising: hold if you can":ch<-5?"Falling: sell sooner":"Steady"}</td></tr>`}).join("")}</tbody></table></div>`:""}
