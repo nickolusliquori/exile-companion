@@ -8,6 +8,7 @@ const path = require("path");
   await p.addInitScript(() => { try { localStorage.setItem("ec330.setupDone", "1"); } catch (e) {} });
   await p.goto("file://" + path.resolve("app/index.html")); await p.waitForTimeout(1500);
   const steps = [
+    ["list", "(()=>{showTab('build');S.gearView='list';renderBuild();const f=[...document.querySelectorAll('#buildGear .gslot')].find(e=>/Flask 1/i.test(e.textContent));f&&f.scrollIntoView({block:'center'})})()"],
     ["doll", "(()=>{showTab('build');S.gearView='doll';renderBuild()})()"],
   ];
   for (const [name, js, width] of steps) { if (width) await p.setViewportSize({ width, height: 900 }); try { await p.evaluate(js); } catch (e) { console.log("EVALERR " + name + " " + e.message); } await p.waitForTimeout(4000); await shot(name); }

@@ -582,3 +582,4 @@ img.mpic{width:26px;height:26px;object-fit:contain;vertical-align:middle;margin-
 .sgi.on{background:rgba(201,164,92,.35);outline:2px solid var(--gold);outline-offset:-1px;box-shadow:0 0 10px rgba(201,164,92,.7);z-index:1;animation:sgpulse 1.4s ease-in-out infinite}
 @keyframes sgpulse{50%{box-shadow:0 0 2px rgba(201,164,92,.2)}}
 @media (prefers-reduced-motion:reduce){.sgi.on{animation:none}}
+img.gart.f3{object-fit:cover;object-position:0 0}.gico img.gart.f3{height:42px;max-width:none}

@@ -78,8 +78,10 @@ function socketsHtml(it,w,h){
   s.forEach((x,i)=>{const [px,py]=pos(i);html+=`<span class="sock s-${x.c}" style="left:${cx(px)}%;top:${cy(py)}%;width:${100/w*.34}%"></span>`});
   return `<span class="socks" aria-label="${linksOf(it)}-link">${html}</span>`;
 }
-function artHtml(it,icon,cls){const a=itemArt(it);return `<span class="${cls||"gico"}">${a?`<img class="gart" src="${esc(a.url)}" alt="" loading="lazy">`:""}<span class="gglyph"${a?" hidden":""}>${svgIcon(icon,"ico-g")}</span></span>`}
-function bindArt(el){el.querySelectorAll("img.gart").forEach(i=>{i.onerror=()=>{i.hidden=true;const g=i.nextElementSibling;if(g)g.hidden=false}})}
+function artHtml(it,icon,cls){const a=itemArt(it);return `<span class="${cls||"gico"}">${a?`<img class="gart" src="${esc(a.url)}" data-ar="${a.w/a.h}" alt="" loading="lazy">`:""}<span class="gglyph"${a?" hidden":""}>${svgIcon(icon,"ico-g")}</span></span>`}
+// some art (flasks) is several frames side by side: show the first frame only
+function frameFix(i){const ar=+i.dataset.ar;if(!ar||!i.naturalWidth)return;if(i.naturalWidth/i.naturalHeight>ar*2.2){i.classList.add("f3");if(i.closest(".gico"))i.style.width=Math.round(42*Math.min(1,ar))+"px"}}
+function bindArt(el){el.querySelectorAll("img.gart").forEach(i=>{i.onerror=()=>{i.hidden=true;const g=i.nextElementSibling;if(g)g.hidden=false};if(i.complete)frameFix(i);else i.addEventListener("load",()=>frameFix(i),{once:true})})}
 const R_COLORS={fire:"#ef7a4d",cold:"#6db3f2",lightning:"#f0d34f",chaos:"#cf72e0"};
 function renderRail(){
   const ids=["railBuild","railTrees","railProgress"].map($).filter(Boolean);if(!ids.length||!B)return;
@@ -115,7 +117,7 @@ function gearHtml(){
   const used=GEAR_SLOTS.filter(([s])=>m[s]||!/^Flask [45]$|^Weapon 2$/.test(s)||m["Weapon 2"]);
   const list=`<div class="gslots">${used.map(([s,ic])=>rowH(s,ic,m[s])).join("")}</div>${jw.length?`<h3 class="small muted" style="margin:6px 0 0">Jewels in the tree</h3><div class="gslots">${jw.map(([s,it])=>rowH(s,"jewel",it)).join("")}</div>`:""}`;
   const fit=(it,p)=>{const a=itemArt(it);if(!a)return artHtml(it,"","dart");const k=Math.min(p[2]/a.w,p[3]/a.h);
-    return `<span class="dbox" style="width:${a.w*k/p[2]*100}%;height:${a.h*k/p[3]*100}%"><img class="gart" src="${esc(a.url)}" alt="">${socketsHtml(it,a.w,a.h)}</span>`};
+    return `<span class="dbox" style="width:${a.w*k/p[2]*100}%;height:${a.h*k/p[3]*100}%"><img class="gart" src="${esc(a.url)}" data-ar="${a.w/a.h}" alt="">${socketsHtml(it,a.w,a.h)}</span>`};
   const dollH=`<div class="doll">${GEAR_SLOTS.map(([s,ic])=>{const p=DOLL[s],it=m[s];return `<${it?"button":"div"} class="dcell ${it?it.rarity||"":"empty"}${selC(it)}" style="grid-column:${p[0]}/span ${p[2]};grid-row:${p[1]}/span ${p[3]}" ${it?`data-insp="${esc(it.id)}" data-slot="${esc(s)}" title="${esc(s)}: ${esc(it.name||it.base)}${linksOf(it)>=2?` (${linksOf(it)}-link)`:""}"`:`title="${esc(s)}: empty"`}>${it?fit(it,p):artHtml(null,ic,"dart")}</${it?"button":"div"}>`}).join("")}</div>
     ${jw.length?`<div class="row" style="justify-content:center;gap:6px;margin-top:8px">${jw.map(([s,it])=>`<button class="dcell jw ${it.rarity||""}${selC(it)}" data-insp="${esc(it.id)}" data-slot="${esc(s)}" title="${esc(s)}: ${esc(it.name)}">${artHtml(it,"jewel","dart")}</button>`).join("")}</div>`:""}`;
   return `<div class="row" style="justify-content:space-between"><h2>Gear</h2><div class="seg" role="group" aria-label="Gear view"><button aria-pressed="${!doll}" data-gv="list">List</button><button aria-pressed="${doll}" data-gv="doll">Paper doll</button></div></div>${Object.keys(m).length||jw.length?(doll?dollH:list):'<p class="muted" style="margin:0">No items in this export.</p>'}`;
@@ -143,7 +145,7 @@ function renderInsp(){
     el.querySelectorAll("[data-hr]").forEach(b=>b.onclick=async()=>{const slot=B===C&&C!==G?"current":"goal",e=store.get("hist."+slot,[])[+b.dataset.hr];if(!e||!e.xml)return;const prev=slot==="goal"?G:C;await loadSlot(slot,e.xml,false);recordHistory(slot,prev,slot==="goal"?G:C,e.xml,"restored");toast("Went back to the version from "+new Date(e.at).toLocaleString())});
     return}
   if(INSP.kind==="item"&&B.items[INSP.id]){const it=B.items[INSP.id],a=itemArt(it);
-    body=`<div class="insp-art">${a?`<span class="ibox" style="aspect-ratio:${a.w}/${a.h}"><img class="gart" src="${esc(a.url)}" alt="">${socketsHtml(it,a.w,a.h)}</span>`:""}</div><div class="itip">${itemTipHtml(it)}</div>
+    body=`<div class="insp-art">${a?`<span class="ibox" style="aspect-ratio:${a.w}/${a.h}"><img class="gart" src="${esc(a.url)}" data-ar="${a.w/a.h}" alt="">${socketsHtml(it,a.w,a.h)}</span>`:""}</div><div class="itip">${itemTipHtml(it)}</div>
       <div class="row" style="gap:6px"><button class="btn primary small" data-ia="craft">Plan a craft for this slot</button><button class="btn ghost small" data-ia="upgrade">Find an upgrade</button><button class="btn ghost small" data-ia="close">Close</button></div>
       <p class="small muted" style="margin:0">${esc(INSP.slot||"")}</p>`;
   } else if(INSP.kind==="gem"){const [gi,ji]=String(INSP.id).split(":").map(Number),g=currentSkills(B)[gi],gem=g&&g.gems[ji];
