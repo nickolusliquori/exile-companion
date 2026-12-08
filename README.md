@@ -28,7 +28,7 @@ You import the **build guide you're following** (your goal) and **your character
 - **Extras:** an in-app browser (also pinnable over the game), a YouTube/Twitch mini player, "now playing" controls, three themes and a phone-friendly web version.
 
 - **Trading:** trade requests with stash highlight, quick replies, sounds and an ignore list; **trade history and profit** logged from your game log (CSV export); **search watch** alerts when new listings appear in a saved search; price alerts and a chat scanner.
-- **Path of Exile 2:** a PoE 1 / PoE 2 switch in the top bar. The app switches by itself to the game you launch. In PoE 2 mode the price check, trade whispers, stash highlight, chat scanner, overlay, phone screen and Twitch use PoE 2's trade site and poe.ninja's PoE 2 prices (in exalted orbs). Your PoE 2 build gets its own Build page with **Path of Building for PoE 2** numbers in the price check and a PoE 2 upgrade finder. Campaign, atlas, crafting and filter pages are PoE 1 only for now.
+- **Path of Exile 2:** a PoE 1 / PoE 2 switch in the top bar. The app switches by itself to the game you launch. In PoE 2 mode the price check, trade whispers, stash highlight, chat scanner, overlay, phone screen and Twitch use PoE 2's trade site and poe.ninja's PoE 2 prices (in exalted orbs). Your PoE 2 build gets its own Build page with **Path of Building for PoE 2** numbers in the price check and a PoE 2 upgrade finder. GGG's currency exchange trends (in exalted orbs) and the loot filter for your build (written to PoE 2's filter folder or uploaded to your account for PoE 2) work there too. Campaign, atlas and crafting pages are PoE 1 only for now.
 
 The app **reads** your game log and, only when you press a hotkey, the clipboard. It **never** presses keys, clicks, reads game memory or touches game files. See [How it follows GGG's rules](#how-it-follows-gggs-rules).
 
@@ -132,7 +132,7 @@ General options and your builds, a **hotkey recorder**, **Look and feel** (three
 - **Away alerts:** trade requests, sales, price alerts and new listings sent to your own Discord channel (webhook) or phone (ntfy app) while you're away from the game, or always. Trading → History and alerts.
 - **Market movers:** what's climbing and falling in your league over 24 hours or 7 days, from poe.ninja, with cheap and thinly traded items left out. Trading → Market.
 - **PoE 2 Build Planner:** send your PoE 2 build (passives, skills and supports, uniques and gear hints) to the game's own Build Planner as a `.build` file in GGG's documented format. The desktop app saves it straight into `Documents\\My Games\\Path of Exile 2\\BuildPlanner`.
-- **Twitch chat commands:** !build, !level, !map, !deaths, !profit, !league and your own, answered in your chat from what the app knows (sign in with a code; mods-only and cooldowns).
+- **Twitch chat commands:** !build, !level, !map, !deaths, !profit, !league and your own, answered in your chat from what the app knows (sign in with a code; mods-only and cooldowns). If your GGG account is linked to Twitch, that channel is used unless you set another.
 - **Phone screen:** the overlay's information on your phone over your home network (QR code; private link; read-only; off by default).
 - **Cheat sheets:** your own images (Betrayal board, Lab layout) shown over the game with a hotkey, or **automatically** when you enter the Lab, a Heist, Delve, a map or any zone you name.
 

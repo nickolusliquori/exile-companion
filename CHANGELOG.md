@@ -2,6 +2,13 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.55.0] - 2026-12-08
+
+### Added
+- **PoE 2 currency trends.** The Account page's currency trends read GGG's PoE 2 currency exchange in PoE 2 mode, priced in exalted orbs (PoE 1 stays in chaos).
+- **PoE 2 loot filter.** In PoE 2 mode the loot filter for your build goes to PoE 2's own filter folder, or uploads to your GGG account for PoE 2. Its rules keep to your build's bases and the uniques' bases (PoE 2 gems drop uncut and there are no links).
+- **Twitch channel from your GGG account.** When you sign in to GGG and your account is linked to Twitch, Twitch commands answer in that channel unless you set another, which helps if you sign in to Twitch with a bot account.
+
 ## [1.54.0] - 2026-12-08
 
 ### Added

@@ -117,6 +117,24 @@ function buildFile(x,ids,opt){
   if(inv.length)out.inventory_slots=inv;
   return {file:out,missing:miss.length,passives:pas.length,skills:skills.length,slots:inv.length};
 }
+// the bases of the build's gear (for the loot filter): rares by base, uniques by their base
+function goalBases(x){
+  x=x||xml();if(!x)return null;
+  const d=new DOMParser().parseFromString(x,"text/xml");if(!d.querySelector("Build"))return null;
+  const items={};d.querySelectorAll("Items > Item").forEach(it=>{items[it.getAttribute("id")]=it.textContent||""});
+  const iset=[...d.querySelectorAll("Items > ItemSet")],iroot=d.querySelector("Items");
+  const actI=iset.length?(iset.find(s=>s.getAttribute("id")===(iroot&&iroot.getAttribute("activeItemSet")))||iset[0]):iroot;
+  const rare=new Set(),unique=new Set();
+  (actI?[...actI.querySelectorAll("Slot")]:[]).forEach(sl=>{
+    if(!INV[sl.getAttribute("name")])return;const txt=items[sl.getAttribute("itemId")];if(!txt)return;
+    const lines=txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);const ri=lines.findIndex(l=>/^Rarity:/i.test(l));if(ri<0)return;
+    const rar=lines[ri].replace(/^Rarity:\s*/i,"").toUpperCase(),base=lines[ri+2];
+    if(!base||/^(Unique ID|Item Level|Quality|Sockets|LevelReq|Implicits)/i.test(base))return;
+    if(rar==="UNIQUE")unique.add(base);else if(rar==="RARE")rare.add(base);
+  });
+  return {rare:[...rare],unique:[...unique],sum:summary(x)};
+}
+P2.goalBases=goalBases;
 async function exportPlanner(){
   const x=xml(),s=summary(x),msg=$("p2PlanMsg");if(!x||!s)return;
   try{
@@ -318,5 +336,5 @@ function renderGuide(){
   const d=$("g2Dir");if(d)d.onclick=async()=>{const r=await DESK.openFilters2();if(!r||!r.ok)toast("That folder doesn't exist yet: start PoE 2 once and it's created.")};
 }
 P2.renderGuide=renderGuide;
-P2._test={summary,apiItemText,weightsFor,importBuild,search,buildFile};
+P2._test={goalBases,summary,apiItemText,weightsFor,importBuild,search,buildFile};
 })();

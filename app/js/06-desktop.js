@@ -669,15 +669,18 @@ function renderAtlasTree(){
 /* ---------- loot filter rules for the build (all; desktop writes the file) ---------- */
 const q=s=>`"${String(s).replace(/"/g,"")}"`;
 function filterRules(){
-  if(!G) return "";
-  const goal=slotItemsOf(G);
-  const rareBases=[...new Set(goal.filter(x=>x.item.rarity!=="UNIQUE"&&!/Flask|jewel/i.test(x.slot)).map(x=>x.item.base).filter(Boolean))];
-  const uniqueBases=[...new Set(goal.filter(x=>x.item.rarity==="UNIQUE").map(x=>x.item.base).filter(Boolean))];
   const p2=typeof isP2==="function"&&isP2();
+  // PoE 2: the bases come from your PoE 2 build (its own Build page)
+  const gb=p2?(window.Poe2&&Poe2.goalBases?Poe2.goalBases():null):null;
+  if(p2?!gb:!G) return "";
+  const goal=p2?[]:slotItemsOf(G);
+  const rareBases=p2?gb.rare:[...new Set(goal.filter(x=>x.item.rarity!=="UNIQUE"&&!/Flask|jewel/i.test(x.slot)).map(x=>x.item.base).filter(Boolean))];
+  const uniqueBases=p2?gb.unique:[...new Set(goal.filter(x=>x.item.rarity==="UNIQUE").map(x=>x.item.base).filter(Boolean))];
   const have=C&&C!==G?new Set(currentSkills(C).flatMap(s=>s.gems.map(g=>gemNorm(g.name)))):new Set();
   // PoE 2 gems drop uncut and links don't exist, so its filter keeps to the bases
   const gems=p2?[]:[...new Set(buildGemList(G).filter(g=>!have.has(gemNorm(g.name))).map(g=>{const i=gemInfo(g.name);return i&&i.i!=null?GEMDB[i.i][0]:null}).filter(Boolean))];
-  const L=[`# ===== Exile Companion: rules for ${G.ascend||G.className} (${T?T.main:mainSkillName(G)}) =====`,`# Generated ${new Date().toLocaleString()}. These come first so they win over the filter below.`,""];
+  const who=p2?`${gb.sum&&(gb.sum.asc||gb.sum.cls)||"your PoE 2 build"}${gb.sum&&gb.sum.skill?` (${gb.sum.skill})`:""}`:`${G.ascend||G.className} (${T?T.main:mainSkillName(G)})`;
+  const L=[`# ===== Exile Companion: rules for ${who} =====`,`# Generated ${new Date().toLocaleString()}. These come first so they win over the filter below.`,""];
   if(rareBases.length) L.push("# Goal build bases (rare, high item level)","Show",'\tRarity Rare',`\tBaseType == ${rareBases.map(q).join(" ")}`,"\tItemLevel >= 75","\tSetFontSize 45","\tSetBorderColor 201 164 92 255","\tSetBackgroundColor 40 30 15 240","\tPlayAlertSound 2 250","\tMinimapIcon 1 Yellow Star","\tPlayEffect Yellow","");
   if(rareBases.length) L.push("# Same bases for crafting (normal, item level 84+)","Show","\tRarity Normal",`\tBaseType == ${rareBases.map(q).join(" ")}`,"\tItemLevel >= 84","\tSetFontSize 40","\tSetBorderColor 201 164 92 200","\tMinimapIcon 2 Yellow Diamond","");
   if(uniqueBases.length) L.push("# Bases of the build's uniques","Show","\tRarity Unique",`\tBaseType == ${uniqueBases.map(q).join(" ")}`,"\tSetFontSize 45","\tSetBorderColor 175 96 37 255","\tSetBackgroundColor 50 25 10 240","\tPlayAlertSound 3 300","\tMinimapIcon 0 Orange Star","\tPlayEffect Orange","");
@@ -689,6 +692,7 @@ function filterRules(){
 function renderFilterBuilder(){
   const el=$("shopFilter");if(!el) return;
   const rules=filterRules();
+  if(isP2()&&!rules){el.innerHTML=`<h2>Loot filter for your build</h2><p class="small muted" style="margin:0">Import your PoE 2 build on the Build page and this makes a loot filter add-on that highlights its bases.</p>`;return}
   el.innerHTML=`<h2>Loot filter for your build</h2>
     <p class="small" style="margin:0">Rules that make your goal build's bases${isP2()?" and":","} the uniques' bases${isP2()?"":" and the gems you still need"} stand out with a border, sound and minimap icon. ${DESK?"Pick your usual filter and the app writes a combined copy into the game's filter folder.":"Copy them to the very top of your .filter file."}</p>
     ${DESK?`<div class="row"><label class="f" for="flBase" style="flex:1">Your current filter<select id="flBase"><option value="">Loading…</option></select></label></div>
