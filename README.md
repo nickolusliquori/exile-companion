@@ -84,10 +84,10 @@ Your character at a glance: progress toward the goal build, what to do next (cam
 
 | Page | What it does |
 |---|---|
-| **Build** | Laid out like a build planner: your stats down the left (DPS, life, ES, mana, attributes in the game's colours, defences, max hit, resistances), the page in the middle, details on the right. Gear shows every slot with GGG's item pictures, as a list or a paper doll laid out like your inventory; click an item or gem for its game-style tooltip, a crafting plan or an upgrade search. |
+| **Build** | Laid out like a build planner: your stats down the left (DPS, life, ES, mana, attributes in the game's colours, defences, max hit, resistances), the page in the middle, details on the right. Gear shows every slot with GGG's item pictures, as a list or a paper doll laid out like your inventory; click an item or gem for its game-style tooltip, a crafting plan or an upgrade search. Gems show GGG's pictures and their colours, the build chips show your ascendancy's portrait, **History** lists what changed on each import or sync (with one-click go back), and Ctrl K finds any gem, item, passive or stat. |
 | **Progress** | How close you are to the goal (tree, gear, gems, level), a to-do list ordered by impact, stat comparison, missing passives, gems and gear mods, and the cost to finish with poe.ninja prices. |
 | **Shopping list** | Every gem and item to pick up: quest reward, vendor or trade, with copyable vendor searches, trade links, price alerts and a loot filter add-on that highlights your build's bases. |
-| **Trees** | GGG's 3.30 passive tree drawn with GGG's own art when you zoom in (node icons, frames, group backgrounds, class art), your passives against the guide (shared, to take, to refund), guide stages, search, and details of the node you click. |
+| **Trees** | GGG's 3.30 passive tree drawn with GGG's own art when you zoom in (node icons, frames, group backgrounds, class art), your passives against the guide (shared, to take, to refund), guide stages, search, details of the node you click, points spent and **Σ** totals of everything your passives give. |
 | **Build tools** | **Upgrade finder** (scores each gear slot by the stats your build values and searches the trade site for the best upgrade per divine), **timeless jewel** lookup and seed finder (Lethal Pride, Brutal Restraint, Militant Faith, Elegant Hubris, Heroic Tragedy) from Path of Building's tables, **cluster jewel** notables and their odds per enchant, **gem levelling profit**, and a meta check against poe.ninja's builds page. |
 
 ### Play
