@@ -148,6 +148,10 @@ function dataSets(){
     row("Passive tree","GGG skilltree-export",(window.SKILLTREE&&SKILLTREE.v)||"3.30.0"),row("Atlas tree","GGG atlastree-export",(window.ATLASTREE&&ATLASTREE.v)||"3.30.0c"),
     row("Crafting mods","RePoE export",(window.CRAFTDATA&&CRAFTDATA.v)||"3.30.0.4"),row("Map mods","RePoE export",(window.MAPMOD_DATA&&MAPMOD_DATA.v)||"3.30.0.4"),
     row("Timeless and cluster jewels","Path of Building",(window.TIMELESS&&TIMELESS.v)||"PoB 343b054"),["Campaign route and gems","exile-leveling","3.30","3.30"],
+    row("Item, gem, map and currency pictures","GGG image server (paths from RePoE)",(window.ITEMART&&ITEMART.v)||"loaded when shown"),
+    row("Gem tooltips","RePoE export",(window.GEMTIPS&&GEMTIPS.v)||"loaded when shown"),
+    row("Ascendancy trees and portraits","GGG skilltree-export",(window.ASCTREE&&ASCTREE.v)||"loaded when shown"),
+    ["PoE 2 Build Planner and exchange names","RePoE (PoE 2), Path of Building for PoE 2",(window.POE2IDS&&POE2IDS.v)||"loaded when used",GAME.patch],
     ["Atlas strategies, tips, map-mod wording","data/game.json",`${GAME.v} (${GAME.src})`,GAME.patch],
     ["League page (Betrayal, Threads, Expedition)","data/league.json","checked when the page opens",GAME.patch],
     ["Prices","poe.ninja","live","live"],["Trade league","GGG trade site",(LIVE.cfg&&LIVE.cfg.league)||S.league||"not detected yet","live"]];

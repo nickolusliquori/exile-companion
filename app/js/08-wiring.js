@@ -45,6 +45,19 @@ function showTab(name){
   if(name==="maps"&&!$("mapsCards").dataset.loaded){$("mapsCards").dataset.loaded="1";setTimeout(()=>renderCards(false),0)}
   if(location.hash!=="#"+name) history.replaceState(null,"","#"+name);
   window.scrollTo({top:0});
+  if(AUTO_SECNAV.includes(name)){setTimeout(()=>autoSecnav(name),600);setTimeout(()=>autoSecnav(name),2500)}
+}
+/* long pages get "On this page" chips built from their cards' titles, so nothing is buried at the bottom */
+const AUTO_SECNAV=["progress","shop","buildtools","campaign","maps","atlas","session","league","craft"];
+function autoSecnav(name){
+  const sec=$("tab-"+name);if(!sec||CUR_TAB!==name||sec.querySelector("nav.secnav:not(.auto)"))return;
+  const cards=[...sec.querySelectorAll(".card[id]")].filter(c=>c.offsetParent&&c.querySelector("h2"));
+  let nav=sec.querySelector("nav.secnav.auto");
+  if(cards.length<4||document.documentElement.scrollHeight<innerHeight*1.8){if(nav)nav.remove();return}
+  const title=c=>{const h=c.querySelector("h2").cloneNode(true);h.querySelectorAll("button,.help,svg,.muted,.small").forEach(x=>x.remove());return h.textContent.replace(/\?$/,"").trim().slice(0,32)};
+  const html=cards.map(c=>{const t=title(c);return t?`<button data-sec="${esc(c.id)}">${esc(t)}</button>`:""}).join("");
+  if(!nav){nav=document.createElement("nav");nav.className="secnav auto";nav.setAttribute("aria-label","Sections on this page");sec.prepend(nav)}
+  if(nav.innerHTML!==html)nav.innerHTML=html;
 }
 $("tabs").onclick=e=>{const t=e.target.closest("button");if(t)showTab(t.dataset.tab)};
 $("groups").onclick=e=>{

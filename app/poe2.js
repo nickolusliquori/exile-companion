@@ -28,6 +28,7 @@ function summary(x){
 }
 function push(){if(DESK&&DESK.pobBuild)DESK.pobBuild({game:"poe2",xml:xml()||""})}
 P2.push=push;
+P2.importBuild=(x)=>importBuild(x);
 async function importBuild(input){
   input=String(input||"").trim();if(!input)throw new Error("Paste a Path of Building for PoE 2 code or a pobb.in link first.");
   let link=null;
@@ -266,8 +267,8 @@ function renderUpgrades(){
 }
 function render(){
   const root=$("p2Build");if(!root)return;
-  if(!$("p2BuildCard"))root.innerHTML=`<div class="card hl" id="p2BuildCard"></div><div class="card" id="p2UpCard"></div>`;
-  renderBuild();renderUpgrades();
+  if(!$("p2BuildCard"))root.innerHTML=`<div class="card hl" id="p2BuildCard"></div><div class="card" id="p2UpCard"></div><div class="card" id="p2Filter"></div>`;
+  renderBuild();renderUpgrades();if(typeof renderFilterBuilder==="function")renderFilterBuilder();
   const p=st();if(xml()&&DESK&&DESK.pobStats&&(!p.stats||Date.now()-(p.stats.at||0)>10*60e3))loadStats();
 }
 P2.render=render;

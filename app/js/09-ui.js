@@ -61,6 +61,7 @@ const HELP={
   shopGems:"Where to get each gem: quest reward, vendor, or the trade site, with copyable vendor searches.",
   shopItems:"Uniques and key rare bases for the build, with trade links and optional price alerts.",
   shopFilter:"A loot filter add-on that highlights your build's bases and uniques.",
+  p2Filter:"A loot filter add-on for PoE 2 that highlights your PoE 2 build's bases and its uniques' bases.",
   campAct:"Step-by-step route for the act, with the target level to be when you leave.",
   campGems:"Gems you can take or buy in this act for your build.",
   campSplits:"Your time per act, read from Client.txt, compared with your best run.",
@@ -255,27 +256,33 @@ function renderSettings(){
 
 /* first-run setup wizard */
 const WIZ={i:0,ovl:false,t:null};
-function wizSteps(){return [["goal","Goal build"],["current","Your character"]].concat(DESK?[["log","Game log"],["overlay","Overlay & price check"]]:[]).concat([["finish","Done"]])}
-function wizOk(id){return id==="goal"?!exG:id==="current"?!!(C&&!exC):id==="log"?!!(LIVE.status&&LIVE.status.ok):id==="overlay"?WIZ.ovl:false}
+const wizP2=()=>typeof isP2==="function"&&isP2();
+function wizSteps(){return [["game","Your game"],["goal","Goal build"]].concat(wizP2()?[]:[["current","Your character"]]).concat(DESK?[["log","Game log"],["overlay","Overlay & price check"]]:[]).concat([["finish","Done"]])}
+function wizOk(id){return id==="game"?!!S.gamePicked:id==="goal"?(wizP2()?!!store.get("xml.poe2",null):!exG):id==="current"?!!(C&&!exC):id==="log"?!!(LIVE.status&&LIVE.status.ok):id==="overlay"?WIZ.ovl:false}
 function openWizard(){WIZ.i=0;WIZ.ovl=false;wizRender();try{$("setup").showModal()}catch(e){$("setup").setAttribute("open","")}}
 function wizImportHtml(slot){
-  const b=slot==="goal"?(!exG&&G):(C&&!exC&&C);
-  return `${b?`<p class="status ok" style="margin:0">✓ Loaded: ${esc(b.ascend||b.className)} level ${b.level}. Paste another code to replace it, or press Next.</p>`:""}
-    <textarea id="wzCode" placeholder="Paste a Path of Building code, or a pobb.in / pastebin link"></textarea>
+  const p2=wizP2()&&slot==="goal",b=p2?null:slot==="goal"?(!exG&&G):(C&&!exC&&C);
+  const ok=p2?wizOk("goal"):!!b;
+  return `${ok?`<p class="status ok" style="margin:0">✓ Loaded${b?`: ${esc(b.ascend||b.className)} level ${b.level}`:""}. Paste another code to replace it, or press Next.</p>`:""}
+    <textarea id="wzCode" placeholder="Paste a Path of Building${p2?" for PoE 2":""} code, or a pobb.in / pastebin link"></textarea>
     <div class="row"><button class="btn primary" id="wzLoad">Load ${slot==="goal"?"goal build":"my character"}</button><span class="status" id="wzSt"></span></div>`;
 }
 function wizRender(){
   clearInterval(WIZ.t);
   const st=wizSteps();WIZ.i=Math.max(0,Math.min(WIZ.i,st.length-1));const id=st[WIZ.i][0];const c=LIVE.cfg||{};
   $("wizDots").innerHTML=st.map((x,i)=>`<li class="${i===WIZ.i?"on":wizOk(x[0])?"ok":""}">${wizOk(x[0])&&i!==WIZ.i?"✓ ":""}${i+1}. ${esc(x[1])}</li>`).join("");
-  const body=$("wizBody");
-  if(id==="goal") body.innerHTML=`<h3>Which build are you following?</h3>
-    <p class="small" style="margin:0">Paste the Path of Building code (or pobb.in link) from your build guide. This is your <b>goal</b>: the shopping list, crafting plans and progress all compare against it.</p>${wizImportHtml("goal")}
+  const body=$("wizBody"),p2=wizP2();
+  if(id==="game") body.innerHTML=`<h3>Which game do you play?</h3>
+    <p class="small" style="margin:0">Pick the one you'll play first. You can switch any time with <b>PoE 1 / PoE 2</b> at the top${DESK?", and the app switches by itself when you launch a game":""}. Each game keeps its own build and settings.</p>
+    <div class="wzgames">${[["poe1","Path of Exile","Campaign route, atlas, crafting, loot filter editor, trading and every build page"],["poe2","Path of Exile 2","Price checks, trade whispers, overlay, a PoE 2 build page with Path of Building for PoE 2, and the game's Build Planner"]].map(([g,n,d])=>`<button class="wzgame${S.gamePicked&&curGame()===g?" on":""}" data-wzgame="${g}" aria-pressed="${!!S.gamePicked&&curGame()===g}"><b>${n}</b><span class="small muted">${d}</span></button>`).join("")}</div>
+    <p class="small muted" style="margin:0">Play both? Pick either: the other is one click away.</p>`;
+  else if(id==="goal") body.innerHTML=`<h3>Which build are you following?</h3>
+    <p class="small" style="margin:0">Paste the ${p2?"<b>Path of Building for PoE 2</b>":"Path of Building"} code (or pobb.in link) from your build guide. ${p2?"Your PoE 2 Build page, price checks and the PoE 2 upgrade finder use it.":"This is your <b>goal</b>: the shopping list, crafting plans and progress all compare against it."}</p>${wizImportHtml("goal")}
     <p class="small muted" style="margin:0">In Path of Building: Import/Export Build → Generate → Copy. Most guides link a pobb.in page; its URL works too${DESK?"":" in the desktop app"}.</p>
-    <details class="nobuild"${exG?" open":""}><summary><b>No build yet?</b></summary>
+    <details class="nobuild"${!wizOk("goal")?" open":""}><summary><b>No build yet?</b></summary>
       <p class="small" style="margin:6px 0 0">Pick one from a guide site. Every guide links its Path of Building code (often a pobb.in link): copy it and paste it above.</p>
-      <div class="row">${[["Maxroll build guides","https://maxroll.gg/poe/build-guides"],["Mobalytics builds","https://mobalytics.gg/poe/builds"],["poe.ninja: what players run","https://poe.ninja/poe1/builds"]].map(([l,u])=>`<button class="btn ghost small" data-wzlink="${u}">${l}</button>`).join("")}</div>
-      <p class="small" style="margin:6px 0 0">Or start without one: the campaign route, overlay, price checks and maps all work without a build, and you can add one any time.</p>
+      <div class="row">${(p2?[["Maxroll PoE 2 guides","https://maxroll.gg/poe2/build-guides"],["Mobalytics PoE 2 builds","https://mobalytics.gg/poe-2/builds"],["poe.ninja: what players run","https://poe.ninja/poe2/builds"]]:[["Maxroll build guides","https://maxroll.gg/poe/build-guides"],["Mobalytics builds","https://mobalytics.gg/poe/builds"],["poe.ninja: what players run","https://poe.ninja/poe1/builds"]]).map(([l,u])=>`<button class="btn ghost small" data-wzlink="${u}">${l}</button>`).join("")}</div>
+      <p class="small" style="margin:6px 0 0">Or start without one: ${p2?"price checks, trade whispers and the overlay":"the campaign route, overlay, price checks and maps"} all work without a build, and you can add one any time.</p>
       <div class="row"><button class="btn small" id="wzNoBuild">Just leveling for now</button></div></details>`;
   else if(id==="current") body.innerHTML=`<h3>Where is your character now?</h3>
     <p class="small" style="margin:0">Import your <b>current</b> character the same way to see exactly what's left to do. In Path of Building: Import/Export Build → Import from website → your account → your character, then Generate.</p>${wizImportHtml("current")}
@@ -315,9 +322,10 @@ function wizRender(){
     ${UI.mode==="starter"?'<p class="small" style="margin:0">You\'re in <b>starter mode</b>: only the main pages show. Click <b>＋ All pages</b> in the top bar whenever you want crafting, trading and the rest.</p>':""}
     <div class="row"><button class="btn primary" id="wzTour">Take a 1-minute tour</button></div>`;
   body.querySelectorAll("[data-wzlink]").forEach(b=>b.onclick=()=>{const u=b.dataset.wzlink;if(DESK&&DESK.openExternal)DESK.openExternal(u);else window.open(u,"_blank","noopener")});
+  body.querySelectorAll("[data-wzgame]").forEach(b=>b.onclick=async()=>{S.gamePicked=true;save();await chooseGame(b.dataset.wzgame,true);WIZ.i++;wizRender()});
   const nb=$("wzNoBuild");if(nb)nb.onclick=()=>{S.noBuild=true;save();WIZ.i++;wizRender()};
   const ld=$("wzLoad");if(ld)ld.onclick=async()=>{const s=$("wzSt");s.className="status";s.textContent="Loading…";
-    try{await importBuild($("wzCode").value,id);s.className="status ok";s.textContent="Loaded.";setTimeout(()=>{WIZ.i++;wizRender()},700)}catch(err){s.className="status err";s.textContent=err.message||"Couldn't read that build."}};
+    try{if(wizP2()&&id==="goal"){const P=await loadScriptOnce("poe2.js","Poe2");await P.importBuild($("wzCode").value);if(P.render)P.render()}else await importBuild($("wzCode").value,id);s.className="status ok";s.textContent="Loaded.";setTimeout(()=>{WIZ.i++;wizRender()},700)}catch(err){s.className="status err";s.textContent=err.message||"Couldn't read that build."}};
   const tb=$("wzTour");if(tb)tb.onclick=()=>{$("setup").close();startTour()};
   $("wizBack").hidden=WIZ.i===0;$("wizSkip").hidden=id==="finish"||wizOk(id);
   $("wizNext").textContent=id==="finish"?"Finish":"Next";
@@ -390,7 +398,7 @@ decorateNav();
 const CARD_ICONS={acctRecipe:"coins",ttSaved:"save",mediaNow:"bell",mediaPlayer:"video",btUpg:"trade",sessGoal:"flag",homeClip:"refresh",btTimeless:"gem",btCluster:"gem",btMeta:"chart",btGems:"coins",lgThreads:"coins",lgReturn:"chart",lgBetrayal:"skull",lgExped:"compass",lgHeist:"key",lgLab:"route",lgDrops:"map",homeChar:"user",homeNext:"route",homeSession:"hourglass",homeLive:"bolt",homeQuick:"wand",
   buildSummary:"user",buildDefence:"shield",buildSkills:"gem",buildGear:"sword",buildNotes:"news",
   progSummary:"chart",progNext:"list",progCost:"coins",progStats:"chart",progTree:"tree",progGems:"gem",progItems:"sword",
-  shopSummary:"bag",shopGems:"gem",shopItems:"sword",shopFilter:"filter",
+  shopSummary:"bag",shopGems:"gem",shopItems:"sword",shopFilter:"filter",p2Filter:"filter",
   campAct:"flag",campGems:"gem",campSplits:"clock",campBuild:"tree",campRules:"scale",campReadouts:"chat",campOverview:"route",
   mapsNext:"route",mapsDanger:"skull",mapsProgress:"list",mapsCompletion:"map",mapsBosses:"skull",mapsCards:"card",
   treesCard:"tree",atlasProfile:"compass",atlasPhases:"route",atlasTree:"tree",

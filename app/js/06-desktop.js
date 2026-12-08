@@ -695,7 +695,8 @@ function filterRules(){
   return L.join("\n");
 }
 function renderFilterBuilder(){
-  const el=$("shopFilter");if(!el) return;
+  // PoE 1: on the Shopping list; PoE 2: on the PoE 2 Build page (the Shopping list is PoE 1 only)
+  const p2=isP2(),el=$(p2?"p2Filter":"shopFilter"),other=$(p2?"shopFilter":"p2Filter");if(other)other.innerHTML="";if(!el) return;
   const rules=filterRules();
   if(isP2()&&!rules){el.innerHTML=`<h2>Loot filter for your build</h2><p class="small muted" style="margin:0">Import your PoE 2 build on the Build page and this makes a loot filter add-on that highlights its bases.</p>`;return}
   el.innerHTML=`<h2>Loot filter for your build</h2>

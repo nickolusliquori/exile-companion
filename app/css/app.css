@@ -624,3 +624,8 @@ img.gart.f3{object-fit:cover;object-position:0 0}.gico img.gart.f3{height:42px;m
 .dleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82rem;color:var(--muted);margin-bottom:8px}.dleg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:0}
 ol.ptop{margin:4px 0 0;padding-left:18px;display:grid;gap:2px;font-size:.88rem}
 button.linklike{background:none;border:0;padding:0;color:var(--text);font:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.wzgames{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wzgame{display:grid;gap:4px;text-align:left;padding:14px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;cursor:pointer}
+.wzgame b{font-family:var(--display);font-size:1.05rem;color:var(--gold)}
+.wzgame:hover,.wzgame:focus-visible,.wzgame.on{border-color:var(--gold)}
+@media (max-width:560px){.wzgames{grid-template-columns:1fr}}
