@@ -1003,6 +1003,21 @@ pending.push((async () => { try {
   ok("1.55: PoE 2 currency exchange (in exalted) and filter upload; GGG-linked Twitch channel");
 } catch (e) { fail("1.55 API: " + e.message); } })());
 
+// 1.56: easy to find: the setup asks which game, long pages get "On this page" chips, the PoE 2 filter sits on the PoE 2 Build page
+try {
+  const u9 = fs.readFileSync(path.join(appDir, "js", "09-ui.js"), "utf8"), w8 = fs.readFileSync(path.join(appDir, "js", "08-wiring.js"), "utf8");
+  assert(/\[\["game","Your game"\],\["goal","Goal build"\]\]/.test(u9) && /data-wzgame/.test(u9) && /P\.importBuild\(\$\("wzCode"\)\.value\)/.test(u9), "the wizard asks which game and imports PoE 2 builds");
+  assert(/const AUTO_SECNAV=\[/.test(w8) && /function autoSecnav\(name\)/.test(w8), "long pages get On this page chips");
+  const d6 = fs.readFileSync(path.join(appDir, "js", "06-desktop.js"), "utf8");
+  assert(/el=\$\(p2\?"p2Filter":"shopFilter"\)/.test(d6) && /id="p2Filter"/.test(fs.readFileSync(path.join(appDir, "poe2.js"), "utf8")), "the PoE 2 loot filter is on the PoE 2 Build page");
+  // every picture the README shows is in the repository
+  const readme = fs.readFileSync(path.join(__dirname, "..", "README.md"), "utf8");
+  const pics = [...new Set(readme.match(/docs\/screenshots\/[\w-]+\.jpg/g) || [])];
+  const missing = pics.filter((f) => !fs.existsSync(path.join(__dirname, "..", f)));
+  assert(pics.length >= 10 && !missing.length, "README pictures: " + missing.join(", "));
+  ok("1.56: setup asks which game; On this page chips; PoE 2 loot filter on its Build page; README pictures present");
+} catch (e) { fail("1.56 findability: " + e.message); }
+
 // immersive overlays: game window detection (Windows answers only about windows; nothing from the game)
 try {
   const { createGameWatch, isGameWindow } = require("../lib/gamewin");

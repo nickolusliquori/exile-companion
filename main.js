@@ -1829,6 +1829,10 @@ async function runSmoke() {
       const gbo = JSON.parse(gb || "{}"), fOk = (gbo.rare || [])[0] === "Gold Ring" && (gbo.unique || [])[0] === "Wrapped Sandals";
       return { ok: n1 > 0 && n2 > 0 && ex2 > 0 && fOk, info: `PoE 2 filter bases ${fOk ? "read" : "WRONG " + gb} · PoE 1 ${n1} markets · PoE 2 ${n2} markets (${ex2} against exalted) in ${lg2 || "no leagues"}` };
     });
+    await run("easy to find: setup starts with the game, long pages get On this page chips", async () => {
+      const r = await js(mainWin.webContents, `(async()=>{const st=wizSteps().map(x=>x[0]).join(',');showTab('maps');await new Promise(r=>setTimeout(r,3200));const n=document.querySelectorAll('#tab-maps nav.secnav.auto button').length;showTab('home');return {st,n}})()`);
+      return { ok: /^game,goal/.test(r.st) && r.n >= 4, info: `wizard ${r.st} · ${r.n} chips on Maps` };
+    });
     await run("away alerts: trade whispers go to your own address only when they should", async () => {
       const keep = { url: secretStore.get("pushUrl"), mode: cfg.pushMode, kinds: cfg.pushKinds, min: cfg.pushAwayMin }, realFetch = globalThis.fetch, sent = [];
       globalThis.fetch = async (url, o) => { sent.push({ url: String(url), body: JSON.parse(o.body), redirect: o.redirect }); return { ok: true, status: 200 }; };

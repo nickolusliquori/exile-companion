@@ -13,29 +13,39 @@ Follow your build guide, level faster, map smarter, price-check and trade, craft
 
 ## What it is for
 
-Path of Exile players usually juggle a dozen tools: Path of Building for the build, a leveling guide, poe.ninja for prices, the trade site, a price-check overlay such as Awakened PoE Trade, Craft of Exile, FilterBlade, the wiki, a stash pricer and a trade-whisper helper. Exile Companion brings those jobs into one free app that knows your character.
+Path of Exile players usually juggle a dozen tools: Path of Building for the build, a leveling guide, poe.ninja for prices, the trade site, a price-check overlay, Craft of Exile, FilterBlade, the wiki, a stash pricer and a trade-whisper helper. Exile Companion brings those jobs into one free app that knows your character.
 
 You import the **build guide you're following** (your goal) and **your character as it is now**. From then on the app works out what's left to do and helps with each part of the game:
 
-- **Leveling:** a route for all 10 acts, gem rewards to take, target levels and act split times, on an in-game overlay.
-- **Gearing:** what to buy, what to craft and what's already in your stash, plus an **upgrade finder** that searches the trade site for the best upgrade per divine.
-- **Price checking:** press Ctrl+C on an item, then Ctrl+D. A price window that works like Awakened PoE Trade and Exiled Exchange 2: filter chips (base, item level, quality, sockets, corrupted), remembered trade options (instant buyout, listed within, price currency, one per seller), a results table with seller, online status and item details, the live bulk exchange for currency, a 7-day price chart, auto-hide with a pin. It shows poe.ninja values and live listings with similar mods, mod tiers, a map check where you mark dangerous mods, and an upgrade check against your gear.
-- **Item info (Ctrl+Alt+D):** mod tiers, poe.ninja value and chart, Path of Building numbers, the map/waystone check and links to the wiki, poedb and Craft of Exile, without a trade search.
-- **Trading:** trade whispers with copy-paste replies, a **stash highlight** that outlines the sold item over your stash, a **chat scanner** for your keywords, your own purchases, saved trade searches, a dump-tab pricer with **bulk selling posts** for TFT or trade chat, net worth over time and sales tracking.
-- **Mapping and league content:** atlas strategies for your build, Thread costs per map, a 3.30 Betrayal board, Expedition values and a chaos/regal recipe tracker.
-- **Crafting and build tools:** every mod that can roll on a base with real odds, an emulator and simulator, timeless and cluster jewel helpers and gem levelling profit.
-- **Loot filter:** a FilterBlade-style editor for your NeverSink filter.
-- **Extras:** an in-app browser (also pinnable over the game), a YouTube/Twitch mini player, "now playing" controls, three themes and a phone-friendly web version.
-
-- **Trading:** trade requests with stash highlight, quick replies, sounds and an ignore list; **trade history and profit** logged from your game log (CSV export); **search watch** alerts when new listings appear in a saved search; price alerts and a chat scanner.
-- **Path of Exile 2:** a PoE 1 / PoE 2 switch in the top bar. The app switches by itself to the game you launch. In PoE 2 mode the price check, trade whispers, stash highlight, chat scanner, overlay, phone screen and Twitch use PoE 2's trade site and poe.ninja's PoE 2 prices (in exalted orbs). Your PoE 2 build gets its own Build page with **Path of Building for PoE 2** numbers in the price check and a PoE 2 upgrade finder. GGG's currency exchange trends (in exalted orbs) and the loot filter for your build (written to PoE 2's filter folder or uploaded to your account for PoE 2) work there too. Campaign, atlas and crafting pages are PoE 1 only for now.
+| | |
+|---|---|
+| **Your build** | A build-planner layout with GGG's item, gem and passive art, tooltips framed like the game's, a paper doll with sockets and links, a damage breakdown, the passive and ascendancy trees, and **Path of Building numbers** for any item or passive. |
+| **Leveling** | A route for all 10 acts, gem rewards to take, target levels and act splits, on an in-game overlay. |
+| **Gearing** | What to buy, craft or already have in your stash, and an **upgrade finder** that searches the trade site for the best upgrade per divine. |
+| **Price checking** | Ctrl+C on an item, then Ctrl+D: poe.ninja values, live listings with similar mods, mod tiers, a map check and an upgrade check against your gear. |
+| **Trading** | Trade whispers with copy-paste replies, a stash highlight for the sold item, a chat scanner, trade history and profit, market movers, and alerts on your phone or Discord while you're away. |
+| **Mapping and league** | Atlas strategies for your build, map mods to avoid, Thread costs per map, a 3.30 Betrayal board and loot per map. |
+| **Crafting and filters** | Every mod that can roll on a base with real odds, an emulator and simulator, timeless and cluster jewel helpers, and a FilterBlade-style loot filter editor. |
+| **Path of Exile 2** | A PoE 1 / PoE 2 switch (automatic when you launch a game): PoE 2 price checks, trade whispers and overlay, a PoE 2 build page with **Path of Building for PoE 2**, currency trends from GGG's PoE 2 exchange, a PoE 2 loot filter add-on and export to the game's **Build Planner**. |
 
 The app **reads** your game log and, only when you press a hotkey, the clipboard. It **never** presses keys, clicks, reads game memory or touches game files. See [How it follows GGG's rules](#how-it-follows-gggs-rules).
 
-<p align="center"><img src="docs/screenshots/home.jpg" alt="The Home page: progress toward the goal build, next campaign steps, build upgrades and session stats" width="820"></p>
+<p align="center"><img src="docs/screenshots/build.jpg" alt="The Build page: stats on the left, a damage breakdown and gear with GGG's item pictures in the middle, details on the right" width="860"></p>
+
+## Screenshots
+
+| | |
+|---|---|
+| <img src="docs/screenshots/home.jpg" alt="Home: progress toward the goal build, what to do next, session and quick actions" width="420"><br>**Home:** what to do next | <img src="docs/screenshots/damage.jpg" alt="The damage breakdown card above the gear list with GGG's item pictures" width="420"><br>**Damage breakdown** and gear |
+| <img src="docs/screenshots/build-doll.jpg" alt="The paper doll: gear laid out like the inventory, with sockets" width="420"><br>**Paper doll** with sockets and links | <img src="docs/screenshots/gem-tip.jpg" alt="A gem tooltip with tags, cast time, description and stats" width="420"><br>**Gems** with their tooltips |
+| <img src="docs/screenshots/trees.jpg" alt="The passive tree in GGG's art, a selected notable and the Deadeye ascendancy tree" width="420"><br>**Trees** in GGG's art, with your ascendancy | <img src="docs/screenshots/progress.jpg" alt="Progress: how close you are and the to-do list ordered by impact" width="420"><br>**Progress** toward the guide |
+| <img src="docs/screenshots/campaign.jpg" alt="The campaign route for Act 1 with gem rewards" width="420"><br>**Campaign** route | <img src="docs/screenshots/maps.jpg" alt="Maps: the next atlas step and map mods to avoid" width="420"><br>**Maps** and mods to avoid |
+| <img src="docs/screenshots/craft-lab.jpg" alt="The Craft lab: odds and average cost of each crafting method" width="420"><br>**Craft lab** with real odds | <img src="docs/screenshots/trading.jpg" alt="Trading tools: map search builder and vendor searches" width="420"><br>**Trading** tools |
+| <img src="docs/screenshots/league.jpg" alt="The League page: Threads per map and the Betrayal board" width="420"><br>**League:** Threads and Betrayal | <img src="docs/screenshots/wizard.jpg" alt="The setup wizard asking which game you play" width="420"><br>**Setup** in two minutes |
 
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Install](#install)
 - [First run](#first-run)
 - [Features](#features)
@@ -59,12 +69,15 @@ The app **reads** your game log and, only when you press a hotkey, the clipboard
 
 A two-minute **setup wizard** walks you through:
 
-1. **Your goal build:** paste the Path of Building code or pobb.in link from your guide.
-2. **Your current character:** the same, from Path of Building's "Import from website", or skip and use live character sync later.
-3. **The game log:** the app finds `Client.txt` for you (PoE 1's and PoE 2's, if you have both).
-4. **The overlay and price check:** press the overlay hotkey to confirm it works, then try a price check (Ctrl+C on an item, then Ctrl+D).
+1. **Your game:** Path of Exile or Path of Exile 2 (switch any time with **PoE 1 / PoE 2** at the top; the app also switches by itself when you launch a game).
+2. **Your goal build:** paste the Path of Building code or pobb.in link from your guide (Path of Building for PoE 2 for a PoE 2 build).
+3. **Your current character** (PoE 1): the same, from Path of Building's "Import from website", or skip and use live character sync later.
+4. **The game log:** the app finds `Client.txt` for you (PoE 1's and PoE 2's, if you have both).
+5. **The overlay and price check:** press the overlay hotkey to confirm it works, then try a price check (Ctrl+C on an item, then Ctrl+D).
 
 No build yet? The first step links to guide sites (Maxroll, Mobalytics, poe.ninja) and explains where to find the Path of Building code, or you can choose **Just leveling for now**: the campaign route, overlay, price checks and maps all work without a build.
+
+Long pages have **On this page** chips at the top that jump to each card.
 
 New installs start in **starter mode**, which shows only the main pages (Home, Build, Progress, Campaign, Maps, Session and Settings). Any page you open from Ctrl+K unlocks itself, and **＋ All pages** in the top bar (or Settings → Look and feel) shows everything. Updating from an older version keeps all pages showing.
 
@@ -113,6 +126,18 @@ Your character at a glance: progress toward the goal build, what to do next (cam
 
 <p align="center"><img src="docs/screenshots/craft-lab.jpg" alt="The Craft lab: chance per try and average cost of each crafting method for a life and cold resistance Vaal Regalia" width="820"></p>
 <p align="center"><img src="docs/screenshots/emulator.jpg" alt="The crafting emulator: a rolled Vaal Regalia with the currency buttons" width="820"></p>
+
+### Path of Exile 2
+
+Switch with **PoE 1 / PoE 2** in the top bar; the desktop app switches by itself when you launch either game, and each game keeps its own build, league and settings. In PoE 2 mode:
+
+| Page | What it does |
+|---|---|
+| **Build** | Your PoE 2 build from **Path of Building for PoE 2**: its numbers, the **PoE 2 upgrade finder** (ranks PoE 2 trade listings by what they do to your build), export to the game's **Build Planner**, and a **loot filter add-on** for your build's bases (saved to PoE 2's filter folder or uploaded to your GGG account). |
+| **PoE 2 guide** (Play) | Leveling (your zone, area level and XP from the game log), ascendancy trials you've done, endgame steps and loot filter links. |
+| **Trading** | Price checks (in exalted orbs), trade whispers, stash highlight and chat scanner on PoE 2's trade site, and **currency trends** from GGG's PoE 2 currency exchange (Account page, desktop). |
+
+The campaign route, atlas, crafting and the loot filter editor are PoE 1 only.
 
 ### Settings
 
@@ -180,6 +205,8 @@ Exile Companion is built to stay inside Grinding Gear Games' [Terms of Use](http
 
 - **Live character sync** uses GGG's public character pages (the same ones Path of Building reads).
 - **Stash features** (net worth, recipes, dump-tab pricer) use your **POESESSID** cookie with the website's stash pages, as Path of Building and other long-standing tools do. That's optional and stays on your PC. GGG's documented **OAuth API** is the better way: it lets you sign in with your GGG account and grant only the access the app needs. The app already supports it (a public client with PKCE and a local redirect, as GGG's docs require for desktop apps) and is waiting on a client ID. GGG's developer page currently says it can't process new applications.
+- **Pictures** (items, gems, currency, passive tree and ascendancy art) load from GGG's image server, `web.poecdn.com`, as the trade site and the tree exports reference them. GGG's protected tooltip art isn't used: tooltip frames are drawn by the app.
+- **Currency trends** use GGG's public currency exchange history (hourly, PoE 1 and PoE 2), with no sign-in.
 - **Price checks** use the official trade site's search, like other price-check tools. That isn't part of GGG's documented developer API, so the app paces it to the published limits.
 - **Prices** come from poe.ninja's public economy API, through an hourly copy in this repository (the `prices` branch), as poe.ninja asks desktop apps to do; the app never calls poe.ninja from your PC. SSF and Ruthless leagues use their trade league's prices. A brand-new league's prices appear within about an hour of launch.
 
@@ -187,12 +214,27 @@ If GGG asks for any change, it will be made. Contact: open an issue on this repo
 
 ## Roadmap
 
-Shipped so far: the loot filter editor (1.8), in-app browser (1.9), trading tools (1.10), League page (1.11), build tools (1.12), quality of life (1.13), themes and motion (1.14), upgrade finder (1.15), deeper price checks (1.16), media (1.17), league data updates and saved searches (1.18), map marks and item links (1.19), trade companion and recipe tracker (1.20), overlay tools (1.21), the clipboard-rule update (1.22), new-league handling (1.23), an automatic game data pipeline (1.24), the first-time experience (1.25), crash recovery with safe mode (1.26), accessibility options (1.27), a Windows test run before every release (1.28), multiple characters (1.29) and bundled fonts with a split-up codebase (1.30) a Gwennen gambling search (1.31) a stash highlight for trades (1.32) a chat scanner (1.33) bulk selling posts (1.34), automatic cheat sheets (1.35), a phone screen (1.36), Twitch chat commands (1.37), loot per map (1.38), Path of Building numbers in the price check (1.39) and Path of Building upgrade and support rankings (1.41). Every release ships through auto-update and gets tested in game afterwards; problems found are fixed in a follow-up patch. See the [changelog](CHANGELOG.md) for details.
+Recent releases (every one is in the [changelog](CHANGELOG.md)):
+
+| Version | Highlights |
+|---|---|
+| 1.55 | PoE 2 currency trends from GGG's exchange, PoE 2 loot filter, Twitch channel from your GGG account, a "which game?" step in setup, **On this page** chips on long pages |
+| 1.54 | Tooltips framed like the game's (items, gems, passives), the ascendancy tree, jewels with radius rings on the tree, weapon set I / II, a damage breakdown, **Node power** from Path of Building |
+| 1.53 | GGG's currency icons, listing pictures, sockets and links, a stash grid, map, card and ascendancy art |
+| 1.52 | Gem pictures and colours, class portraits, Ctrl K build search, tree point totals, build history |
+| 1.51 | The passive tree in GGG's own art, a build-planner layout, a paper doll, PoE 2 Build Planner export |
+| 1.50 | Away alerts to your phone or Discord, market movers |
+| 1.49 | HUD widgets on the game window |
+| 1.42–1.48 | Path of Exile 2 support, Path of Building for PoE 2, a price check like Awakened PoE Trade, trade history and profit, item info hotkey, overlays that follow the game window |
+
+Earlier: loot filter editor, in-app browser, trading tools, League page, build tools, upgrade finder, media player, trade companion, recipe tracker, multiple characters, stash highlight, chat scanner, phone screen, Twitch commands, loot per map and Path of Building numbers in the price check.
+
+Coming up:
 
 | Version | Feature |
 |---|---|
-| Pending GGG | **Sign in with your GGG account (OAuth)** to replace the POESESSID, and upload edited loot filters straight to your account, once GGG issues a client ID. |
-| After PoE 2 1.0 (Dec 11) | Check everything against the new league's data: leagues, item text, trade stats, poe.ninja and Path of Building. |
+| Pending GGG | **Sign in with your GGG account (OAuth)** for everyone, once GGG issues client IDs again. It's built in already (atlas tree, stash tabs, loot filter upload, Twitch link) for anyone with their own client ID. |
+| PoE 2 1.0 (Dec 11) | Check everything against the new league: leagues, item text, trade stats, poe.ninja, Path of Building for PoE 2 and zone leveling. |
 | Next | Ideas welcome: open a feature request on GitHub or use Settings → Report a problem.|
 
 Not planned: anything that sends input to the game (auto-typed whispers, chat macros, auto-setting stash notes), reads game memory, or watches the screen or clipboard in the background.
@@ -202,7 +244,7 @@ Not planned: anything that sends input to the game (auto-typed whispers, chat ma
 - **Stays on your PC:** builds, progress, map log, settings and backups. Settings live in `%APPDATA%\exile-companion\config.json`; everything else in the app's own storage.
 - **Encrypted:** your POESESSID and any GGG sign-in tokens are encrypted with Windows' data protection, and never included in backups, sync codes or problem reports.
 - **New leagues:** the app checks GGG's trade league list to follow league launches, and this repository's `data/` folder for game and league data updates.
-- **Network:** the app itself only talks to `pathofexile.com`, `poe.ninja`, `poewiki.net`, `pobb.in`, `pastebin.com`, item pictures from `web.poecdn.com`, this repository's releases, and this repository's `data/` folder for league data. The in-app browser and the media player load the sites you open in them, each in its own sandboxed session.
+- **Network:** the app itself only talks to `pathofexile.com` (trade site, leagues, character pages and, if you sign in, GGG's API), `web.poecdn.com` (GGG's pictures and currency exchange history), `poewiki.net`, `pobb.in`, `pastebin.com`, and this repository (releases, poe.ninja prices copied hourly to the `prices` branch, and league data in `data/`). Away alerts go only to the Discord webhook or ntfy topic you set. The in-app browser and the media player load the sites you open in them, each in its own sandboxed session.
 - **Windows media controls:** "Now playing" asks Windows what's playing and can play, pause or skip. You can turn it off on the Media page.
 - **Log:** errors, crashes and startup times go to `%APPDATA%\exile-companion\logs\app.log` (two files of 512 KB at most). Your user name, session ids, tokens and e-mail addresses are removed as it's written. It's only shared if you save a problem report.
 - **Problem reports** are built on your PC, shown to you in full, and only sent if you copy them or open a GitHub issue yourself.
@@ -237,17 +279,17 @@ npm run dist:local # build an installer on your own PC
 |---|---|
 | `main.js` | Main process: windows, overlay, price window, pinned browser, media player, hotkeys, game log, GGG and poe.ninja requests (rate-limited), updater |
 | `preload.js` | The small, fixed set of actions pages may call |
-| `lib/` | Testable modules: log parsing (`logtail.js`), GGG API and OAuth (`ggg.js`), trade rate limiter (`ratelimit.js`), allowed sites (`webhosts.js`), Windows media controls (`media.js`), Discord (`discord.js`), clipboard helpers (`clip.js`), filter file names (`files.js`), problem-report redaction (`diag.js`), local log and safe mode (`crashlog.js`) |
+| `lib/` | Testable modules: log parsing (`logtail.js`), GGG API and OAuth (`ggg.js`), trade rate limiter (`ratelimit.js`), allowed sites (`webhosts.js`), Windows media controls (`media.js`), Discord (`discord.js`), clipboard helpers (`clip.js`), filter file names (`files.js`), problem-report redaction (`diag.js`), local log and safe mode (`crashlog.js`), game window tracking (`gamewin.js`), away alerts (`push.js`), Twitch chat (`twitch.js`), the hourly price copy (`pricecache.js`), leagues (`league.js`), phone-screen QR codes (`qr.js`) |
 | `app/index.html` | The main window's page structure; it loads `app/css/app.css` and the scripts in `app/js/` |
 | `app/js/01-core.js` … `10-report.js` | The main app, split by area (core and game data, pages, game log, session, comparison, desktop features, wiring and search, settings and UI, report and browser). They're plain scripts that share one global scope and load in order |
 | `app/fonts/` | Bundled fonts (Cinzel, Source Sans 3) and their licenses |
 | `pob/`, `lib/pob.js` | Path of Building numbers: `pob-server.lua` keeps the user's Path of Building loaded headless (with Path of Building's own `HeadlessWrapper.lua` and `_SimpleGraphic.def.lua`); releases add LuaJIT via `scripts/pob/build-pob-runtime.cmd` |
 | `app/craftlab.js`, `app/craftdata.js` | The Craft lab engine and its game data (loaded when the page opens) |
-| `app/filterlab.js`, `tradetools.js`, `league.js`, `buildtools.js`, `upgrades.js` | Loot filter editor, trading tools, League page, build tools and upgrade finder (each loaded when its page opens) |
-| `app/timelessdata.js`, `clusterdata.js`, `mapmods.js`, `treedata.js`, `atlasdata.js` | Generated game data |
+| `app/filterlab.js`, `tradetools.js`, `league.js`, `buildtools.js`, `upgrades.js`, `poe2.js` | Loot filter editor, trading tools, League page, build tools, upgrade finder and the PoE 2 pages (each loaded when it's needed) |
+| `app/timelessdata.js`, `clusterdata.js`, `mapmods.js`, `treedata.js`, `atlasdata.js`, `ascdata.js`, `itemart.js`, `classart.js`, `gemtips.js`, `poe2ids.js` | Generated game data: jewels, map mods, the trees and ascendancies, picture paths, class art, gem tooltips and PoE 2 IDs |
 | `app/theme.css` | Themes, motion and loading styles |
 | `data/league.json` | League data the app can refresh between releases (see [data/README.md](data/README.md)) |
-| `app/overlay.html`, `price.html`, `pin.html`, `media.html`, `cheat.html`, `stream.html`, `splash.html` | The other windows |
+| `app/overlay.html`, `hud.html`, `price.html`, `pin.html`, `media.html`, `cheat.html`, `stash.html`, `toast.html`, `stream.html`, `phone.html`, `splash.html` | The other windows: overlay panel, HUD widgets, price check, pinned browser, media player, cheat sheets, stash highlight, alerts, OBS page, phone screen and splash |
 | `scripts/check.js` | Automated checks: syntax, security policy on every page, GGG guideline checks, log parser, rate limiter, crafting engine, timeless tables, league data, report redaction and more |
 | `scripts/craftdata.py`, `mapmods.py` | Regenerate crafting and map-mod data from a [RePoE](https://repoe-fork.github.io) export after a patch |
 | `scripts/timeless.py`, `clusters.py` | Regenerate timeless and cluster jewel data from a Path of Building checkout |
@@ -256,7 +298,7 @@ npm run dist:local # build an installer on your own PC
 
 **Keeping game data current:** a weekly GitHub Actions job ([data-update.yml](.github/workflows/data-update.yml), Mondays, or run it by hand from the Actions tab) fetches GGG's tree exports, the RePoE export and Path of Building's data, regenerates the data files, runs the checks and opens a pull request when something changed. It flags a new patch and lists what to review. Merge it, then bump the version to ship. Run the same thing locally with `scripts/update-data.sh`. What was used is recorded in `data/sources.json`. For the pull request step, allow it under **Settings → Actions → General → Workflow permissions → "Allow GitHub Actions to create and approve pull requests"**; otherwise the job opens an issue with a link instead.
 
-Individual generators, if you need one: `scripts/trees.py` (passive and atlas trees), `scripts/craftdata.py` and `scripts/mapmods.py` (RePoE), `scripts/timeless.py` and `scripts/clusters.py` (Path of Building), `scripts/export-game.js` (data/game.json from the built-in tables).
+Individual generators, if you need one: `scripts/trees.py` (passive, atlas and ascendancy trees), `scripts/itemart.py` (picture paths), `scripts/gemtips.py` (gem tooltips), `scripts/poe2ids.py` (PoE 2 IDs and names), `scripts/craftdata.py` and `scripts/mapmods.py` (RePoE), `scripts/timeless.py` and `scripts/clusters.py` (Path of Building), `scripts/export-game.js` (data/game.json from the built-in tables).
 
 ## Credits and licence
 
@@ -264,8 +306,9 @@ Exile Companion is free and open source under the [MIT License](LICENSE).
 
 - Passive and atlas tree data: GGG's official [skilltree-export](https://github.com/grindinggear/skilltree-export) and [atlastree-export](https://github.com/grindinggear/atlastree-export).
 - Gem, quest-reward and area data: [exile-leveling](https://github.com/HeartofPhos/exile-leveling) by HeartofPhos (MIT).
-- Crafting data: the [RePoE](https://github.com/repoe-fork/repoe) export of the game files (MIT).
-- Timeless and cluster jewel data: [Path of Building Community](https://github.com/PathOfBuildingCommunity/PathOfBuilding) (MIT).
+- Crafting data, gem tooltips, picture paths and PoE 2 item IDs: the [RePoE](https://github.com/repoe-fork/repoe) export of the game files, PoE 1 and PoE 2 (MIT).
+- Pictures: GGG's own art, loaded from GGG's image server (`web.poecdn.com`) and never bundled.
+- Timeless and cluster jewel data, and the headless helpers for Path of Building numbers: [Path of Building Community](https://github.com/PathOfBuildingCommunity/PathOfBuilding) and [Path of Building for PoE 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (MIT).
 - Fonts: [Cinzel](https://github.com/NDISCOVER/Cinzel) by Natanael Gama and [Source Sans 3](https://github.com/adobe-fonts/source-sans) by Adobe, both under the SIL Open Font License 1.1, bundled from [google/fonts](https://github.com/google/fonts) (`app/fonts`; Cinzel is trimmed to the characters the app uses, Source Sans 3 is the unmodified original).
 - Prices: [poe.ninja](https://poe.ninja) and the [official trade site](https://www.pathofexile.com/trade). Item details and divination card drops: the [Path of Exile wiki](https://www.poewiki.net).
 

@@ -2,6 +2,18 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.56.0] - 2026-12-08
+
+### Added
+- **Setup asks which game you play.** The first step of the setup wizard is now Path of Exile or Path of Exile 2. Pick PoE 2 and the wizard takes a Path of Building for PoE 2 code (with PoE 2 guide links) and skips the PoE 1-only steps.
+- **"On this page" chips** at the top of long pages (Progress, Shopping list, Build tools, Campaign, Maps, Atlas, Session, League, Crafting) jump straight to each card.
+- Settings → Game data now lists the pictures, gem tooltips, ascendancy trees and PoE 2 data the app uses.
+
+### Changed
+- **PoE 2 loot filter moved to the PoE 2 Build page.** The Shopping list is PoE 1 only, so the PoE 2 filter add-on from 1.55 now sits under your PoE 2 build where you can find it.
+- The PoE 2 Build page keeps the normal page width instead of stretching across wide screens.
+- The README has a new overview, a screenshot gallery of the current look, a PoE 2 section and recent releases.
+
 ## [1.55.1] - 2026-12-08
 
 ### Fixed
