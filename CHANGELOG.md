@@ -2,6 +2,17 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.53.0] - 2026-12-07
+
+### Added
+- **Currency icons.** Prices show GGG's own currency icons (Divine Orb, Chaos Orb, Exalted Orb...) in the price check, bulk exchange, market movers, trade history and net worth.
+- **Item pictures in the price check.** Each trade listing shows the item's picture, like the trade site.
+- **Sockets and links.** The paper doll and the details panel draw each item's sockets in their colours with the link bars, the way the game does; the gear list shows a 4L/5L/6L badge. Works for Path of Building builds and for your synced character.
+- **Stash grid for trade requests.** Each incoming trade shows a mini stash tab with the whispered cell lit up. With stash access (desktop, PoE 1), **Show the tab's items** draws the tab's items with GGG's pictures and names the item the buyer wants.
+- **Your real character on the paper doll.** A synced character keeps GGG's item pictures, sizes and sockets.
+- **Map and card pictures** in the session log and the divination card table (cards show GGG's card icon; poe.ninja's data doesn't carry the card illustrations).
+- **Ascendancy art** faded in behind the Build page header.
+
 ## [1.52.0] - 2026-12-07
 
 ### Added
