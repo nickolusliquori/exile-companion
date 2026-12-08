@@ -259,6 +259,23 @@ function setHudEdit(on) {
   if (hudEditing) { hudWin.showInactive(); hudWin.focus(); }
   sendMain("hud:editing", hudEditing);
 }
+/* PoE 2's own Build Planner reads .build files (GGG's documented JSON) from Documents/My Games/Path of Exile 2/BuildPlanner */
+function plannerDir() { return path.join(app.getPath("documents"), "My Games", "Path of Exile 2", "BuildPlanner"); }
+ipcMain.handle("planner:save", async (e, { name, text } = {}) => {
+  try {
+    const base = String(name || "build").replace(/\.build$/i, "").replace(/[^\w\- ·()]+/g, "").replace(/\s+/g, " ").trim().slice(0, 80) || "build";
+    const body = String(text || "");
+    if (body.length > 2e6) return { ok: false, error: "That build is too large." };
+    const j = JSON.parse(body);
+    if (!j || typeof j !== "object" || typeof j.name !== "string") return { ok: false, error: "That isn't a build file." };
+    const dir = SMOKE && process.env.EC_SMOKE_PLANNER ? process.env.EC_SMOKE_PLANNER : plannerDir();
+    await fs.promises.mkdir(dir, { recursive: true });
+    const file = path.join(dir, base + ".build");
+    await fs.promises.writeFile(file, JSON.stringify(j, null, 1), "utf8");
+    return { ok: true, name: base + ".build", dir };
+  } catch (err) { return { ok: false, error: "Couldn't save the build file: " + err.message }; }
+});
+ipcMain.handle("planner:open", () => { const d = plannerDir(); return fs.promises.mkdir(d, { recursive: true }).then(() => shell.openPath(d)).then(() => true, () => false); });
 ipcMain.handle("hud:layout", () => cfg.hud || {});
 ipcMain.on("hud:save", (e, l) => { if (l && typeof l === "object" && JSON.stringify(l).length < 20000) { cfg.hud = l; saveCfg(); } });
 ipcMain.on("hud:hover", (e, on) => { if (hudWin && !hudWin.isDestroyed() && !hudEditing && cfg.overlayHover !== false) hudWin.setIgnoreMouseEvents(!on, { forward: true }); });
@@ -1738,6 +1755,24 @@ async function runSmoke() {
       const editOff = !(await js(hudWin.webContents, "document.body.classList.contains('edit')"));
       GAMEWIN = { game: null, active: false, self: false, seen: false, rect: null }; cfg.overlayStyle = wasStyle; toggleOverlay(!!wasVis); applyOverlayVisibility();
       return { ok: /Smoke Strand/i.test(txt) && !/Act steps/.test(txt) && sized && panelHidden && !away && editOn && editOff, info: `text "${txt.replace(/\s+/g, " ").slice(0, 80)}" · bounds ${b ? [b.x, b.y, b.width, b.height].join(",") : "-"} vs game ${g ? [g.x, g.y, g.width, g.height].join(",") : "-"} · panel hidden ${panelHidden} · alt-tab ${away ? "still shown" : "hidden"} · move mode ${editOn}/${editOff}` };
+    });
+    await run("GGG's look: item pictures and tree art load from GGG's image server; PoE 2 Build Planner file", async () => {
+      const w = mainWin.webContents;
+      await js(w, "showTab('build');S.gearView='list';renderBuild();true"); await wait(400);
+      let art = null;
+      for (let i = 0; i < 20; i++) { await wait(500); art = await js(w, "(()=>{const im=[...document.querySelectorAll('#buildGear img.gart')];return {n:im.length,ok:im.filter(i=>i.complete&&i.naturalWidth>0).length,rows:document.querySelectorAll('#buildGear .gslot').length}})()"); if (art.n && art.ok === art.n) break; }
+      const tree = await js(w, "(async()=>{showTab('trees');await new Promise(r=>setTimeout(r,800));await tvEnsure();const d=TV.data.skill;TV.scale=0.4;const n=d.nodes.find(x=>x[3]==='n');const c=document.getElementById('tvCanvas');TV.ox=c.clientWidth/2-n[1]*TV.scale;TV.oy=c.clientHeight/2-n[2]*TV.scale;tvDraw();for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,300));const ok=Object.values(TVART.ok).filter(v=>v===1).length;if(ok>=3)return {sheets:ok,failed:Object.values(TVART.ok).filter(v=>v===-1).length}}return {sheets:Object.values(TVART.ok).filter(v=>v===1).length,failed:Object.values(TVART.ok).filter(v=>v===-1).length}})()");
+      // a small PoE 2 build: GGG IDs for passives, skills with supports, a unique and a rare
+      const xml = `<PathOfBuilding2><Build level="70" className="Ranger" ascendClassName="Deadeye"/><Tree activeSpec="1"><Spec nodes="4,30,999999999"/></Tree><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true"><Gem gemId="Metadata/Items/Gem/SkillGemAbyssalLivingBomb" nameSpec="Untether" enabled="true"/><Gem gemId="Metadata/Items/Gems/SupportGemConcentratedEffect" nameSpec="Concentrated Effect" enabled="true"/></Skill></SkillSet></Skills><Items activeItemSet="1"><Item id="1">Rarity: UNIQUE\nChoir of the Storm\nAmulet</Item><Item id="2">Rarity: RARE\nDoom Loop\nGold Ring\nItem Level: 80\n+80 to maximum Life\n+30% to Fire Resistance</Item><ItemSet id="1"><Slot name="Amulet" itemId="1"/><Slot name="Ring 1" itemId="2"/></ItemSet></Items></PathOfBuilding2>`;
+      const tmp = fs.mkdtempSync(path.join(require("os").tmpdir(), "ec-planner-")); process.env.EC_SMOKE_PLANNER = tmp;
+      const bf = await js(w, `(async()=>{await loadScriptOnce('poe2.js','Poe2');const ids=await loadScriptOnce('poe2ids.js','POE2IDS');const r=window.Poe2._test.buildFile(${JSON.stringify(xml)},ids,{name:'Smoke Deadeye'});const s=await DESK.saveBuildPlanner({name:r.file.name,text:JSON.stringify(r.file)});return {r,s}})()`);
+      let back = null; try { back = JSON.parse(fs.readFileSync(path.join(tmp, "Smoke Deadeye.build"), "utf8")); } catch (e) {}
+      delete process.env.EC_SMOKE_PLANNER;
+      const f = back || {};
+      const fileOk = f.ascendancy === "Ranger1" && JSON.stringify(f.passives) === JSON.stringify(["lightning14", "AscendancyRanger1Notable3"]) && f.skills && f.skills[0].support_skills[0] === "Metadata/Items/Gems/SupportGemConcentratedEffect"
+        && f.inventory_slots && f.inventory_slots.some((x) => x.inventory_id === "Amulet1" && x.unique_name === "Choir of the Storm") && f.inventory_slots.some((x) => x.inventory_id === "Ring1" && /Gold Ring/.test(x.additional_text)) && bf.r.missing === 1;
+      return { ok: art && art.n > 0 && art.ok === art.n && tree.sheets >= 3 && !tree.failed && fileOk,
+        info: `gear rows ${art && art.rows}, pictures ${art && art.ok}/${art && art.n} · tree sheets ${tree.sheets} loaded, ${tree.failed} failed · build file ${fileOk ? "ok" : JSON.stringify(f).slice(0, 300)}` };
     });
     await run("away alerts: trade whispers go to your own address only when they should", async () => {
       const keep = { url: secretStore.get("pushUrl"), mode: cfg.pushMode, kinds: cfg.pushKinds, min: cfg.pushAwayMin }, realFetch = globalThis.fetch, sent = [];

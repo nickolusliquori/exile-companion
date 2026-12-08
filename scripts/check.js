@@ -610,6 +610,8 @@ try {
   assert.strictEqual(label("atlasdata.js"), src.atlastree, "atlasdata.js version matches");
   assert.strictEqual(label("craftdata.js"), src.repoe, "craftdata.js version matches");
   assert.strictEqual(label("mapmods.js"), src.repoe, "mapmods.js version matches");
+  assert.strictEqual(label("poe2ids.js"), `${src.repoe2} / ${src.pob2Tree}`, "poe2ids.js version matches");
+  assert(String(label("itemart.js")).endsWith(" / " + src.repoe2), "itemart.js version matches");
   for (const s of ["scripts/update-data.sh", "scripts/trees.py", "scripts/keep-if-same.py", ".github/workflows/data-update.yml"]) assert(fs.existsSync(path.join(root, s)), s + " exists");
   const wf = fs.readFileSync(path.join(root, ".github", "workflows", "data-update.yml"), "utf8");
   assert(/schedule:/.test(wf) && /npm run check/.test(wf) && /gh pr create/.test(wf), "weekly workflow runs the checks and opens a pull request");
@@ -822,6 +824,34 @@ try {
   assert(wv.es === 1 && wv.life < 1 && wv.ms > 0, "energy shield builds weigh ES first; boots value movement speed");
   ok("price cache: every poe.ninja request the app makes is cached hourly and read first; Path of Building for PoE 2: install found, slots, server ops, trade items read like Ctrl+C text");
 } catch (e) { fail("price cache / PoB PoE 2: " + e.message); }
+
+// GGG's look: tree art from GGG's sprite sheets, item pictures from GGG's image server, PoE 2 Build Planner IDs
+try {
+  const load = (f, v) => { const w = {}; new Function("window", fs.readFileSync(path.join(appDir, f), "utf8"))(w); return w[v]; };
+  for (const [f, v] of [["treedata.js", "SKILLTREE"], ["atlasdata.js", "ATLASTREE"]]) {
+    const d = load(f, v), A = d.art;
+    assert(A && A.ni.length === d.nodes.length, f + ": every node has its icon entry");
+    assert(Object.values(A.sheets).every((zs) => zs.length === A.z.length && zs.every(([u]) => /^https:\/\/web\.poecdn\.com\/image\/passive-skill\//.test(u))), f + ": sprite sheets come from GGG's image server");
+    assert(A.c.frame && A.c.frame[0].PSSkillFrame && A.c.groupBackground[0].PSGroupBackground1, f + ": frames and group backgrounds are there");
+    const masteries = d.nodes.map((n, i) => [n, i]).filter(([n]) => n[3] === "m");
+    assert(masteries.every(([, i]) => A.ma[i]), f + ": masteries have their icons");
+  }
+  const IA = load("itemart.js", "ITEMART");
+  for (const [g, base, uni] of [["poe1", "Sadist Garb", "Headhunter"], ["poe2", "Golden Mantle", "Choir of the Storm"]]) {
+    assert(IA[g].b[base] && IA[g].u[uni], g + ": known bases and uniques have pictures");
+    assert(Object.values(IA[g].b).every(([p, w, h]) => !/^Art\/|\.dds$/.test(p) && w >= 1 && h >= 1 && w <= 4 && h <= 4), g + ": paths are short and sizes fit the inventory");
+  }
+  const ids = load("poe2ids.js", "POE2IDS");
+  assert(Object.keys(ids.p).length > 3000 && ids.p["4"] === "lightning14" && ids.a.Deadeye === "Ranger1", "PoE 2 passive and ascendancy IDs");
+  const p2 = fs.readFileSync(path.join(appDir, "poe2.js"), "utf8");
+  const inv = JSON.parse(p2.match(/const INV=(\{[^}]+\})/)[1]);
+  assert(Object.values(inv).every((v) => /^(Weapon1|Offhand1|Helm1|BodyArmour1|Gloves1|Boots1|Amulet1|Ring1|Ring2|Belt1)$/.test(v)), "only the main inventory IDs go into a .build file");
+  const r2 = fs.readFileSync(path.join(appDir, "js", "02-render.js"), "utf8");
+  assert(/const ART_BASE="https:\/\/web\.poecdn\.com\/image\/Art\/2DItems\/"/.test(r2) && /onerror/.test(r2), "item pictures come from GGG and fall back to slot icons");
+  const m = fs.readFileSync(path.join(root, "main.js"), "utf8");
+  assert(/"My Games", "Path of Exile 2", "BuildPlanner"/.test(m) && /JSON\.parse\(body\)/.test(m), "build files go to the game's documented folder and must be valid JSON");
+  ok("GGG's look: tree sprites and frames, item pictures for PoE 1 and PoE 2, PoE 2 Build Planner IDs");
+} catch (e) { fail("GGG's look: " + e.message); }
 
 // immersive overlays: game window detection (Windows answers only about windows; nothing from the game)
 try {

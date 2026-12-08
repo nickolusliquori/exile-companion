@@ -2,6 +2,16 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.51.0] - 2026-12-07
+
+### Added
+- **The passive tree in GGG's own art.** Zoom in and the tree draws like the game: node icons, notable and keystone frames, group backgrounds and your class art, from the sprite sheets GGG ships with its tree data. Guide differences show as green (take it) and red (refund it) rings. Zoomed out it stays the quick overview. Click a passive to see it in the details panel.
+- **Gear with item pictures.** Every equipment slot as an even row with GGG's item art (empty slots included), or a **paper doll** laid out like your inventory. Click an item for its game-style tooltip with **Plan a craft** and **Find an upgrade**, or a gem for its links.
+- **Send your PoE 2 build to the game's Build Planner.** Writes a `.build` file in GGG's documented format (passives, skills with supports, uniques and gear hints) into the folder PoE 2 reads; the web version downloads it.
+
+### Changed
+- **Character pages laid out like a build planner.** Build, Trees and Progress now keep your stats in a column on the left (DPS, life, ES, mana, attributes in the game's colours, defences, max hit, resistances, with the goal/current switch) and details on the right, using more of a wide screen. The example-build note is one slim line.
+
 ## [1.50.1] - 2026-12-06
 
 ### Changed

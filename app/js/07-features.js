@@ -477,7 +477,8 @@ function tvDraw(){
       if(stratMech&&n[8]===stratMech&&(n[3]==="n"||n[3]==="k")){ctx.lineWidth=1.5;ctx.strokeStyle="#fff";ctx.stroke()}
       if(q&&(n[4].toLowerCase().includes(q)||n[5].toLowerCase().includes(q))){ctx.lineWidth=2;ctx.strokeStyle="#ffffff";ctx.beginPath();ctx.arc(x,y,big+3,0,Math.PI*2);ctx.stroke()}
       if(TV.hover===i){ctx.lineWidth=2;ctx.strokeStyle="#fff";ctx.beginPath();ctx.arc(x,y,big+2,0,Math.PI*2);ctx.stroke()}
-      if((n[3]==="k"||n[3]==="n")&&TV.scale>0.09&&!(art&&TV.scale>0.3)){ctx.fillStyle="#e8dfcf";ctx.font="11px "+getComputedStyle(document.body).fontFamily;ctx.textAlign="center";ctx.fillText(n[4],x,y-big-4)}
+      // names: everywhere on the plain tree; with the art (busy enough already) only keystones and what changes against the guide
+      if((n[3]==="k"||n[3]==="n")&&TV.scale>0.09&&(!art||(TV.scale<0.3&&(n[3]==="k"||st[i]==="add"||st[i]==="remove"||TV.sel===i)))){ctx.fillStyle="#e8dfcf";ctx.font="11px "+getComputedStyle(document.body).fontFamily;ctx.textAlign="center";ctx.fillText(n[4],x,y-big-4)}
     });
   });
 }
@@ -545,7 +546,7 @@ function renderTvSel(){
   const sets=tvSets(),s=tvState(n[0],sets);
   const lab=TV.kind==="skill"?{shared:TV.mode==="diff"?"You have it, and so does the guide":"Allocated",add:"In the guide: take it",remove:"Not in the guide: refund it",none:"Not allocated"}[s]:{shared:"Allocated",add:"In your plan",none:"Not allocated"}[s];
   const kindName={s:"Passive",n:"Notable",k:"Keystone",m:"Mastery",j:"Jewel socket",c:"Class start"}[n[3]]||"";
-  el.innerHTML=`<h3 style="margin:0">${esc(n[4]||kindName)}</h3><div class="row" style="gap:6px"><span class="pill">${kindName}</span><span class="pill ${s==="add"?"good":s==="remove"?"bad":s==="shared"?"gold":""}">${lab}</span></div>${n[5]?`<div class="small" style="white-space:pre-line">${esc(stripTags(n[5]))}</div>`:""}`;
+  el.innerHTML=`<div class="insp-title">${esc(n[4]||kindName)}</div><div class="row" style="gap:6px"><span class="pill">${kindName}</span><span class="pill ${s==="add"?"good":s==="remove"?"bad":s==="shared"?"gold":""}">${lab}</span></div>${n[5]?`<div class="small" style="white-space:pre-line">${esc(stripTags(n[5]))}</div>`:""}`;
 }
 function renderTreeSide(){
   const el=$("tvSide");if(!el) return;const d=TV.data[TV.kind];

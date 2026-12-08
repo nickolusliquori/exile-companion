@@ -60,6 +60,8 @@ contextBridge.exposeInMainWorld("exileDesktop", {
   toastAction: (x) => ipcRenderer.send("toast:action", x),
   testAlert: (a) => ipcRenderer.send("toast:test", a),
   hudLayout: () => ipcRenderer.invoke("hud:layout"),
+  saveBuildPlanner: (o) => ipcRenderer.invoke("planner:save", o),
+  openBuildPlanner: () => ipcRenderer.invoke("planner:open"),
   pushSet: (url) => ipcRenderer.invoke("push:set", url),
   pushStatus: () => ipcRenderer.invoke("push:status"),
   pushTest: () => ipcRenderer.invoke("push:test"),

@@ -63,10 +63,72 @@ function renderBuild(){
     <div class="stats">${statBox("DPS",dps?big(dps):"–")}${statBox("Life",life?big(life):"–")}${statBox("Energy shield",es?big(es):"–")}${statBox("EHP",ehp?big(ehp):"–")}${statBox("Spirit",spirit?Math.round(spirit):"–")}</div>
     <div class="row small">Fire ${res("Fire")} · Cold ${res("Cold")} · Lightning ${res("Lightning")} · Chaos ${res("Chaos")}</div>
     <p class="small muted" style="margin:0">${L?"Numbers from your Path of Building for PoE 2, just now.":err==="missing"?"Numbers saved in the export. Install Path of Building for PoE 2 (or pick its folder under Desktop tools) for live numbers, price-check comparisons and the upgrade finder.":err==="off"?"Path of Building numbers are turned off (Desktop tools).":err&&err!=="unavailable"?"Path of Building for PoE 2: "+esc(err):"Numbers saved in the export."}</p>
-    <div class="row"><button class="btn ghost small" id="p2Replace">Replace</button><button class="btn ghost small" id="p2Remove">Remove</button>${DESK&&DESK.pobStats?`<button class="btn ghost small" id="p2Refresh">Recalculate</button>`:""}</div>`;
+    <div class="row"><button class="btn small" id="p2Plan" title="Writes a .build file the game's own Build Planner reads: your passives, skills and gear hints, shown in game">Send to the game's Build Planner</button><button class="btn ghost small" id="p2Replace">Replace</button><button class="btn ghost small" id="p2Remove">Remove</button>${DESK&&DESK.pobStats?`<button class="btn ghost small" id="p2Refresh">Recalculate</button>`:""}</div>
+    <p id="p2PlanMsg" class="small muted" style="margin:0">The game's Build Planner (passive tree screen) can show this build's passives, skills and gear while you play.</p>`;
   $("p2Replace").onclick=()=>{store.set(KEY,null);render()};
+  $("p2Plan").onclick=exportPlanner;
   $("p2Remove").onclick=()=>{store.set(KEY,null);const q=st();q.stats=null;q.link=null;save();push();render()};
   const rf=$("p2Refresh");if(rf)rf.onclick=()=>{rf.disabled=true;loadStats()};
+}
+
+/* ---------- the game's own Build Planner: write a .build file (GGG's documented format) ---------- */
+// PoB slot names -> GGG's inventory IDs. Only the main equipment slots: a wrong ID could stop the file loading.
+const INV={"Weapon 1":"Weapon1","Weapon 2":"Offhand1","Helmet":"Helm1","Body Armour":"BodyArmour1","Gloves":"Gloves1","Boots":"Boots1","Amulet":"Amulet1","Ring 1":"Ring1","Ring 2":"Ring2","Belt":"Belt1"};
+function buildFile(x,ids,opt){
+  const d=new DOMParser().parseFromString(x,"text/xml"),b=d.querySelector("Build");if(!b)throw new Error("That doesn't look like a Path of Building export.");
+  const o=opt||{};const cls=b.getAttribute("className")||"",asc=(b.getAttribute("ascendClassName")||"").replace(/^None$/,"");
+  const out={name:String(o.name||`${asc||cls||"PoE 2"} build`).slice(0,80)};
+  if(o.author)out.author=String(o.author).slice(0,60);
+  if(o.link&&/^https:\/\//.test(o.link))out.link=o.link;
+  out.description=`From Path of Building for PoE 2, via Exile Companion${b.getAttribute("level")?` (level ${b.getAttribute("level")})`:""}.`;
+  if(asc&&ids.a[asc])out.ascendancy=ids.a[asc];
+  // passives: the active tree, by GGG's passive IDs
+  const tree=d.querySelector("Tree"),specs=tree?[...tree.querySelectorAll("Spec")]:[];
+  const spec=specs[(+(tree&&tree.getAttribute("activeSpec"))||1)-1]||specs[0];
+  const nodes=spec?(spec.getAttribute("nodes")||"").split(",").map(s=>s.trim()).filter(Boolean):[];
+  const pas=[],miss=[];nodes.forEach(h=>{const id=ids.p[h];if(id)pas.push(id);else miss.push(h)});
+  if(pas.length)out.passives=pas;
+  // skills: each enabled group's active gem with its supports, using the gem IDs PoB already stores
+  const sets=[...d.querySelectorAll("Skills > SkillSet")];const skRoot=d.querySelector("Skills");
+  const act=sets.length?(sets.find(s=>s.getAttribute("id")===(skRoot&&skRoot.getAttribute("activeSkillSet")))||sets[0]):skRoot;
+  const skills=[];
+  (act?[...act.querySelectorAll(":scope > Skill")]:[]).forEach(sk=>{
+    if(sk.getAttribute("enabled")==="false")return;
+    const gems=[...sk.querySelectorAll("Gem")].filter(g=>g.getAttribute("enabled")!=="false"&&/^Metadata\/Items\/Gems?\//.test(g.getAttribute("gemId")||""));
+    const main=gems.find(g=>!/Support/i.test(g.getAttribute("gemId")));if(!main)return;
+    const sup=gems.filter(g=>g!==main&&/Support/i.test(g.getAttribute("gemId"))).map(g=>g.getAttribute("gemId"));
+    if(skills.some(s=>s.id===main.getAttribute("gemId")))return;
+    skills.push(sup.length?{id:main.getAttribute("gemId"),support_skills:sup}:{id:main.getAttribute("gemId")});
+  });
+  if(skills.length)out.skills=skills;
+  // gear: uniques by name, other items as a hint with their base and first lines
+  const items={};d.querySelectorAll("Items > Item").forEach(it=>{items[it.getAttribute("id")]=it.textContent||""});
+  const iset=[...d.querySelectorAll("Items > ItemSet")],iroot=d.querySelector("Items");
+  const actI=iset.length?(iset.find(s=>s.getAttribute("id")===(iroot&&iroot.getAttribute("activeItemSet")))||iset[0]):iroot;
+  const inv=[];
+  (actI?[...actI.querySelectorAll("Slot")]:[]).forEach(sl=>{
+    const id=INV[sl.getAttribute("name")],txt=items[sl.getAttribute("itemId")];if(!id||!txt)return;
+    const lines=txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);const ri=lines.findIndex(l=>/^Rarity:/i.test(l));
+    const rar=ri>=0?lines[ri].replace(/^Rarity:\s*/i,"").toUpperCase():"";const nm=lines[ri+1]||"",base=lines[ri+2]||"";
+    if(rar==="UNIQUE"&&nm)inv.push({inventory_id:id,unique_name:nm});
+    else{const mods=lines.filter(l=>!/^(Rarity|Unique ID|Item Level|LevelReq|Implicits|Quality|Sockets|Rune|Prefix|Suffix|Crafted|Selected|Catalyst|Has |Variant|League|Requires|\{)/i.test(l)&&l!==nm&&l!==base).slice(0,6);
+      const clean=t=>String(t).replace(/[{}<>]/g,"");inv.push({inventory_id:id,additional_text:`<b>{${clean(base||nm)}}${mods.length?"\n"+clean(mods.join("\n")):""}`});}
+  });
+  if(inv.length)out.inventory_slots=inv;
+  return {file:out,missing:miss.length,passives:pas.length,skills:skills.length,slots:inv.length};
+}
+async function exportPlanner(){
+  const x=xml(),s=summary(x),msg=$("p2PlanMsg");if(!x||!s)return;
+  try{
+    const ids=await loadScriptOnce("poe2ids.js","POE2IDS");
+    const r=buildFile(x,ids,{name:`${s.asc||s.cls||"PoE 2"} · ${s.skill||"build"}`,link:st().link&&/^https:\/\/pobb\.in\//.test(st().link)?st().link:null});
+    const text=JSON.stringify(r.file,null,1),fname=(r.file.name.replace(/[^\w\- ·]+/g,"").replace(/\s+/g," ").trim()||"build")+".build";
+    if(DESK&&DESK.saveBuildPlanner){const w=await DESK.saveBuildPlanner({name:fname,text});if(!w||!w.ok)throw new Error((w&&w.error)||"Couldn't save the file.");
+      msg.innerHTML=`Saved to your Build Planner folder as <b>${esc(w.name)}</b>. In PoE 2, open the passive tree and pick it in the Build Planner.${r.missing?` ${r.missing} passive${r.missing>1?"s":""} from a newer tree than the app knows were left out.`:""}`;}
+    else{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.download=fname;document.body.appendChild(a);a.click();a.remove();
+      msg.innerHTML=`Downloaded <b>${esc(fname)}</b>. Put it in <code>Documents\\My Games\\Path of Exile 2\\BuildPlanner</code>, then pick it in the game's Build Planner.`;}
+    msg.className="small";
+  }catch(e){msg.textContent=e.message||String(e);msg.className="small err"}
 }
 
 /* ---------- upgrade finder (PoE 2 trade site + Path of Building for PoE 2) ---------- */
@@ -256,5 +318,5 @@ function renderGuide(){
   const d=$("g2Dir");if(d)d.onclick=async()=>{const r=await DESK.openFilters2();if(!r||!r.ok)toast("That folder doesn't exist yet: start PoE 2 once and it's created.")};
 }
 P2.renderGuide=renderGuide;
-P2._test={summary,apiItemText,weightsFor,importBuild,search};
+P2._test={summary,apiItemText,weightsFor,importBuild,search,buildFile};
 })();

@@ -3,6 +3,7 @@
 #   GGG skilltree-export / atlastree-export -> app/treedata.js, app/atlasdata.js   (scripts/trees.py)
 #   RePoE export (repoe-fork)                -> app/craftdata.js, app/mapmods.js     (scripts/craftdata.py, mapmods.py)
 #   Path of Building Community               -> app/timelessdata.js, app/clusterdata.js (scripts/timeless.py, clusters.py)
+#   RePoE PoE 1 + PoE 2 (repoe-fork)          -> app/itemart.js (item pictures), app/poe2ids.js (scripts/itemart.py, poe2ids.py)
 # Writes data/sources.json with what was used. Files whose data didn't change (only their version label would)
 # are left as they were, so a quiet week produces no diff. Usage: scripts/update-data.sh [work folder]
 set -euo pipefail
@@ -20,27 +21,36 @@ echo "Fetching RePoE export"
 clone https://github.com/repoe-fork/repoe-fork.github.io "$W/repoe"
 git -C "$W/repoe" sparse-checkout set --no-cone /exported-version.txt /data/mods.json /data/base_items.json /data/essences.json /data/fossils.json /data/crafting_bench_options.json /data/item_classes.json
 RV="$(tr -d '\r\n ' < "$W/repoe/exported-version.txt")"
+git -C "$W/repoe" sparse-checkout add /data/uniques.json
+clone https://github.com/repoe-fork/poe2 "$W/repoe2"
+git -C "$W/repoe2" sparse-checkout set --no-cone /exported-version.txt /data/base_items.json /data/uniques.json /data/passive_skill_trees/Default.json
+RV2="$(tr -d '\r\n ' < "$W/repoe2/exported-version.txt")"
 
 echo "Fetching Path of Building data"
 clone https://github.com/PathOfBuildingCommunity/PathOfBuilding "$W/pob"
 TD="$(git -C "$W/pob" ls-tree -d --name-only HEAD src/TreeData/ | sed 's#.*/##' | grep -E '^[0-9]+_[0-9]+$' | sort -t_ -k1,1n -k2,2n | tail -1)"
 git -C "$W/pob" sparse-checkout set --no-cone /LICENSE.md /src/Data/TimelessJewelData/ /src/Data/ClusterJewels.lua /src/Data/ModJewelCluster.lua "/src/TreeData/$TD/tree.lua"
 PV="$(git -C "$W/pob" rev-parse --short HEAD)"
+clone https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2 "$W/pob2"
+TD2="$(git -C "$W/pob2" ls-tree -d --name-only HEAD src/TreeData/ | sed 's#.*/##' | grep -E '^[0-9]+_[0-9]+$' | sort -t_ -k1,1n -k2,2n | tail -1)"
+git -C "$W/pob2" sparse-checkout set --no-cone "/src/TreeData/$TD2/tree.json"
 
 echo "Regenerating (trees $SV / $AV, RePoE $RV, PoB $PV)"
-FILES="app/treedata.js app/atlasdata.js app/craftdata.js app/mapmods.js app/timelessdata.js app/clusterdata.js"
+FILES="app/treedata.js app/atlasdata.js app/craftdata.js app/mapmods.js app/timelessdata.js app/clusterdata.js app/itemart.js app/poe2ids.js"
 B="$W/before"; mkdir -p "$B"; for f in $FILES; do cp "$f" "$B/$(basename "$f")"; done
 python3 scripts/trees.py "$W/skill" "$W/atlas" "$SV" "$AV"
 python3 scripts/craftdata.py "$W/repoe/data" "$RV"
 python3 scripts/mapmods.py "$W/repoe/data" "$RV"
 python3 scripts/clusters.py "$W/pob" "$PV"
 python3 scripts/timeless.py "$W/pob" "$PV"
+python3 scripts/itemart.py "$W/repoe/data" "$W/repoe2/data" "$RV / $RV2"
+python3 scripts/poe2ids.py "$W/repoe2/data" "$W/pob2/src/TreeData/$TD2/tree.json" "$RV2 / $TD2"
 python3 scripts/keep-if-same.py "$B" $FILES
 
-python3 - "$SV" "$AV" "$RV" "$PV" "$TD" <<'PY'
+python3 - "$SV" "$AV" "$RV" "$PV" "$TD" "$RV2" "$TD2" <<'PY'
 import json, sys
-sv, av, rv, pv, td = sys.argv[1:]
-json.dump({"skilltree": sv, "atlastree": av, "repoe": rv, "pob": pv, "pobTree": td}, open("data/sources.json", "w"), indent=2)
+sv, av, rv, pv, td, rv2, td2 = sys.argv[1:]
+json.dump({"skilltree": sv, "atlastree": av, "repoe": rv, "pob": pv, "pobTree": td, "repoe2": rv2, "pob2Tree": td2}, open("data/sources.json", "w"), indent=2)
 open("data/sources.json", "a").write("\n")
 PY
 echo "Done."

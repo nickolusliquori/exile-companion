@@ -468,7 +468,7 @@ ul.mkt li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;ali
 .mkt-g{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
 
 /* ---------- Character workspace (Build, Trees, Progress): stats column, page, details ---------- */
-html:is([data-tab=build],[data-tab=trees],[data-tab=progress]) main{max-width:1680px}
+html:is([data-tab=build],[data-tab=trees],[data-tab=progress]) :is(main,.bar,nav){max-width:1680px}
 .ws{display:grid;grid-template-columns:252px minmax(0,1fr) 312px;gap:14px;align-items:start}
 .ws.two{grid-template-columns:252px minmax(0,1fr)}
 .ws-main{display:grid;gap:14px;min-width:0}
@@ -518,3 +518,4 @@ button.gem:hover{background:rgba(255,255,255,.05)}
 .itip{background:rgba(5,4,3,.97);border:1px solid #3d3121;text-align:center;font-family:var(--body)}
 /* the example-build note: one slim line instead of a big banner */
 #exampleBanner{padding:8px 12px;gap:10px}#exampleBanner p{font-size:.9rem;margin:0}
+.insp-title{font:700 1.15rem/1.25 var(--display);color:var(--text)}

@@ -26,7 +26,7 @@ def one(folder):
     b, u = {}, {}
     for v in B.values():
         if v.get("item_class") not in CLASSES or not v.get("name") or not v.get("visual_identity"): continue
-        if v.get("release_state") == "unreleased": continue
+        if v.get("release_state") == "unreleased" or v["name"].startswith("["): continue
         b.setdefault(v["name"], [short(v["visual_identity"]["dds_file"]), v.get("inventory_width", 1), v.get("inventory_height", 1)])
     for v in U.values():
         if v.get("is_alternate_art") or not v.get("visual_identity") or v.get("item_class") not in CLASSES: continue

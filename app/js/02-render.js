@@ -21,7 +21,10 @@ function itemArt(it){
   if(!it)return null;if(it.icon)return {url:it.icon,w:it.w||2,h:it.h||2};
   const A=window.ITEMART&&ITEMART[typeof isP2==="function"&&isP2()?"poe2":"poe1"];
   if(!A){if(!ITEMART_P&&typeof loadScriptOnce==="function")ITEMART_P=loadScriptOnce("itemart.js","ITEMART").then(()=>{renderBuild()}).catch(()=>{});return null}
-  const r=String(it.rarity||"").toUpperCase(),hit=(r==="UNIQUE"&&A.u[it.name])||A.b[it.base]||A.b[String(it.base||"").replace(/^Superior /,"")]||A.u[it.name];
+  const r=String(it.rarity||"").toUpperCase();
+  let hit=(r==="UNIQUE"&&A.u[it.name])||A.b[it.base]||A.b[String(it.base||"").replace(/^Superior /,"")]||A.u[it.name];
+  // magic items carry their prefix and suffix in the name: find the longest base name inside it
+  if(!hit){const t=String(it.base||it.name||"");let best="";for(const k in A.b)if(k.length>best.length&&t.includes(k))best=k;if(best)hit=A.b[best]}
   return hit?{url:ART_BASE+hit[0]+".png?scale=1",w:hit[1],h:hit[2]}:null;
 }
 const GEAR_SLOTS=[["Weapon 1","sword"],["Weapon 2","shield"],["Helmet","helmet"],["Body Armour","body"],["Gloves","gloves"],["Boots","boots"],["Amulet","amulet"],["Ring 1","ring"],["Ring 2","ring"],["Belt","belt"],["Flask 1","flask"],["Flask 2","flask"],["Flask 3","flask"],["Flask 4","flask"],["Flask 5","flask"]];
@@ -76,7 +79,7 @@ function renderInsp(){
       <div class="row" style="gap:6px"><button class="btn primary small" data-ia="craft">Plan a craft for this slot</button><button class="btn ghost small" data-ia="upgrade">Find an upgrade</button><button class="btn ghost small" data-ia="close">Close</button></div>
       <p class="small muted" style="margin:0">${esc(INSP.slot||"")}</p>`;
   } else if(INSP.kind==="gem"){const [gi,ji]=String(INSP.id).split(":").map(Number),g=currentSkills(B)[gi],gem=g&&g.gems[ji];
-    if(gem)body=`<h3 style="margin:0">${esc(gem.name)}</h3><div class="row" style="gap:6px"><span class="pill">Level ${gem.level}</span><span class="pill">Quality ${gem.quality}%</span>${gem.enabled?"":'<span class="pill warn">disabled</span>'}${/Support/i.test(gem.name)||gem.support?'<span class="pill">Support</span>':""}</div>
+    if(gem)body=`<div class="insp-title">${esc(gem.name)}</div><div class="row" style="gap:6px"><span class="pill">Level ${gem.level}</span><span class="pill">Quality ${gem.quality}%</span>${gem.enabled?"":'<span class="pill warn">disabled</span>'}${/Support/i.test(gem.name)||gem.support?'<span class="pill">Support</span>':""}</div>
       <p class="small" style="margin:0">In <b>${esc(g.label||g.slot||"a skill group")}</b>${g.slot&&g.label?` · ${esc(g.slot)}`:""}, linked with ${g.gems.filter((x,k)=>k!==ji).map(x=>esc(x.name)).join(", ")||"nothing else"}.</p>
       <div class="row" style="gap:6px"><a class="btn ghost small" href="https://www.poewiki.net/wiki/${encodeURIComponent(gem.name.replace(/ /g,"_"))}" target="_blank" rel="noopener">Open on the wiki</a><button class="btn ghost small" data-ia="close">Close</button></div>`}
   if(!body){const sp=currentSpec(B);

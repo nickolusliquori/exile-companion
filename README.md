@@ -84,10 +84,10 @@ Your character at a glance: progress toward the goal build, what to do next (cam
 
 | Page | What it does |
 |---|---|
-| **Build** | Your goal build or current character from Path of Building: main skill, DPS, life, ES, resistances and defences, skill groups with gem levels, and every gear item with a game-style tooltip on hover. |
+| **Build** | Laid out like a build planner: your stats down the left (DPS, life, ES, mana, attributes in the game's colours, defences, max hit, resistances), the page in the middle, details on the right. Gear shows every slot with GGG's item pictures, as a list or a paper doll laid out like your inventory; click an item or gem for its game-style tooltip, a crafting plan or an upgrade search. |
 | **Progress** | How close you are to the goal (tree, gear, gems, level), a to-do list ordered by impact, stat comparison, missing passives, gems and gear mods, and the cost to finish with poe.ninja prices. |
 | **Shopping list** | Every gem and item to pick up: quest reward, vendor or trade, with copyable vendor searches, trade links, price alerts and a loot filter add-on that highlights your build's bases. |
-| **Trees** | GGG's 3.30 passive tree with your passives against the guide (shared, to take, to refund), guide stages, search and hover details. |
+| **Trees** | GGG's 3.30 passive tree drawn with GGG's own art when you zoom in (node icons, frames, group backgrounds, class art), your passives against the guide (shared, to take, to refund), guide stages, search, and details of the node you click. |
 | **Build tools** | **Upgrade finder** (scores each gear slot by the stats your build values and searches the trade site for the best upgrade per divine), **timeless jewel** lookup and seed finder (Lethal Pride, Brutal Restraint, Militant Faith, Elegant Hubris, Heroic Tragedy) from Path of Building's tables, **cluster jewel** notables and their odds per enchant, **gem levelling profit**, and a meta check against poe.ninja's builds page. |
 
 ### Play
@@ -131,6 +131,7 @@ General options and your builds, a **hotkey recorder**, **Look and feel** (three
 - **Loot per map:** what each map added to your loot tabs, priced with poe.ninja, and which maps pay best per hour.
 - **Away alerts:** trade requests, sales, price alerts and new listings sent to your own Discord channel (webhook) or phone (ntfy app) while you're away from the game, or always. Trading → History and alerts.
 - **Market movers:** what's climbing and falling in your league over 24 hours or 7 days, from poe.ninja, with cheap and thinly traded items left out. Trading → Market.
+- **PoE 2 Build Planner:** send your PoE 2 build (passives, skills and supports, uniques and gear hints) to the game's own Build Planner as a `.build` file in GGG's documented format. The desktop app saves it straight into `Documents\\My Games\\Path of Exile 2\\BuildPlanner`.
 - **Twitch chat commands:** !build, !level, !map, !deaths, !profit, !league and your own, answered in your chat from what the app knows (sign in with a code; mods-only and cooldowns).
 - **Phone screen:** the overlay's information on your phone over your home network (QR code; private link; read-only; off by default).
 - **Cheat sheets:** your own images (Betrayal board, Lab layout) shown over the game with a hotkey, or **automatically** when you enter the Lab, a Heist, Delve, a map or any zone you name.
