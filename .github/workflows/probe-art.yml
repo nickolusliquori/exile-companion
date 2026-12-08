@@ -1,0 +1,21 @@
+# Temporary: which of GGG's tooltip frame images exist on web.poecdn.com
+name: Probe art
+on:
+  push:
+    branches: [v154x]
+    paths: [.github/workflows/probe-art.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          for base in https://web.poecdn.com/image/item/popup https://web.poecdn.com/protected/image/item/popup https://www.pathofexile.com/image/item/popup; do
+            for f in header-double-rare-left header-double-rare-middle header-double-rare-right header-double-unique-left header-double-unique-middle header-double-unique-right header-magic-left header-magic-middle header-magic-right header-white-left header-white-middle header-white-right header-gem-left header-gem-middle header-gem-right header-currency-left seperator-rare seperator-unique seperator-magic seperator-white seperator-gem shaper-symbol elder-symbol crusader-symbol eyrie-symbol basilisk-symbol adjudicator-symbol; do
+              echo "$(curl -s -o /dev/null -w '%{http_code} %{content_type} %{size_download}' "$base/$f.png") $base/$f.png"
+            done
+          done
+          curl -s https://www.pathofexile.com/trade -A "Mozilla/5.0" | grep -o 'https://[^"]*\.css[^"]*' | head -5 > css.txt; cat css.txt
+          for c in $(cat css.txt); do curl -s "$c" | grep -o 'url([^)]*popup[^)]*)' | sort -u | head -60; done
