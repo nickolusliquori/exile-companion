@@ -2,6 +2,15 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.52.0] - 2026-12-07
+
+### Added
+- **Gem pictures and colours.** Skills & links shows GGG's picture for each gem with a red, green or blue edge for its colour (PoE 2 gems get their colour).
+- **Class portraits** in the Goal and Current chips at the top, cut from GGG's passive tree art (your ascendancy, or your class before you ascend).
+- **Search inside your build.** Ctrl K now finds any gem, item, passive (notables and keystones) or stat in your build and jumps straight to it: the item or gem opens in the details panel, the passive is centred and selected on the tree.
+- **Points and totals on the tree.** The details panel shows how many points the guide and you have spent, and **Σ** adds up everything your passives give (for example "+22% to Fire Resistance"), with a filter.
+- **History.** A History tab next to Details shows what changed each time you import or sync a build: level, passives added and removed (by name), gear swaps and gems. Go back to any of the last five imported versions in one click.
+
 ## [1.51.0] - 2026-12-07
 
 ### Added
