@@ -36,8 +36,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $rel = gh api repos/PathOfBuildingCommunity/PathOfBuilding/releases/latest | ConvertFrom-Json
-          $zip = $rel.assets | Where-Object { $_.name -match "Portable.*\.zip$" } | Select-Object -First 1
+          # the newest release that has its portable zip attached
+          $rels = gh api "repos/PathOfBuildingCommunity/PathOfBuilding/releases?per_page=6" | ConvertFrom-Json
+          $rel = $null; $zip = $null
+          foreach ($r in $rels) {
+            if ($r.draft -or $r.prerelease) { continue }
+            $z = $r.assets | Where-Object { $_.name -match "Portable.*\.zip$" } | Select-Object -First 1
+            if ($z) { $rel = $r; $zip = $z; break }
+          }
           Invoke-WebRequest $zip.browser_download_url -OutFile "$env:RUNNER_TEMP\pob.zip"
           Expand-Archive "$env:RUNNER_TEMP\pob.zip" -DestinationPath "$env:RUNNER_TEMP\pob"
           "EC_SMOKE_POB=$env:RUNNER_TEMP\pob" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
@@ -47,10 +53,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $rel = gh api repos/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/latest | ConvertFrom-Json
+          # the newest release that has its portable zip (a brand-new release can be published before its files are attached)
+          $rels = gh api "repos/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases?per_page=6" | ConvertFrom-Json
+          $rel = $null; $zip = $null
+          foreach ($r in $rels) {
+            if ($r.draft -or $r.prerelease) { continue }
+            $z = $r.assets | Where-Object { $_.name -match "Portable.*\.zip$" } | Select-Object -First 1
+            if (-not $z) { $z = $r.assets | Where-Object { $_.name -match "\.zip$" } | Select-Object -First 1 }
+            if ($z) { $rel = $r; $zip = $z; break }
+            Write-Host "Skipping $($r.tag_name): no zip attached yet"
+          }
           Write-Host "Assets: $($rel.assets.name -join ', ')"
-          $zip = $rel.assets | Where-Object { $_.name -match "Portable.*\.zip$" } | Select-Object -First 1
-          if (-not $zip) { $zip = $rel.assets | Where-Object { $_.name -match "\.zip$" } | Select-Object -First 1 }
           Invoke-WebRequest $zip.browser_download_url -OutFile "$env:RUNNER_TEMP\pob2.zip"
           Expand-Archive "$env:RUNNER_TEMP\pob2.zip" -DestinationPath "$env:RUNNER_TEMP\pob2"
           $dir = (Get-ChildItem "$env:RUNNER_TEMP\pob2" -Recurse -Filter Launch.lua | Select-Object -First 1).DirectoryName

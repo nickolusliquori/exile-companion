@@ -13,6 +13,7 @@ What changed in each release, newest first. Installed copies update themselves; 
 
 ### Fixed
 - Skills & links could squeeze into one narrow column with stray lines (a style from the new stash grid shared its name).
+- The Windows test now uses the newest Path of Building release that has its files attached (a fresh PoB for PoE 2 release without its download had stopped the test).
 
 ## [1.53.1] - 2026-12-07
 
