@@ -393,6 +393,56 @@ function tvState(id,sets){
 const TV_COL={shared:"#c9a45c",get add(){return cssVar("--good")||"#71c27a"},get remove(){return cssVar("--bad")||"#e0584b"},none:"#4a3e30"};
 function cssVar(n){try{return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}catch(e){return ""}}
 const TV_R={s:[14,1.4],n:[26,2.8],k:[40,4.2],m:[22,2.2],j:[26,2.8],c:[46,4]};
+/* GGG's own tree art (node icons, frames, group backgrounds), from the sprite sheets GGG ships with the tree data and
+   hosts on web.poecdn.com. Close up the tree draws like the game; zoomed out, or if the pictures can't load, it falls
+   back to simple dots. */
+const TVART={img:{},ok:{},on:true};
+try{TVART.on=localStorage.getItem("ec.tree.plain")!=="1"}catch(e){}
+function tvSheet(d,key,zi){const s=d.art&&d.art.sheets[key];if(!s)return null;const u=s[zi][0];let im=TVART.img[u];
+  if(!im){im=new Image();im.decoding="async";im.onload=()=>{TVART.ok[u]=1;tvDraw()};im.onerror=()=>{TVART.ok[u]=-1};im.src=u;TVART.img[u]=im}
+  return TVART.ok[u]===1?im:null}
+function tvBlit(ctx,d,key,zi,name,x,y,opt){
+  const im=tvSheet(d,key,zi);if(!im)return false;const c=d.art.c[key]&&d.art.c[key][zi][name];if(!c)return false;
+  const k=TV.scale/d.art.z[zi]*((opt&&opt.size)||1),w=c[2]*k,h=c[3]*k;
+  if(opt&&opt.clip){ctx.save();ctx.beginPath();ctx.arc(x,y,Math.min(w,h)/2*opt.clip,0,Math.PI*2);ctx.clip();ctx.drawImage(im,c[0],c[1],c[2],c[3],x-w/2,y-h/2,w,h);ctx.restore()}
+  else if(opt&&opt.half){ctx.drawImage(im,c[0],c[1],c[2],c[3],x-w/2,y-h,w,h);ctx.save();ctx.translate(x,y);ctx.scale(1,-1);ctx.drawImage(im,c[0],c[1],c[2],c[3],-w/2,-h,w,h);ctx.restore()}
+  else ctx.drawImage(im,c[0],c[1],c[2],c[3],x-w/2,y-h/2,w,h);
+  return true}
+const tvArtOn=d=>TVART.on&&d.art&&TV.scale>=0.06;
+function tvDrawArt(ctx,d,st,w,h){
+  const A=d.art,zi=TV.scale>0.2&&A.z.length>1?1:0,X=x=>x*TV.scale+TV.ox,Y=y=>y*TV.scale+TV.oy,vis=(x,y,m)=>x>-m&&y>-m&&x<w+m&&y<h+m;
+  // group backgrounds
+  for(const gid in A.gb){const g=d.groups[gid];if(!g)continue;const [img,half,ox,oy]=A.gb[gid];const x=X(g[0]+ox),y=Y(g[1]+oy);if(vis(x,y,400*TV.scale+40))tvBlit(ctx,d,"groupBackground",zi,img,x,y,half?{half:1}:null)}
+  // class starts: the start circle, and the build's class art in the middle of its own
+  const cls=TV.kind==="skill"&&G&&G.className?String(G.className).toLowerCase():null,base=cls&&A.classes.find(c=>cls.includes(c));
+  Object.entries(d.classStarts||{}).forEach(([ci,id])=>{const n=d.nodes.find(x=>x[0]===id);if(!n)return;const x=X(n[1]),y=Y(n[2]);if(!vis(x,y,300))return;
+    tvBlit(ctx,d,"startNode",zi,"PSStartNodeBackgroundInactive",x,y);if(base&&A.classes[+ci]===base)tvBlit(ctx,d,"startNode",zi,"center"+base,x,y)});
+  // connections: GGG's style, dark when unallocated, gold (or green/red for the guide difference) when allocated
+  ctx.lineCap="round";
+  for(const [i,j,arc] of d.edges){
+    const a=d.nodes[i],b=d.nodes[j];const sa=st[i],sb=st[j];const on=sa!=="none"&&sb!=="none";
+    const col=on?(sa===sb?TV_COL[sa]:TV_COL.shared):"#3a3427";
+    ctx.strokeStyle=col;ctx.lineWidth=Math.max(1,TV.scale*(on?14:10));ctx.globalAlpha=on?.95:.9;ctx.beginPath();
+    if(arc){const g=d.groups[a[6]];const r=d.radii[a[7]];const a1=Math.atan2(a[2]-g[1],a[1]-g[0]),a2=Math.atan2(b[2]-g[1],b[1]-g[0]);let da=a2-a1;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;ctx.arc(X(g[0]),Y(g[1]),r*TV.scale,a1,a1+da,da<0)}
+    else{ctx.moveTo(X(a[1]),Y(a[2]));ctx.lineTo(X(b[1]),Y(b[2]))}
+    ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+  const FR={s:["PSSkillFrame","PSSkillFrameActive"],n:["NotableFrameUnallocated","NotableFrameAllocated"],k:["KeystoneFrameUnallocated","KeystoneFrameAllocated"],j:["JewelFrameUnallocated","JewelFrameAllocated"]};
+  const SH={s:["normalInactive","normalActive"],n:["notableInactive","notableActive"],k:["keystoneInactive","keystoneActive"]};
+  const drawn=new Set();
+  d.nodes.forEach((n,i)=>{
+    const t=n[3];if(t==="c")return;const x=X(n[1]),y=Y(n[2]);if(!vis(x,y,60))return;
+    const s=st[i],lit=s==="shared"||s==="remove";let ok=false;
+    if(t==="m"){const m=A.ma[i];ok=m&&tvBlit(ctx,d,lit?"masteryActiveSelected":"masteryInactive",zi,String(lit?m[1]:m[0]),x,y)}
+    else if(SH[t]){ok=tvBlit(ctx,d,SH[t][lit?1:0],zi,String(A.ni[i]),x,y,{clip:t==="s"?.98:.9});if(ok)tvBlit(ctx,d,"frame",zi,FR[t][lit?1:0],x,y)}
+    else if(t==="j")ok=tvBlit(ctx,d,"frame",zi,FR.j[lit?1:0],x,y);
+    if(ok)drawn.add(i);
+    // the guide difference: a green ring for "take it", red for "refund it"
+    if(s==="add"||s==="remove"){const r=((TV_R[t]||TV_R.s)[0]+10)*TV.scale*2.4;ctx.lineWidth=Math.max(2,TV.scale*10);ctx.strokeStyle=TV_COL[s];ctx.globalAlpha=.95;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1}
+  });
+  return drawn;
+}
 function tvDraw(){
   cancelAnimationFrame(TV.raf);
   TV.raf=requestAnimationFrame(()=>{
@@ -404,9 +454,10 @@ function tvDraw(){
     const X=x=>x*TV.scale+TV.ox,Y=y=>y*TV.scale+TV.oy;
     const stratMech=TV.kind==="atlas"?STRAT_MECH[(STRATS.find(s=>s.id===S.strat)||{}).id]:null;
     const q=TV.search.trim().toLowerCase();
+    const art=tvArtOn(d)?tvDrawArt(ctx,d,st,w,h):null;
     // edges
     ctx.lineWidth=Math.max(1,TV.scale*6);
-    for(const [i,j,arc] of d.edges){
+    if(!art)for(const [i,j,arc] of d.edges){
       const a=d.nodes[i],b=d.nodes[j];const sa=st[i],sb=st[j];
       const col=sa===sb&&sa!=="none"?TV_COL[sa]:(sa!=="none"&&sb!=="none")?TV_COL.shared:"#2c241b";
       ctx.strokeStyle=col;ctx.globalAlpha=col==="#2c241b"?1:.85;ctx.beginPath();
@@ -421,11 +472,12 @@ function tvDraw(){
       if(x<-20||y<-20||x>w+20||y>h+20) return;
       let fill=TV_COL[st[i]];
       if(st[i]==="none"&&TV.kind==="atlas"&&(n[3]==="n"||n[3]==="k")) fill=MECH_COLORS[n[8]]||TV_COL.none;
-      ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.globalAlpha=st[i]==="none"?(n[3]==="s"?.55:.8):1;ctx.fill();ctx.globalAlpha=1;
+      const big=art&&art.has(i)?((TV_R[n[3]]||TV_R.s)[0]+10)*TV.scale*2.2:r;
+      if(!(art&&(art.has(i)||n[3]==="c"))){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.globalAlpha=st[i]==="none"?(n[3]==="s"?.55:.8):1;ctx.fill();ctx.globalAlpha=1}
       if(stratMech&&n[8]===stratMech&&(n[3]==="n"||n[3]==="k")){ctx.lineWidth=1.5;ctx.strokeStyle="#fff";ctx.stroke()}
-      if(q&&(n[4].toLowerCase().includes(q)||n[5].toLowerCase().includes(q))){ctx.lineWidth=2;ctx.strokeStyle="#ffffff";ctx.beginPath();ctx.arc(x,y,r+3,0,Math.PI*2);ctx.stroke()}
-      if(TV.hover===i){ctx.lineWidth=2;ctx.strokeStyle="#fff";ctx.beginPath();ctx.arc(x,y,r+2,0,Math.PI*2);ctx.stroke()}
-      if((n[3]==="k"||n[3]==="n")&&TV.scale>0.09){ctx.fillStyle="#e8dfcf";ctx.font="11px "+getComputedStyle(document.body).fontFamily;ctx.textAlign="center";ctx.fillText(n[4],x,y-r-4)}
+      if(q&&(n[4].toLowerCase().includes(q)||n[5].toLowerCase().includes(q))){ctx.lineWidth=2;ctx.strokeStyle="#ffffff";ctx.beginPath();ctx.arc(x,y,big+3,0,Math.PI*2);ctx.stroke()}
+      if(TV.hover===i){ctx.lineWidth=2;ctx.strokeStyle="#fff";ctx.beginPath();ctx.arc(x,y,big+2,0,Math.PI*2);ctx.stroke()}
+      if((n[3]==="k"||n[3]==="n")&&TV.scale>0.09&&!(art&&TV.scale>0.3)){ctx.fillStyle="#e8dfcf";ctx.font="11px "+getComputedStyle(document.body).fontFamily;ctx.textAlign="center";ctx.fillText(n[4],x,y-big-4)}
     });
   });
 }

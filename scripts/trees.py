@@ -49,7 +49,55 @@ def build(D):
            "radii": C["orbitRadii"], "bounds": [D["min_x"], D["min_y"], D["max_x"], D["max_y"]]}
     cs = {str(v["classStartIndex"]): int(k) for k, v in keep if "classStartIndex" in v}
     if cs: out["classStarts"] = cs
+    art = build_art(D, keep, idx)
+    if art: out["art"] = art
     return out
+
+# GGG ships sprite sheets with each tree release (hosted on web.poecdn.com) for tools to draw the tree like the game.
+# Two of the five zoom levels are kept: a small one for the overview and a sharp one for close up.
+ART_ZOOMS = ("0.1246", "0.3835")
+ART_SHEETS = ["normalActive", "normalInactive", "notableActive", "notableInactive", "keystoneActive", "keystoneInactive",
+              "masteryInactive", "masteryActiveSelected", "frame", "groupBackground", "startNode", "jewel", "background"]
+def build_art(D, keep, idx):
+    S = D.get("sprites")
+    if not S: return None
+    icons, ix = [], {}
+    def ico(path):
+        if not path: return -1
+        if path not in ix: ix[path] = len(icons); icons.append(path)
+        return ix[path]
+    ni, ma = [0] * len(idx), {}
+    for k, v in keep:
+        i = idx[k]
+        if v.get("isMastery"):
+            ni[i] = ico(v.get("icon"))
+            ma[str(i)] = [ico(v.get("inactiveIcon")), ico(v.get("activeIcon"))]
+        else:
+            ni[i] = ico(v.get("icon"))
+    zooms = [z for z in ART_ZOOMS if all(z in S.get(k, {}) for k in ("normalActive", "frame"))]
+    if not zooms: return None
+    sheets, coords = {}, {}
+    for key in ART_SHEETS:
+        if key not in S: continue
+        lv = [S[key].get(z) for z in zooms]
+        if not all(lv): continue
+        sheets[key] = [[l["filename"], l["w"], l["h"]] for l in lv]
+        per = []
+        for l in lv:
+            m = {}
+            for name, c in l["coords"].items():
+                kname = str(ix[name]) if name in ix else (name if not name.startswith("Art/") else None)
+                if kname is None: continue
+                m[kname] = [c["x"], c["y"], c["w"], c["h"]]
+            per.append(m)
+        coords[key] = per
+    gb = {}
+    for gid, g in D["groups"].items():
+        bg = g.get("background")
+        if bg and bg.get("image"):
+            gb[gid] = [bg["image"], 1 if bg.get("isHalfImage") else 0, round(bg.get("offsetX", 0)), round(bg.get("offsetY", 0))]
+    classes = [c.get("name", "").lower() for c in D.get("classes", [])]
+    return {"z": [float(z) for z in zooms], "sheets": sheets, "c": coords, "icons": icons, "ni": ni, "ma": ma, "gb": gb, "classes": classes}
 
 # Atlas nodes carry a mechanic category (the Atlas page colours and counts by it). It isn't in GGG's data:
 # existing nodes keep the category they already had (node ids survive patches); new nodes get one by keyword.
