@@ -489,6 +489,7 @@ ul.mkt li{display:grid;grid-template-columns:30px minmax(0,1fr) auto auto;gap:8p
 
 /* ---------- Character workspace (Build, Trees, Progress): stats column, page, details ---------- */
 html:is([data-tab=build],[data-tab=trees],[data-tab=progress]) :is(main,.bar,nav){max-width:1680px}
+html[data-game=poe2][data-tab=build] :is(main,.bar,nav){max-width:1120px}
 .ws{display:grid;grid-template-columns:252px minmax(0,1fr) 312px;gap:14px;align-items:start}
 .ws.two{grid-template-columns:252px minmax(0,1fr)}
 .ws-main{display:grid;gap:14px;min-width:0}

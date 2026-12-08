@@ -698,7 +698,7 @@ function renderFilterBuilder(){
   // PoE 1: on the Shopping list; PoE 2: on the PoE 2 Build page (the Shopping list is PoE 1 only)
   const p2=isP2(),el=$(p2?"p2Filter":"shopFilter"),other=$(p2?"shopFilter":"p2Filter");if(other)other.innerHTML="";if(!el) return;
   const rules=filterRules();
-  if(isP2()&&!rules){el.innerHTML=`<h2>Loot filter for your build</h2><p class="small muted" style="margin:0">Import your PoE 2 build on the Build page and this makes a loot filter add-on that highlights its bases.</p>`;return}
+  if(isP2()&&!rules){el.innerHTML=`<h2>Loot filter for your build</h2><p class="small muted" style="margin:0">Import your PoE 2 build above and this makes a loot filter add-on that highlights its bases and its uniques' bases.</p>`;return}
   el.innerHTML=`<h2>Loot filter for your build</h2>
     <p class="small" style="margin:0">Rules that make your goal build's bases${isP2()?" and":","} the uniques' bases${isP2()?"":" and the gems you still need"} stand out with a border, sound and minimap icon. ${DESK?"Pick your usual filter and the app writes a combined copy into the game's filter folder.":"Copy them to the very top of your .filter file."}</p>
     ${DESK?`<div class="row"><label class="f" for="flBase" style="flex:1">Your current filter<select id="flBase"><option value="">Loading…</option></select></label></div>
