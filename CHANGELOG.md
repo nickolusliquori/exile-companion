@@ -2,6 +2,17 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.54.0] - 2026-12-08
+
+### Added
+- **Tooltips like the game's.** Items, gems and passives now show in a frame modelled on the in-game tooltip: the coloured header with its pointed ends, the game's small-caps lettering and separators. Items show influences and a jewel's radius.
+- **Gem tooltips.** Point at a gem for its tags, level and quality, cast time, description and stats (from RePoE), and the skill group it's in. Clicking a gem shows the same in details with a large picture.
+- **Ascendancy tree.** The Trees page draws your ascendancy's passives with GGG's art beside the main tree, with what you've taken lit up and a tooltip on each.
+- **Jewels in the tree.** Jewels in tree sockets show their picture in the socket and a ring for their radius (small to massive).
+- **Weapon set I / II.** Builds with a weapon swap get a switch above the gear.
+- **Damage breakdown.** A card on the Build page with hit damage, damage over time, totals, costs and recovery, and a bar showing where the damage comes from.
+- **Node power (desktop app).** On the Trees page, **Node power** has Path of Building try every notable and keystone within reach and lights them up by what they'd add per point (DPS, life or EHP), with the best eight listed. Nothing in your build changes.
+
 ## [1.53.2] - 2026-12-08
 
 ### Added

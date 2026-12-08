@@ -730,7 +730,7 @@ async function pobPower() {
   pobTouch("poe1");
   try {
     const lb = await r0.ensureBuild(st.xml); if (!lb.ok) return { ok: false, error: "Path of Building couldn't load your build: " + (lb.error || "") };
-    return await r0.request({ op: "power", maxDist: 8, limit: 220 }, 240000);
+    return await r0.request({ op: "power", maxDist: 12, limit: 300 }, 240000);
   } catch (e) { return { ok: false, error: e.message }; }
 }
 ipcMain.handle("pob:status", (e, game) => pobStatus(game));

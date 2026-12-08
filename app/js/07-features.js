@@ -457,7 +457,7 @@ function powerTop(n){if(!TV.power)return [];return Object.values(TV.power.nodes)
 function tvDrawPower(ctx,d){
   if(!TV.power)return;const top=powerTop(400),max=Math.max(0.1,...top.map(x=>x.g));
   top.forEach(({p,g},k)=>{const i=d.nodes.findIndex(n=>n[0]===p.id);if(i<0)return;const n=d.nodes[i],x=n[1]*TV.scale+TV.ox,y=n[2]*TV.scale+TV.oy;
-    const t=Math.sqrt(g/max),r=Math.max(5,((TV_R[n[3]]||TV_R.s)[0]+30)*TV.scale*2.4);
+    const t=Math.sqrt(g/max),r=Math.max(9,((TV_R[n[3]]||TV_R.s)[0]+30)*TV.scale*2.4);
     const gr=ctx.createRadialGradient(x,y,r*.3,x,y,r);gr.addColorStop(0,`rgba(255,${Math.round(200-150*t)},40,${.25+.5*t})`);gr.addColorStop(1,"rgba(255,120,40,0)");
     ctx.fillStyle=gr;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
     if(k<12&&TV.scale>0.12){ctx.fillStyle="#ffd38a";ctx.font="bold 12px "+getComputedStyle(document.body).fontFamily;ctx.textAlign="center";ctx.fillText(`+${g.toFixed(g<10?1:0)}%`,x,y+r*.55+12)}
