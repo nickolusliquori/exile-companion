@@ -1833,7 +1833,10 @@ async function runSmoke() {
       let ui = "";
       for (let i = 0; i < 20 && cfg.game !== "poe2"; i++) await wait(500);
       for (let i = 0; i < 20; i++) { await wait(500); ui = await js(mainWin.webContents, "document.documentElement.dataset.game+'|'+$('brandSub').textContent+'|'+tabBtn('atlas').hidden"); if (/^poe2\|PoE 2 · .+\|true$/.test(ui)) break; }
-      if (cfg.game !== "poe2" || !/^poe2\|PoE 2 · .+\|true$/.test(ui)) return { ok: false, info: `game ${cfg.game}, window ${ui}` };
+      if (cfg.game !== "poe2" || !/^poe2\|PoE 2 · .+\|true$/.test(ui)) {
+        let lg = ""; try { const r = await http({ url: "https://www.pathofexile.com/api/trade2/data/leagues" }); lg = `leagues ${r.status}: ${JSON.stringify((r.data && r.data.result) || r.data).slice(0, 300)}`; } catch (e) { lg = "leagues error " + e.message; }
+        return { ok: false, info: `game ${cfg.game}, window ${ui}, cfg league ${cfg.league} · ${lg}` };
+      }
       const ring = "Item Class: Rings\r\nRarity: Rare\r\nSmoke Knuckle\r\nGold Ring\r\n--------\r\nItem Level: 80\r\n--------\r\n+14% to [Resistances|Lightning Resistance]\r\n+19 to [Intelligence|Intelligence]\r\n";
       showPrice(ring);
       let out = "";
