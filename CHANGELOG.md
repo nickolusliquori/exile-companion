@@ -2,6 +2,18 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.53.2] - 2026-12-08
+
+### Added
+- **Gems in their sockets.** Each socket shows the gem in it (GGG's gem picture), and pointing at a socket names the gem with its level and quality. For a synced character this comes straight from GGG (the exact socket); for a Path of Building build the gems of that slot's skill groups are placed by colour, in order.
+
+### Changed
+- **Sockets stay out of the way.** They're barely visible until you point at a socket or a link, then show at full strength.
+- **Full gem names** in Skills & links: long names wrap instead of being cut off.
+
+### Fixed
+- Skills & links could squeeze into one narrow column with stray lines (a style from the new stash grid shared its name).
+
 ## [1.53.1] - 2026-12-07
 
 ### Changed
