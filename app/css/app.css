@@ -546,17 +546,27 @@ ol.hist .good{color:var(--good)}ol.hist .bad{color:var(--bad)}
 img.coin{width:18px;height:18px;object-fit:contain;vertical-align:-4px;margin-left:3px}
 .amt{white-space:nowrap}
 .mico{width:30px;height:30px;object-fit:contain;display:block}
-/* sockets and links over item art */
+/* sockets and links over item art, in the game's style: a carved bronze rim around a matte coloured stone,
+   thin bronze links behind them; see-through until you point at the item */
 .dbox,.ibox{position:relative;display:block}.dbox img,.ibox img{width:100%;height:100%;object-fit:contain;display:block}
 .ibox{height:150px;max-width:100%}
-.socks{position:absolute;inset:0;pointer-events:none}
-.sock{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 2px #1a1510,inset 0 -3px 4px rgba(0,0,0,.55),inset 0 2px 3px rgba(255,255,255,.25)}
-.s-R{background:radial-gradient(circle at 40% 35%,#ff7a6a,#b0261c 70%)}.s-G{background:radial-gradient(circle at 40% 35%,#8df08a,#2f8a2c 70%)}
-.s-B{background:radial-gradient(circle at 40% 35%,#8ab0ff,#2b4fb8 70%)}.s-W{background:radial-gradient(circle at 40% 35%,#ffffff,#a8a8a8 70%)}
-.s-A{background:radial-gradient(circle at 40% 35%,#666,#1d1d1d 70%)}.s-D{background:radial-gradient(circle at 40% 35%,#e3b5ff,#7b2fb0 70%)}
-.slink{position:absolute;background:linear-gradient(90deg,#c6a46a,#f1d9a0,#c6a46a);box-shadow:0 0 0 1px #2a2014}
-.slink.h{height:6%;transform:translateY(-50%)}.slink.v{width:6%;transform:translateX(-50%);background:linear-gradient(180deg,#c6a46a,#f1d9a0,#c6a46a)}
-.ibox .slink.h{height:5px}.ibox .slink.v{width:5px}
+.socks{position:absolute;inset:0;pointer-events:none;opacity:.55;transition:opacity .15s ease}
+.dcell:hover .socks,.dcell.sel .socks,.dcell:focus-visible .socks,.ibox:hover .socks{opacity:1}
+.ibox .socks{opacity:.85}
+.sock{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
+  --c1:#cfcfcf;--c2:#8e8e8e;--c3:#4a4a4a;
+  background:
+    radial-gradient(circle at 42% 38%,rgba(255,255,255,.45) 0 9%,transparent 22%),
+    radial-gradient(circle,var(--c1) 0 18%,var(--c2) 38%,var(--c3) 52%,#000 55%,#3b3022 57%,#8a7148 63%,#5a4a32 70%,#2a2016 80%,#120d08 100%);
+  box-shadow:0 1px 2px rgba(0,0,0,.8)}
+.s-R{--c1:#d4685a;--c2:#9c2f24;--c3:#4e140e}.s-G{--c1:#86c46d;--c2:#3f7f2c;--c3:#1b3a12}
+.s-B{--c1:#7c97d8;--c2:#33549c;--c3:#14254a}.s-W{--c1:#ececec;--c2:#a9a9a9;--c3:#5a5a5a}
+.s-A{--c1:#5c5c5c;--c2:#2c2c2c;--c3:#111}.s-D{--c1:#c79ae2;--c2:#7a3fa4;--c3:#381a4c}
+.slink{position:absolute;background:linear-gradient(90deg,#5b4527,#b08d55 45%,#d8bb82 50%,#b08d55 55%,#5b4527);box-shadow:0 0 0 1px rgba(10,7,4,.85)}
+.slink.h{height:4%;transform:translateY(-50%)}
+.slink.v{width:4%;transform:translateX(-50%);background:linear-gradient(180deg,#5b4527,#b08d55 45%,#d8bb82 50%,#b08d55 55%,#5b4527)}
+.ibox .slink.h{height:4px}.ibox .slink.v{width:4px}
+@media (prefers-reduced-motion:reduce){.socks{transition:none}}
 .lbadge{display:inline-block;margin-right:6px;padding:0 5px;border-radius:3px;background:rgba(201,164,92,.18);color:var(--gold);font-weight:700;letter-spacing:0}
 img.mpic{width:26px;height:26px;object-fit:contain;vertical-align:middle;margin-right:6px}
 /* ascendancy art behind the Build header */

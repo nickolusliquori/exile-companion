@@ -75,7 +75,7 @@ function socketsHtml(it,w,h){
   let html="";
   s.forEach((x,i)=>{if(!x.linked)return;const [ax,ay]=pos(i-1),[bx,by]=pos(i);
     html+=`<span class="slink ${ax===bx?"v":"h"}" style="left:${Math.min(cx(ax),cx(bx))}%;top:${Math.min(cy(ay),cy(by))}%;${ax===bx?`height:${Math.abs(cy(by)-cy(ay))}%`:`width:${Math.abs(cx(bx)-cx(ax))}%`}"></span>`});
-  s.forEach((x,i)=>{const [px,py]=pos(i);html+=`<span class="sock s-${x.c}" style="left:${cx(px)}%;top:${cy(py)}%;width:${100/w*.42}%"></span>`});
+  s.forEach((x,i)=>{const [px,py]=pos(i);html+=`<span class="sock s-${x.c}" style="left:${cx(px)}%;top:${cy(py)}%;width:${100/w*.34}%"></span>`});
   return `<span class="socks" aria-label="${linksOf(it)}-link">${html}</span>`;
 }
 function artHtml(it,icon,cls){const a=itemArt(it);return `<span class="${cls||"gico"}">${a?`<img class="gart" src="${esc(a.url)}" alt="" loading="lazy">`:""}<span class="gglyph"${a?" hidden":""}>${svgIcon(icon,"ico-g")}</span></span>`}
