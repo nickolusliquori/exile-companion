@@ -454,7 +454,7 @@ function tipItemFor(el){const b=el.dataset.tipb==="c"?C:G;return b&&b.items?b.it
 function placeTip(x,y){const z=ZF(),R=tipEl.getBoundingClientRect(),r={width:R.width/z,height:R.height/z},W=innerWidth/z,H=innerHeight/z,pad=14;x/=z;y/=z;let L=x+pad,T=y+pad;if(L+r.width>W-8)L=Math.max(8,x-r.width-pad);if(T+r.height>H-8)T=Math.max(8,H-r.height-8);tipEl.style.left=L+"px";tipEl.style.top=T+"px"}
 let tipFor=null;
 function showTip(el,x,y){
-  if(el.dataset.gemtip){const [gi,ji]=el.dataset.gemtip.split(":").map(Number),g=currentSkills(B)[gi],gem=g&&g.gems[ji];if(!gem){hideTip();return}
+  if(el.dataset.gemtip){const [gi,ji]=el.dataset.gemtip.split(":").map(Number),bb=el.dataset.tipb==="c"?C:G,g=bb&&currentSkills(bb)[gi],gem=g&&g.gems[ji];if(!gem){hideTip();return}
     if(tipFor!==el||!tipEl.innerHTML){tipEl.innerHTML=gemTipHtml(gem,g);tipFor=el}tipEl.hidden=false;placeTip(x,y);return}
   const it=tipItemFor(el);if(!it){hideTip();return}if(tipFor!==el){tipEl.innerHTML=itemTipHtml(it);tipFor=el}tipEl.hidden=false;placeTip(x,y)}
 function hideTip(){tipEl.hidden=true;tipFor=null}

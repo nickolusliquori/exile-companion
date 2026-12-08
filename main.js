@@ -1802,7 +1802,7 @@ async function runSmoke() {
     });
     await run("game-style tooltips: gems, passives, ascendancy tree, damage breakdown", async () => {
       const w = mainWin.webContents;
-      const r = await js(w, `(async()=>{showTab('build');renderBuild();await loadScriptOnce('gemtips.js','GEMTIPS');const sk=currentSkills(B);const g=sk.find(x=>x.gems&&x.gems.length);const gt=g?gemTipHtml(g.gems[0],g):'';
+      const r = await js(w, `(async()=>{showTab('build');renderBuild();await loadScriptOnce('gemtips.js','GEMTIPS');const sk=currentSkills(viewB());const g=sk.find(x=>x.gems&&x.gems.length);const gt=g?gemTipHtml(g.gems[0],g):'';
         const dmg=document.getElementById('buildDamage');const dmgOk=!!dmg&&/Damage breakdown/.test(dmg.innerHTML);
         showTab('trees');await new Promise(r=>setTimeout(r,2500));const cv=document.getElementById('ascCanvas');
         return {gem:/th GEM/.test(gt)&&/tdesc|tm/.test(gt),gems:Object.keys(GEMTIPS.poe1).length,dmg:dmgOk,asc:!!cv&&cv.width>0,ascN:window.ASCTREE?Object.keys(ASCTREE.asc).length:0}})()`);
