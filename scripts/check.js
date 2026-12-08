@@ -905,10 +905,18 @@ try {
   const api = new Function("stripTags", "FRAME", d6.match(/function apiItem\([\s\S]*?\n\}/)[0] + "; return apiItem;")((x) => x, {});
   assert.strictEqual(api({ typeLine: "Vaal Regalia", w: 2, h: 3, sockets: [{ group: 0, sColour: "R" }, { group: 0, sColour: "G" }, { group: 1, sColour: "B" }] }, "1").sockets, "R-G B", "GGG's sockets keep their link groups");
   const r2 = fs.readFileSync(path.join(appDir, "js", "02-render.js"), "utf8");
-  const sk = new Function(r2.slice(r2.indexOf("function socketsOf("), r2.indexOf("function artHtml(")) + "; return {socketsOf, linksOf, socketsHtml};")();
+  const sk = new Function("esc", "gemArt", "currentSkills", r2.slice(r2.indexOf("function socketsOf("), r2.indexOf("function artHtml(")) + "; return {socketsOf, linksOf, socketsHtml, socketGems};")((x) => String(x), (n) => ({ url: null, col: { Arc: "b", Trinity: "b", "Lightning Arrow": "g", Grace: "g", Herald: "r" }[n] || "w" }), (b) => b.skills);
   assert(sk.linksOf({ sockets: "G-G-G-G-B-R" }) === 6 && sk.linksOf({ sockets: "R-G B-B" }) === 2 && sk.linksOf({}) === 0, "link counts");
   const h6 = sk.socketsHtml({ sockets: "R-G-B-B-B-B" }, 2, 3);
   assert((h6.match(/class="sock /g) || []).length === 6 && (h6.match(/class="slink /g) || []).length === 5, "six sockets, five links");
+  // which gem goes where: by colour and order from the build, exactly from GGG's data for a synced character
+  const bld = { skills: [{ slot: "Body Armour", gems: [{ name: "Arc", level: 20, quality: 20 }, { name: "Lightning Arrow", level: 21, quality: 0 }, { name: "Herald", level: 1 }] }, { slot: "Helmet", gems: [{ name: "Grace" }] }] };
+  const sg2 = sk.socketGems(bld, "Body Armour", { sockets: "R-G-B" });
+  assert(sg2[0].name === "Herald" && sg2[1].name === "Lightning Arrow" && sg2[2].name === "Arc", "gems placed by colour: " + JSON.stringify(sg2.map((g) => g && g.name)));
+  const ex = sk.socketGems(bld, "Body Armour", { sockets: "R-G", socketed: [{ socket: 1, name: "Grace", level: 20 }] });
+  assert(!ex[0] && ex[1].name === "Grace", "a synced item uses GGG's socket numbers");
+  const hg = sk.socketsHtml({ sockets: "R-G" }, 2, 1, [{ name: "Herald", level: 20, quality: 20 }]);
+  assert(/data-g="Herald · level 20 · 20%"/.test(hg) && /data-g="Empty socket"/.test(hg), "hover labels name the gem");
   // stash grid: the whispered cell finds the item covering it
   const sg = d6.slice(d6.indexOf("function stashGridHtml("), d6.indexOf("function tradeLi("));
   const STASHVIEW = { sell: { items: [{ x: 2, y: 4, w: 2, h: 3, icon: "https://web.poecdn.com/x.png", typeLine: "Vaal Regalia", name: "Doom Shell" }], at: Date.now(), quad: false } };

@@ -217,7 +217,10 @@ function apiItem(it,id){
     links:Math.max(0,...Object.values((it.sockets||[]).reduce((a,s)=>{a[s.group]=(a[s.group]||0)+1;return a},{}))),
     stack:it.stackSize||1,raw:"",icon:it.icon||null,w:it.w||null,h:it.h||null,
     // GGG's sockets [{group, sColour}] -> "R-G-B B" like Path of Building writes them
-    sockets:(it.sockets||[]).length?Object.values((it.sockets||[]).reduce((a,s)=>{(a[s.group]=a[s.group]||[]).push(String(s.sColour||s.attr||"W").replace(/^DV$/,"D")[0]);return a},{})).map(g=>g.join("-")).join(" "):null};
+    sockets:(it.sockets||[]).length?Object.values((it.sockets||[]).reduce((a,s)=>{(a[s.group]=a[s.group]||[]).push(String(s.sColour||s.attr||"W").replace(/^DV$/,"D")[0]);return a},{})).map(g=>g.join("-")).join(" "):null,
+    // which gem sits in which socket, with GGG's gem picture
+    socketed:(it.socketedItems||[]).filter(g=>!g.abyssJewel).map(g=>{const pv=n=>{const p=(g.properties||[]).find(x=>x.name===n);return p&&p.values&&p.values[0]?parseInt(String(p.values[0][0]).replace(/[^\d]/g,""),10)||null:null};
+      return {socket:g.socket,name:stripTags(g.typeLine),icon:g.icon||null,level:pv("Level"),quality:pv("Quality")}})};
 }
 function buildFromCharacter(ch,prev){
   const items={},slots=[],skills=[];let n=0;

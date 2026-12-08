@@ -68,14 +68,30 @@ function socketsOf(it){
   return out.length?out:null;
 }
 function linksOf(it){const s=socketsOf(it);if(!s)return 0;const c={};s.forEach(x=>c[x.g]=(c[x.g]||0)+1);return Math.max(...Object.values(c))}
-function socketsHtml(it,w,h){
-  const s=socketsOf(it);if(!s)return "";w=Math.max(1,Math.min(2,w||2));h=Math.max(1,h||Math.ceil(s.length/w));
+// which gem is in each socket: exact for a synced character (GGG says), otherwise placed from the build's skill
+// groups for that slot, by colour and in order (Path of Building doesn't record the socket)
+function socketGems(b,slot,it){
+  const s=socketsOf(it);if(!s)return [];
+  if(Array.isArray(it.socketed)&&it.socketed.length){const out=[];it.socketed.forEach(g=>{if(g.socket!=null&&g.socket<s.length)out[g.socket]=g});return out}
+  if(!b||!slot)return [];
+  const gems=currentSkills(b).filter(g=>g.slot===slot&&g.enabled!==false).flatMap(g=>g.gems.filter(x=>x.enabled!==false).map(x=>({name:x.name,level:x.level,quality:x.quality})));
+  const col=n=>{const a=typeof gemArt==="function"&&gemArt(n);return a?a.col.toUpperCase():"W"};
+  const out=[],used=new Set();
+  s.forEach((k,i)=>{const j=gems.findIndex((g,x)=>!used.has(x)&&(k.c==="W"||col(g.name)===k.c||col(g.name)==="W"));if(j>=0){used.add(j);out[i]=gems[j]}});
+  s.forEach((k,i)=>{if(out[i])return;const j=gems.findIndex((g,x)=>!used.has(x));if(j>=0){used.add(j);out[i]=gems[j]}});
+  return out;
+}
+function socketsHtml(it,w,h,gems){
+  const s=socketsOf(it);if(!s)return "";gems=gems||[];w=Math.max(1,Math.min(2,w||2));h=Math.max(1,h||Math.ceil(s.length/w));
   const pos=i=>{if(w===1)return [0,i];const r=Math.floor(i/2),c=i%2;return [r%2===0?c:1-c,r]};
   const cx=x=>(x+.5)/w*100,cy=y=>(y+.5)/h*100;
   let html="";
   s.forEach((x,i)=>{if(!x.linked)return;const [ax,ay]=pos(i-1),[bx,by]=pos(i);
     html+=`<span class="slink ${ax===bx?"v":"h"}" style="left:${Math.min(cx(ax),cx(bx))}%;top:${Math.min(cy(ay),cy(by))}%;${ax===bx?`height:${Math.abs(cy(by)-cy(ay))}%`:`width:${Math.abs(cx(bx)-cx(ax))}%`}"></span>`});
-  s.forEach((x,i)=>{const [px,py]=pos(i);html+=`<span class="sock s-${x.c}" style="left:${cx(px)}%;top:${cy(py)}%;width:${100/w*.34}%"></span>`});
+  s.forEach((x,i)=>{const [px,py]=pos(i),g=gems[i];
+    const u=g&&(g.icon&&/^https:\/\/web\.poecdn\.com\//.test(g.icon)?g.icon:(typeof gemArt==="function"&&gemArt(g.name)||{}).url);
+    const lab=g?`${g.name}${g.level?` · level ${g.level}`:""}${g.quality?` · ${g.quality}%`:""}`:"Empty socket";
+    html+=`<span class="sock s-${x.c}${g?" has":""}" style="left:${cx(px)}%;top:${cy(py)}%;width:${100/w*.34}%" data-g="${esc(lab)}">${u?`<img src="${esc(u)}" alt="">`:""}</span>`});
   return `<span class="socks" aria-label="${linksOf(it)}-link">${html}</span>`;
 }
 function artHtml(it,icon,cls){const a=itemArt(it);return `<span class="${cls||"gico"}">${a?`<img class="gart" src="${esc(a.url)}" data-ar="${a.w/a.h}" alt="" loading="lazy">`:""}<span class="gglyph"${a?" hidden":""}>${svgIcon(icon,"ico-g")}</span></span>`}
@@ -116,9 +132,9 @@ function gearHtml(){
     :`<div class="gslot empty">${artHtml(null,ic)}<span class="gtxt"><span class="gnm muted">Empty</span></span><span class="gsl">${esc(slot)}</span></div>`;
   const used=GEAR_SLOTS.filter(([s])=>m[s]||!/^Flask [45]$|^Weapon 2$/.test(s)||m["Weapon 2"]);
   const list=`<div class="gslots">${used.map(([s,ic])=>rowH(s,ic,m[s])).join("")}</div>${jw.length?`<h3 class="small muted" style="margin:6px 0 0">Jewels in the tree</h3><div class="gslots">${jw.map(([s,it])=>rowH(s,"jewel",it)).join("")}</div>`:""}`;
-  const fit=(it,p)=>{const a=itemArt(it);if(!a)return artHtml(it,"","dart");const k=Math.min(p[2]/a.w,p[3]/a.h);
-    return `<span class="dbox" style="width:${a.w*k/p[2]*100}%;height:${a.h*k/p[3]*100}%"><img class="gart" src="${esc(a.url)}" data-ar="${a.w/a.h}" alt="">${socketsHtml(it,a.w,a.h)}</span>`};
-  const dollH=`<div class="doll">${GEAR_SLOTS.map(([s,ic])=>{const p=DOLL[s],it=m[s];return `<${it?"button":"div"} class="dcell ${it?it.rarity||"":"empty"}${selC(it)}" style="grid-column:${p[0]}/span ${p[2]};grid-row:${p[1]}/span ${p[3]}" ${it?`data-insp="${esc(it.id)}" data-slot="${esc(s)}" title="${esc(s)}: ${esc(it.name||it.base)}${linksOf(it)>=2?` (${linksOf(it)}-link)`:""}"`:`title="${esc(s)}: empty"`}>${it?fit(it,p):artHtml(null,ic,"dart")}</${it?"button":"div"}>`}).join("")}</div>
+  const fit=(it,p,slot)=>{const a=itemArt(it);if(!a)return artHtml(it,"","dart");const k=Math.min(p[2]/a.w,p[3]/a.h);
+    return `<span class="dbox" style="width:${a.w*k/p[2]*100}%;height:${a.h*k/p[3]*100}%"><img class="gart" src="${esc(a.url)}" data-ar="${a.w/a.h}" alt="">${socketsHtml(it,a.w,a.h,socketGems(B,slot,it))}</span>`};
+  const dollH=`<div class="doll">${GEAR_SLOTS.map(([s,ic])=>{const p=DOLL[s],it=m[s];return `<${it?"button":"div"} class="dcell ${it?it.rarity||"":"empty"}${selC(it)}" style="grid-column:${p[0]}/span ${p[2]};grid-row:${p[1]}/span ${p[3]}" ${it?`data-insp="${esc(it.id)}" data-slot="${esc(s)}" aria-label="${esc(s)}: ${esc(it.name||it.base)}${linksOf(it)>=2?` (${linksOf(it)}-link)`:""}"`:`aria-label="${esc(s)}: empty"`}>${it?fit(it,p,s):artHtml(null,ic,"dart")}</${it?"button":"div"}>`}).join("")}</div>
     ${jw.length?`<div class="row" style="justify-content:center;gap:6px;margin-top:8px">${jw.map(([s,it])=>`<button class="dcell jw ${it.rarity||""}${selC(it)}" data-insp="${esc(it.id)}" data-slot="${esc(s)}" title="${esc(s)}: ${esc(it.name)}">${artHtml(it,"jewel","dart")}</button>`).join("")}</div>`:""}`;
   return `<div class="row" style="justify-content:space-between"><h2>Gear</h2><div class="seg" role="group" aria-label="Gear view"><button aria-pressed="${!doll}" data-gv="list">List</button><button aria-pressed="${doll}" data-gv="doll">Paper doll</button></div></div>${Object.keys(m).length||jw.length?(doll?dollH:list):'<p class="muted" style="margin:0">No items in this export.</p>'}`;
 }
@@ -145,7 +161,7 @@ function renderInsp(){
     el.querySelectorAll("[data-hr]").forEach(b=>b.onclick=async()=>{const slot=B===C&&C!==G?"current":"goal",e=store.get("hist."+slot,[])[+b.dataset.hr];if(!e||!e.xml)return;const prev=slot==="goal"?G:C;await loadSlot(slot,e.xml,false);recordHistory(slot,prev,slot==="goal"?G:C,e.xml,"restored");toast("Went back to the version from "+new Date(e.at).toLocaleString())});
     return}
   if(INSP.kind==="item"&&B.items[INSP.id]){const it=B.items[INSP.id],a=itemArt(it);
-    body=`<div class="insp-art">${a?`<span class="ibox" style="aspect-ratio:${a.w}/${a.h}"><img class="gart" src="${esc(a.url)}" data-ar="${a.w/a.h}" alt="">${socketsHtml(it,a.w,a.h)}</span>`:""}</div><div class="itip">${itemTipHtml(it)}</div>
+    body=`<div class="insp-art">${a?`<span class="ibox" style="aspect-ratio:${a.w}/${a.h}"><img class="gart" src="${esc(a.url)}" data-ar="${a.w/a.h}" alt="">${socketsHtml(it,a.w,a.h,socketGems(B,INSP.slot,it))}</span>`:""}</div><div class="itip">${itemTipHtml(it)}</div>
       <div class="row" style="gap:6px"><button class="btn primary small" data-ia="craft">Plan a craft for this slot</button><button class="btn ghost small" data-ia="upgrade">Find an upgrade</button><button class="btn ghost small" data-ia="close">Close</button></div>
       <p class="small muted" style="margin:0">${esc(INSP.slot||"")}</p>`;
   } else if(INSP.kind==="gem"){const [gi,ji]=String(INSP.id).split(":").map(Number),g=currentSkills(B)[gi],gem=g&&g.gems[ji];
