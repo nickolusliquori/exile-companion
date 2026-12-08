@@ -1757,9 +1757,10 @@ async function runSmoke() {
       const wasVis = cfg.overlayVisible, wasStyle = cfg.overlayStyle;
       cfg.overlayStyle = "hud"; panelForced = false; toggleOverlay(true);
       lastOverlayData = { mode: "maps", town: false, game: "poe1", zone: { name: "Smoke Strand", lvl: 81, id: "MapWorldsStrand" }, char: { name: "S", level: 90 }, maps: { current: { name: "Smoke Strand", start: Date.now() - 60000, deaths: 0 }, session: { count: 3, avgMs: 200000, div: 2 } }, trades: [], pages: {} };
+      const hudTest = lastOverlayData; // the game log can push its own zone meanwhile; keep sending the test one
       gameWatch._handle(JSON.stringify({ title: "Path of Exile", proc: "PathOfExileSteam", pid: 1, x: 120, y: 90, w: 1280, h: 720, min: false }));
       let txt = "";
-      for (let i = 0; i < 30; i++) { await wait(300); if (hudWin && hudWin.isVisible()) { hudWin.webContents.send("overlay:data", lastOverlayData); await wait(200); txt = await js(hudWin.webContents, "document.getElementById('layer').innerText"); if (/Smoke Strand/i.test(txt)) break; } }
+      for (let i = 0; i < 30; i++) { await wait(300); if (hudWin && hudWin.isVisible()) { hudWin.webContents.send("overlay:data", hudTest); await wait(200); txt = await js(hudWin.webContents, "document.getElementById('layer').innerText"); if (/Smoke Strand/i.test(txt)) break; } }
       const b = hudWin ? hudWin.getBounds() : null, g = gameRect();
       const sized = !!(b && g && b.x === g.x && b.y === g.y && b.width === g.width && b.height === g.height);
       const panelHidden = !(overlayWin && overlayWin.isVisible());
