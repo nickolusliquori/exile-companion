@@ -13,46 +13,107 @@ function sel(id,opts,cur,label){
   if(opts.length<2) return "";
   return `<label class="f" for="${id}">${label}<select id="${id}">${opts.map(o=>`<option value="${o.v}"${o.v==cur?" selected":""}>${esc(o.t)}</option>`).join("")}</select></label>`;
 }
+/* ---------- the Character workspace: stats column (left), the page (middle), details (right) ---------- */
+// item pictures: GGG's own art from web.poecdn.com (paths from RePoE, app/itemart.js, loaded when first needed)
+const ART_BASE="https://web.poecdn.com/image/Art/2DItems/";
+let ITEMART_P=null;
+function itemArt(it){
+  if(!it)return null;if(it.icon)return {url:it.icon,w:it.w||2,h:it.h||2};
+  const A=window.ITEMART&&ITEMART[typeof isP2==="function"&&isP2()?"poe2":"poe1"];
+  if(!A){if(!ITEMART_P&&typeof loadScriptOnce==="function")ITEMART_P=loadScriptOnce("itemart.js","ITEMART").then(()=>{renderBuild()}).catch(()=>{});return null}
+  const r=String(it.rarity||"").toUpperCase(),hit=(r==="UNIQUE"&&A.u[it.name])||A.b[it.base]||A.b[String(it.base||"").replace(/^Superior /,"")]||A.u[it.name];
+  return hit?{url:ART_BASE+hit[0]+".png?scale=1",w:hit[1],h:hit[2]}:null;
+}
+const GEAR_SLOTS=[["Weapon 1","sword"],["Weapon 2","shield"],["Helmet","helmet"],["Body Armour","body"],["Gloves","gloves"],["Boots","boots"],["Amulet","amulet"],["Ring 1","ring"],["Ring 2","ring"],["Belt","belt"],["Flask 1","flask"],["Flask 2","flask"],["Flask 3","flask"],["Flask 4","flask"],["Flask 5","flask"]];
+// where each slot sits in the paper doll (8 columns, like the game's inventory)
+const DOLL={"Weapon 1":[1,1,2,4],"Weapon 2":[7,1,2,4],"Helmet":[4,1,2,2],"Amulet":[6,2,1,1],"Body Armour":[4,3,2,3],"Ring 1":[3,4,1,1],"Ring 2":[6,4,1,1],"Gloves":[1,5,2,2],"Boots":[7,5,2,2],"Belt":[4,6,2,1],"Flask 1":[2,7,1,2],"Flask 2":[3,7,1,2],"Flask 3":[4,7,1,2],"Flask 4":[5,7,1,2],"Flask 5":[6,7,1,2]};
+const INSP={kind:null,id:null,slot:null};
+function slotMapOf(b){const m={};currentSlots(b).forEach(s=>{if(b.items[s.itemId])m[s.name]=b.items[s.itemId]});return m}
+function artHtml(it,icon,cls){const a=itemArt(it);return `<span class="${cls||"gico"}">${a?`<img class="gart" src="${esc(a.url)}" alt="" loading="lazy">`:""}<span class="gglyph"${a?" hidden":""}>${svgIcon(icon,"ico-g")}</span></span>`}
+function bindArt(el){el.querySelectorAll("img.gart").forEach(i=>{i.onerror=()=>{i.hidden=true;const g=i.nextElementSibling;if(g)g.hidden=false}})}
+const R_COLORS={fire:"#ef7a4d",cold:"#6db3f2",lightning:"#f0d34f",chaos:"#cf72e0"};
+function renderRail(){
+  const ids=["railBuild","railTrees","railProgress"].map($).filter(Boolean);if(!ids.length||!B)return;
+  const st=B.stats||{},n=v=>v==null||isNaN(v)?null:+v;
+  const row=(k,v,cls,sfx)=>v==null?"":`<div class="rrow"><span class="${cls||""}">${k}</span><span class="v num">${typeof v==="number"?fmt(v):esc(v)}${sfx||""}</span></div>`;
+  const block=(t,rows)=>rows.join("")?`<h4>${t}</h4>${rows.join("")}`:"";
+  const res=k=>{const v=T.res[k];if(v==null)return "";const cap=k==="chaos"?(v>=75?"good":v>=0?"warn":"bad"):(v>=75?"good":v>=60?"warn":"bad");return `<div class="rrow"><span style="color:${R_COLORS[k]}">${k[0].toUpperCase()+k.slice(1)}</span><span class="v num"><span class="rv ${cap}">${v}%</span><span class="muted"> / 75%</span></span></div>`};
+  const mh=["Physical","Fire","Cold","Lightning","Chaos"].map(k=>row(k,n(st[k+"MaximumHitTaken"]),k==="Physical"?"":"",""));
+  const view=C?`<div class="seg rail-seg" role="group" aria-label="Showing"><button aria-pressed="${B===G}" data-rv="goal">Goal</button><button aria-pressed="${B===C}" data-rv="current">Current</button></div>`:"";
+  const html=`<div class="rail">${view}
+    <div class="rail-dps"><div class="k">${esc(T.main)}</div><div class="big num">${fmt(T.dps)}</div><div class="k">${T.dot?"damage over time":"DPS"}</div></div>
+    <div class="rail-pairs">
+      <div class="rp" style="--bar:#d24a3f"><span class="k">Life</span><span class="v num">${fmt(T.life)}</span></div>
+      <div class="rp" style="--bar:#6aa8e6"><span class="k">Energy shield</span><span class="v num">${fmt(T.es)}</span></div>
+      <div class="rp" style="--bar:#4a6fe0"><span class="k">Mana</span><span class="v num">${n(st.Mana)!=null?fmt(st.Mana):"–"}</span></div>
+      <div class="rp" style="--bar:var(--gold)"><span class="k">Effective HP</span><span class="v num">${fmt(T.ehp)}</span></div>
+    </div>
+    ${block("Attributes",[row("Strength",n(st.Str),"c-str"),row("Dexterity",n(st.Dex),"c-dex"),row("Intelligence",n(st.Int),"c-int")])}
+    ${block("Defence",[row("Armour",n(st.Armour)),row("Evasion",n(st.Evasion)),row("Spell suppression",n(st.SpellSuppressionChance),"","%"),row("Block",n(st.BlockChance),"","%"),row("Spell block",n(st.SpellBlockChance),"","%")])}
+    ${block("Max hit taken",mh)}
+    <h4>Resistances</h4>${["fire","cold","lightning","chaos"].map(res).join("")}
+    <div class="row" style="gap:6px"><span class="pill ${T.tank===3?"good":T.tank===2?"warn":"bad"}">Toughness: ${["","fragile","solid","very tanky"][T.tank]}</span><span class="pill ${T.boss===3?"good":T.boss===2?"warn":"bad"}">Bossing: ${["","low","mid","high"][T.boss]}</span></div>
+    <p class="note" style="margin:0">From your Path of Building export, with the config (charges, flasks, buffs) it was exported with.</p></div>`;
+  ids.forEach(el=>{el.innerHTML=html;el.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{S.view=b.dataset.rv;save();renderAll()})});
+}
+function gearHtml(){
+  const m=slotMapOf(B),doll=(S.gearView||"list")==="doll";
+  const sp=currentSpec(B),jw=sp?sp.jewels.map((id,i)=>[`Tree jewel ${i+1}`,B.items[id]]).filter(x=>x[1]):[];
+  const selC=it=>it&&INSP.kind==="item"&&INSP.id===it.id?" sel":"";
+  const rowH=(slot,ic,it)=>it?`<button class="gslot ${it.rarity||""}${selC(it)}" data-insp="${esc(it.id)}" data-slot="${esc(slot)}">${artHtml(it,ic)}<span class="gtxt"><span class="gnm">${esc(it.name||it.base)}</span>${it.base&&it.base!==it.name?`<span class="gbase">${esc(it.base)}</span>`:""}</span><span class="gsl">${esc(slot)}</span></button>`
+    :`<div class="gslot empty">${artHtml(null,ic)}<span class="gtxt"><span class="gnm muted">Empty</span></span><span class="gsl">${esc(slot)}</span></div>`;
+  const used=GEAR_SLOTS.filter(([s])=>m[s]||!/^Flask [45]$|^Weapon 2$/.test(s)||m["Weapon 2"]);
+  const list=`<div class="gslots">${used.map(([s,ic])=>rowH(s,ic,m[s])).join("")}</div>${jw.length?`<h3 class="small muted" style="margin:6px 0 0">Jewels in the tree</h3><div class="gslots">${jw.map(([s,it])=>rowH(s,"jewel",it)).join("")}</div>`:""}`;
+  const dollH=`<div class="doll">${GEAR_SLOTS.map(([s,ic])=>{const p=DOLL[s],it=m[s];return `<${it?"button":"div"} class="dcell ${it?it.rarity||"":"empty"}${selC(it)}" style="grid-column:${p[0]}/span ${p[2]};grid-row:${p[1]}/span ${p[3]}" ${it?`data-insp="${esc(it.id)}" data-slot="${esc(s)}" title="${esc(s)}: ${esc(it.name||it.base)}"`:`title="${esc(s)}: empty"`}>${artHtml(it,ic,"dart")}</${it?"button":"div"}>`}).join("")}</div>
+    ${jw.length?`<div class="row" style="justify-content:center;gap:6px;margin-top:8px">${jw.map(([s,it])=>`<button class="dcell jw ${it.rarity||""}${selC(it)}" data-insp="${esc(it.id)}" data-slot="${esc(s)}" title="${esc(s)}: ${esc(it.name)}">${artHtml(it,"jewel","dart")}</button>`).join("")}</div>`:""}`;
+  return `<div class="row" style="justify-content:space-between"><h2>Gear</h2><div class="seg" role="group" aria-label="Gear view"><button aria-pressed="${!doll}" data-gv="list">List</button><button aria-pressed="${doll}" data-gv="doll">Paper doll</button></div></div>${Object.keys(m).length||jw.length?(doll?dollH:list):'<p class="muted" style="margin:0">No items in this export.</p>'}`;
+}
+function renderInsp(){
+  const el=$("inspBuild");if(!el)return;
+  let body="";
+  if(INSP.kind==="item"&&B.items[INSP.id]){const it=B.items[INSP.id],a=itemArt(it);
+    body=`<div class="insp-art">${a?`<img class="gart" src="${esc(a.url)}" alt="">`:""}</div><div class="itip">${itemTipHtml(it)}</div>
+      <div class="row" style="gap:6px"><button class="btn primary small" data-ia="craft">Plan a craft for this slot</button><button class="btn ghost small" data-ia="upgrade">Find an upgrade</button><button class="btn ghost small" data-ia="close">Close</button></div>
+      <p class="small muted" style="margin:0">${esc(INSP.slot||"")}</p>`;
+  } else if(INSP.kind==="gem"){const [gi,ji]=String(INSP.id).split(":").map(Number),g=currentSkills(B)[gi],gem=g&&g.gems[ji];
+    if(gem)body=`<h3 style="margin:0">${esc(gem.name)}</h3><div class="row" style="gap:6px"><span class="pill">Level ${gem.level}</span><span class="pill">Quality ${gem.quality}%</span>${gem.enabled?"":'<span class="pill warn">disabled</span>'}${/Support/i.test(gem.name)||gem.support?'<span class="pill">Support</span>':""}</div>
+      <p class="small" style="margin:0">In <b>${esc(g.label||g.slot||"a skill group")}</b>${g.slot&&g.label?` · ${esc(g.slot)}`:""}, linked with ${g.gems.filter((x,k)=>k!==ji).map(x=>esc(x.name)).join(", ")||"nothing else"}.</p>
+      <div class="row" style="gap:6px"><a class="btn ghost small" href="https://www.poewiki.net/wiki/${encodeURIComponent(gem.name.replace(/ /g,"_"))}" target="_blank" rel="noopener">Open on the wiki</a><button class="btn ghost small" data-ia="close">Close</button></div>`}
+  if(!body){const sp=currentSpec(B);
+    body=`<p class="small muted" style="margin:0">Click an item or gem to see it here.</p>
+      <h4 class="insp-h">This build</h4>
+      <div class="row" style="gap:6px"><span class="pill gold">${esc(T.minion?"Minions":T.totem?"Totems":T.trap?"Traps/Mines":T.dot?"Damage over time":"Hits")}</span><span class="pill">Damage: ${esc(T.elems.join(", "))}</span>${T.curses?'<span class="pill">Uses curses/marks</span>':""}${T.leech?'<span class="pill">Leech</span>':""}${T.charges?'<span class="pill">Charges</span>':""}</div>
+      ${sp?`<p class="small" style="margin:0">${sp.nodes} passives allocated · tree ${esc(sp.version.replace("_","."))}${sp.url&&!isExample?` · <a href="${esc(sp.url)}" target="_blank" rel="noopener">open on pathofexile.com</a>`:""}</p>`:""}
+      <div class="row" style="gap:6px"><button class="btn ghost small" data-goto="trees">Passive tree</button><button class="btn ghost small" data-goto="progress">Progress</button><button class="btn ghost small" data-goto="shop">Shopping list</button></div>`}
+  el.innerHTML=`<div class="insp">${body}</div>`;bindArt(el);
+  el.querySelectorAll("[data-ia]").forEach(b=>b.onclick=()=>{const a=b.dataset.ia;
+    if(a==="close"){INSP.kind=null;renderBuild();return}
+    if(a==="craft"){selectedItem=INSP.id;selectedSlot=INSP.slot;renderCraft();showTab("craft")}
+    if(a==="upgrade")showTab("buildtools")});
+  el.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>showTab(b.dataset.goto));
+}
 function renderBuild(){
   const sp=currentSpec(B);
-  const st=B.stats;
-  const viewSeg=C?`<div class="row"><span class="small muted">Showing</span><div class="seg" id="segView"><button aria-pressed="${B===G}" data-v="goal">Goal build</button><button aria-pressed="${B===C}" data-v="current">Current character</button></div></div>`:"";
-  $("buildSummary").innerHTML=viewSeg+`
-    <div class="row" style="justify-content:space-between"><h2>${esc(B.ascend||B.className)} <span class="muted small">Level ${B.level}</span></h2>
-    <span class="pill gold">${esc(T.minion?"Minions":T.totem?"Totems":T.trap?"Traps/Mines":T.dot?"Damage over time":"Hits")}</span></div>
-    <div class="stats">
-      <div class="stat"><div class="k">Main skill</div><div class="v" style="font-size:1rem">${esc(T.main)}</div></div>
-      <div class="stat"><div class="k">DPS</div><div class="v num">${fmt(T.dps)}</div></div>
-      <div class="stat"><div class="k">Life</div><div class="v num">${fmt(T.life)}</div></div>
-      <div class="stat"><div class="k">Energy shield</div><div class="v num">${fmt(T.es)}</div></div>
-    </div>
+  $("buildSummary").innerHTML=`
+    <div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">${esc(B.ascend||B.className)} <span class="muted small">Level ${B.level} · ${esc(T.main)}</span></h2>
+    ${sp?`<span class="small muted">${sp.nodes} passives · tree ${esc(sp.version.replace("_","."))}</span>`:""}</div>
     <div class="fgrid">
       ${sel("selSpec",B.specs.map((s,i)=>({v:i+1,t:s.title})),B.activeSpec,"Tree stage")}
       ${sel("selSkill",B.skillSets.map(s=>({v:s.id,t:s.title})),B.activeSkillSet,"Skill set")}
       ${sel("selItems",B.itemSets.map(s=>({v:s.id,t:s.title})),B.activeItemSet,"Item set")}
-    </div>
-    ${sp?`<p class="small muted" style="margin:0">${sp.nodes} passives allocated · tree ${esc(sp.version.replace("_","."))}${sp.url&&!isExample?` · <a href="${esc(sp.url)}" target="_blank" rel="noopener">Open tree on pathofexile.com</a>`:""}</p>`:""}
-    <div class="row"><span class="pill">Damage: ${esc(T.elems.join(", "))}</span>${T.curses?'<span class="pill">Uses curses/marks</span>':""}${T.leech?'<span class="pill">Leech</span>':""}${T.charges?'<span class="pill">Charges</span>':""}</div>`;
-  const rp=(k,v)=>{const cls=v==null?"":k==="chaos"?(v>=0?"good":v>=-30?"warn":"bad"):(v>=75?"good":v>=60?"warn":"bad");return `<div class="stat"><div class="k">${k}</div><div class="v num"><span class="pill ${cls}" style="font-size:1rem">${v==null?"?":v+"%"}</span></div></div>`};
-  $("buildDefence").innerHTML=`<h2>Defences</h2>
-    <div class="stats">${rp("fire",T.res.fire)}${rp("cold",T.res.cold)}${rp("lightning",T.res.lightning)}${rp("chaos",T.res.chaos)}</div>
-    <div class="stats">
-      <div class="stat"><div class="k">Effective HP</div><div class="v num">${fmt(T.ehp)}</div></div>
-      <div class="stat"><div class="k">Armour</div><div class="v num">${fmt(st.Armour)}</div></div>
-      <div class="stat"><div class="k">Evasion</div><div class="v num">${fmt(st.Evasion)}</div></div>
-      <div class="stat"><div class="k">Suppression</div><div class="v num">${st.SpellSuppressionChance!=null?st.SpellSuppressionChance+"%":"–"}</div></div>
-    </div>
-    <div class="row"><span class="pill ${T.tank===3?"good":T.tank===2?"warn":"bad"}">Toughness: ${["","fragile","solid","very tanky"][T.tank]}</span><span class="pill ${T.boss===3?"good":T.boss===2?"warn":"bad"}">Bossing: ${["","low","mid","high"][T.boss]}</span></div>
-    <p class="note" style="margin:0">Numbers come straight from your PoB export, so they reflect whatever config (charges, flasks, buffs) was on when you exported.</p>`;
+    </div>`;
   const sk=currentSkills(B);
-  $("buildSkills").innerHTML=`<h2>Skills & links</h2>`+(sk.length?sk.filter(s=>s.gems.length).map((s,i)=>`
-    <div class="sg ${sk.indexOf(s)===B.mainSocketGroup-1?"main":""}"><h4>${esc(s.label||s.slot||"Group "+(i+1))}${s.slot&&s.label?` · ${esc(s.slot)}`:""}${!s.enabled?" · disabled":""}</h4>
-    ${s.gems.map(g=>`<div class="gem"><span${g.enabled?"":' class="muted"'}>${esc(g.name)}</span><span class="muted num small">${g.level}/${g.quality}</span></div>`).join("")}</div>`).join(""):'<p class="muted">No skills in this export.</p>');
-  $("buildGear").innerHTML=`<h2>Gear</h2><div style="display:grid;gap:6px">${gearButtons("gear")}</div><p class="note" style="margin:0">Tap an item to open its crafting plan.</p>`;
+  $("buildSkills").innerHTML=`<h2>Skills & links</h2>`+(sk.length?`<div class="sgrid">${sk.map((s,gi)=>s.gems.length?`
+    <div class="sg ${gi===B.mainSocketGroup-1?"main":""}"><h4>${esc(s.label||s.slot||"Group "+(gi+1))}${s.slot&&s.label?` · ${esc(s.slot)}`:""}${!s.enabled?" · disabled":""}</h4>
+    ${s.gems.map((g,ji)=>`<button class="gem${INSP.kind==="gem"&&INSP.id===gi+":"+ji?" sel":""}" data-gem="${gi}:${ji}"><span${g.enabled?"":' class="muted"'}>${esc(g.name)}</span><span class="muted num small">${g.level}/${g.quality}</span></button>`).join("")}</div>`:"").join("")}</div>`:'<p class="muted">No skills in this export.</p>');
+  $("buildGear").innerHTML=gearHtml();bindArt($("buildGear"));
   $("buildNotes").innerHTML=`<h2>Guide notes</h2>${B.notes?`<div style="white-space:pre-wrap;max-height:320px;overflow:auto" class="small">${esc(B.notes)}</div>`:'<p class="muted" style="margin:0">This build has no notes. Guide authors often put leveling steps and gear priorities here.</p>'}`;
-  const sv=$("segView");if(sv)sv.onclick=e=>{const v=e.target.dataset.v;if(v){S.view=v;save();renderBuild();bindItems()}};
+  document.querySelectorAll("#buildGear [data-gv]").forEach(b=>b.onclick=()=>{S.gearView=b.dataset.gv;save();renderBuild()});
+  document.querySelectorAll("#buildGear [data-insp]").forEach(b=>b.onclick=()=>{INSP.kind="item";INSP.id=b.dataset.insp;INSP.slot=b.dataset.slot;renderBuild();if(innerWidth<1180){const e=$("inspBuild");if(e)e.scrollIntoView({behavior:"smooth",block:"nearest"})}});
+  document.querySelectorAll("#buildSkills [data-gem]").forEach(b=>b.onclick=()=>{INSP.kind="gem";INSP.id=b.dataset.gem;renderBuild()});
   const tgt=B;
   ["selSpec","selSkill","selItems"].forEach(id=>{const el=$(id);if(el)el.onchange=()=>{const v=+el.value;if(id==="selSpec")tgt.activeSpec=v;if(id==="selSkill")tgt.activeSkillSet=v;if(id==="selItems")tgt.activeItemSet=v;reanalyze();renderAll()}});
+  renderRail();renderInsp();
 }
 function slotItems(){
   const out=currentSlots(B).map(s=>({slot:s.name,item:B.items[s.itemId]})).filter(x=>x.item);

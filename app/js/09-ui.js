@@ -50,7 +50,7 @@ const HELP={
   buildSummary:"The build from your Path of Building code. Switch between the goal build and your current character at the top.",
   buildDefence:"Resistances and defences as Path of Building calculated them, with whatever config (flasks, charges, buffs) was on when you exported.",
   buildSkills:"Every skill group in the build with its gem levels and quality. The main skill is listed first.",
-  buildGear:"Each equipped item. Click one to plan a craft for that slot.",
+  buildGear:"Every equipment slot, as a list or laid out like your inventory. Click an item to see its mods, plan a craft or find an upgrade.",
   progSummary:"How close your current character is to the goal build, by passive tree, gear, gems and level.",
   progNext:"A to-do list ordered by impact: resistances first, then links, key uniques and gear mods.",
   progCost:"A rough price for everything you still need, from poe.ninja prices for uniques and gems.",
@@ -326,6 +326,16 @@ $("setup").addEventListener("close",()=>{clearInterval(WIZ.t);try{store.set("set
 
 /* ---------------- update 3: icons, item tooltips, compact mode, phone header ---------------- */
 const ICONS={
+  helmet:'<path d="M4 15a8 8 0 0 1 16 0v3H4z"/><path d="M9 18v-4h6v4"/><path d="M12 7V4"/>',
+  body:'<path d="M8 3l-4 3 2 5 2-1v11h8V10l2 1 2-5-4-3-2 2h-4z"/>',
+  gloves:'<path d="M7 21v-7L5 9.5a1.5 1.5 0 0 1 2.6-1.5L9 10V4.5a1.5 1.5 0 0 1 3 0V10V3.5a1.5 1.5 0 0 1 3 0V10V5a1.5 1.5 0 0 1 3 0v9l-2 7z"/>',
+  boots:'<path d="M7 3h6v10l6 3v4H5V13z"/><path d="M5 17h14"/>',
+  ring:'<circle cx="12" cy="14" r="6"/><path d="M9.5 5h5l-2.5 3z"/>',
+  amulet:'<path d="M5 3c0 5 3 9 7 11 4-2 7-6 7-11"/><path d="M12 14l-3 3.5L12 21l3-3.5z"/>',
+  belt:'<path d="M2 9h20v6H2z"/><path d="M10 8h4v8h-4z"/>',
+  flask:'<path d="M10 3h4M10 3v5l-4 7a4 4 0 0 0 3.5 6h5A4 4 0 0 0 18 15l-4-7V3"/><path d="M7.5 14h9"/>',
+  shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  jewel:'<path d="M12 3l7 6-7 12-7-12z"/><path d="M5 9h14"/>',
   home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   sword:'<path d="M14.5 3H21v6.5L10 20.5 3.5 14z"/><path d="M5 16l3 3"/><path d="M3 21l2.5-2.5"/>',
   chart:'<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>',

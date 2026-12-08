@@ -101,19 +101,23 @@ A();addEventListener("storage",function(e){if(!e.key||e.key==="ec330.state")A()}
   <section class="tab" id="tab-build" role="tabpanel">
     <p class="card small" id="p2Note" hidden style="margin:0 0 12px;display:block">You're in <span style="font-weight:700;color:var(--gold)">PoE 2</span> mode. The price check, trade links, trade whispers, stash highlight, chat scanner, overlay, phone screen and Twitch all work for PoE 2. Your PoE 1 build is kept for when you switch back with the PoE 1 button at the top.</p>
     <div id="p2Build" style="display:grid;gap:16px"></div>
-    <div class="grid">
-      <div class="card hl" id="buildSummary"></div>
-      <div class="card" id="buildDefence"></div>
+    <div class="ws" id="wsBuild">
+      <aside class="ws-rail" id="railBuild" aria-label="Build stats"></aside>
+      <div class="ws-main">
+        <div class="card hl" id="buildSummary"></div>
+        <div class="card" id="buildGear"></div>
+        <div class="card" id="buildSkills"></div>
+        <div class="card" id="buildNotes"></div>
+      </div>
+      <aside class="ws-insp" id="inspBuild" aria-label="Details" aria-live="polite"></aside>
     </div>
-    <div class="grid">
-      <div class="card" id="buildSkills"></div>
-      <div class="card" id="buildGear"></div>
-    </div>
-    <div class="card" id="buildNotes"></div>
   </section>
 
   <!-- PROGRESS -->
   <section class="tab" id="tab-progress" role="tabpanel">
+    <div class="ws two">
+    <aside class="ws-rail" id="railProgress" aria-label="Build stats"></aside>
+    <div class="ws-main">
     <div class="card hl" id="progSummary"></div>
     <div class="card" id="progNext"></div>
     <div class="card" id="progCost"></div>
@@ -124,6 +128,8 @@ A();addEventListener("storage",function(e){if(!e.key||e.key==="ec330.state")A()}
     <div class="grid">
       <div class="card" id="progGems"></div>
       <div class="card" id="progItems"></div>
+    </div>
+    </div>
     </div>
   </section>
 
@@ -168,7 +174,11 @@ A();addEventListener("storage",function(e){if(!e.key||e.key==="ec330.state")A()}
 
   <!-- TREES -->
   <section class="tab" id="tab-trees" role="tabpanel">
-    <div class="card" id="treesCard"></div>
+    <div class="ws" id="wsTrees">
+      <aside class="ws-rail" id="railTrees" aria-label="Build stats"></aside>
+      <div class="ws-main"><div class="card" id="treesCard"></div></div>
+      <aside class="ws-insp" id="inspTrees" aria-label="Details" aria-live="polite"></aside>
+    </div>
   </section>
 
   <!-- ATLAS -->

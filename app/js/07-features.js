@@ -526,6 +526,7 @@ function tvBind(){
   });
   const up=e=>{TV.pointers.delete(e.pointerId);if(TV.pointers.size<2)TV.pinch=null;
     if(!TV.moved&&TV.kind==="atlas"&&!(S.atlasHashes&&S.atlasHashes.length)){const [x,y]=pos(e);const i=tvNodeAt(x,y);if(i!=null){const id=TV.data.atlas.nodes[i][0];S.atlasManual=S.atlasManual||{};S.atlasManual[id]=!S.atlasManual[id];save();tvDraw();renderTreeSide();renderAtlasTree()}}
+    if(!TV.moved){const [x,y]=pos(e);const i=tvNodeAt(x,y);if(i!=null||e.pointerType==="mouse"){TV.sel=i;renderTvSel()}}
     if(!TV.moved&&e.pointerType!=="mouse"){const [x,y]=pos(e);const i=tvNodeAt(x,y);TV.hover=i;tvTip(i,x,y);tvDraw()}};
   cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
   cv.addEventListener("pointerleave",()=>{TV.hover=null;tvTip(null);tvDraw()});
@@ -536,6 +537,15 @@ async function tvEnsure(){
   $("tvStatus").textContent="Loading tree data…";
   try{const d=await loadScriptOnce(TV.kind==="skill"?"treedata.js":"atlasdata.js",TV.kind==="skill"?"SKILLTREE":"ATLASTREE");TV.data[TV.kind]=d;$("tvStatus").textContent="";return true}
   catch(e){$("tvStatus").textContent=e.message;return false}
+}
+// the clicked node, in the details panel on the right
+function renderTvSel(){
+  const el=$("tvSel");if(!el)return;const d=TV.data[TV.kind];const n=d&&TV.sel!=null?d.nodes[TV.sel]:null;
+  if(!n){el.innerHTML=`<p class="small muted" style="margin:0">Click a passive to see it here. Scroll to zoom: close up, the tree shows GGG's own art.</p>`;return}
+  const sets=tvSets(),s=tvState(n[0],sets);
+  const lab=TV.kind==="skill"?{shared:TV.mode==="diff"?"You have it, and so does the guide":"Allocated",add:"In the guide: take it",remove:"Not in the guide: refund it",none:"Not allocated"}[s]:{shared:"Allocated",add:"In your plan",none:"Not allocated"}[s];
+  const kindName={s:"Passive",n:"Notable",k:"Keystone",m:"Mastery",j:"Jewel socket",c:"Class start"}[n[3]]||"";
+  el.innerHTML=`<h3 style="margin:0">${esc(n[4]||kindName)}</h3><div class="row" style="gap:6px"><span class="pill">${kindName}</span><span class="pill ${s==="add"?"good":s==="remove"?"bad":s==="shared"?"gold":""}">${lab}</span></div>${n[5]?`<div class="small" style="white-space:pre-line">${esc(stripTags(n[5]))}</div>`:""}`;
 }
 function renderTreeSide(){
   const el=$("tvSide");if(!el) return;const d=TV.data[TV.kind];
@@ -563,14 +573,15 @@ async function renderTrees(){
   el.innerHTML=`<div class="row" style="justify-content:space-between"><div class="seg" id="tvKind"><button aria-pressed="${TV.kind==="skill"}" data-v="skill">Skill tree</button><button aria-pressed="${TV.kind==="atlas"}" data-v="atlas">Atlas tree</button></div>
       <div class="row">${TV.kind==="skill"?`${specs.length>1?`<select id="tvStage" aria-label="Guide stage">${specs.map((s,i)=>`<option value="${i+1}"${(TV.stage||G.activeSpec)===i+1?" selected":""}>${esc(s.title)}</option>`).join("")}</select>`:""}<div class="seg" id="tvMode"><button aria-pressed="${TV.mode==="diff"}" data-v="diff">Compare</button><button aria-pressed="${TV.mode==="goal"}" data-v="goal">Guide</button><button aria-pressed="${TV.mode==="current"}" data-v="current">Mine</button></div>`:""}
       <input type="text" id="tvSearch" placeholder="Search nodes" value="${esc(TV.search)}" style="width:150px"><button class="btn ghost small" id="tvFitBtn">Fit</button></div></div>
-    <div id="tvWrap" style="position:relative;height:min(70vh,720px);min-height:320px;border:1px solid var(--line);border-radius:6px;background:#0b0a08;overflow:hidden;touch-action:none">
+    <div id="tvWrap" style="position:relative;height:max(420px,calc(100vh - 250px));border:1px solid var(--line);border-radius:6px;background:#0b0a08;overflow:hidden;touch-action:none">
       <canvas id="tvCanvas" style="width:100%;height:100%;display:block;cursor:grab" aria-label="${TV.kind==="skill"?"Passive skill tree":"Atlas passive tree"}"></canvas>
       <div id="tvTip" hidden style="position:absolute;max-width:300px;background:var(--panel);border:1px solid var(--gold-dim);border-radius:6px;padding:8px 10px;pointer-events:none;display:grid;gap:3px;z-index:2"></div>
       <div class="small" style="position:absolute;left:8px;bottom:6px;display:flex;gap:10px;color:var(--muted)">${TV.kind==="skill"?'<span style="color:#c9a45c">● shared</span><span style="color:var(--good)">● to take</span><span style="color:var(--bad)">● to refund</span>':'<span style="color:#c9a45c">● allocated</span><span style="color:var(--good)">● in plan</span><span>colours: mechanic</span>'}</div>
     </div>
     <p class="small muted" id="tvStatus" role="status" style="margin:0"></p>
-    <div id="tvSide" style="display:grid;gap:6px"></div>
     <p class="note" style="margin:0">Drag to move, scroll or pinch to zoom, hover (or tap) a node for details. Tree data: GGG's 3.30 export.</p>`;
+  const ins=$("inspTrees");if(ins)ins.innerHTML=`<div class="insp"><div id="tvSel" style="display:grid;gap:6px"></div><h4 class="insp-h">${TV.kind==="skill"?"Compared with the guide":"Your atlas"}</h4><div id="tvSide" style="display:grid;gap:6px"></div></div>`;
+  renderTvSel();
   $("tvKind").onclick=async e=>{const v=e.target.dataset.v;if(v&&v!==TV.kind){TV.kind=v;TV.search="";await renderTrees()}};
   const md=$("tvMode");if(md)md.onclick=e=>{const v=e.target.dataset.v;if(v){TV.mode=v;md.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));tvDraw();renderTreeSide()}};
   const sg=$("tvStage");if(sg)sg.onchange=()=>{TV.stage=+sg.value;tvDraw();renderTreeSide()};
