@@ -87,7 +87,7 @@ contextBridge.exposeInMainWorld("exileDesktop", {
   leagueAccount: (a) => ipcRenderer.invoke("acct:leagueAccount", a),
   remoteFilters: () => ipcRenderer.invoke("acct:filters"),
   saveRemoteFilter: (a) => ipcRenderer.invoke("acct:saveFilter", a),
-  currencyHour: (id) => ipcRenderer.invoke("cx:hour", { id }),
+  currencyHour: (id, realm) => ipcRenderer.invoke("cx:hour", { id, realm }),
   // local loot filters
   listFilters: () => ipcRenderer.invoke("filter:list"),
   readFilter: (name) => ipcRenderer.invoke("filter:read", { name }),

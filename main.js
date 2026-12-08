@@ -102,7 +102,8 @@ const DEFAULTS = {
   phonePort: 47778,
   phoneKey: "",                   // the private part of the phone link (made on first use; "New link" replaces it)
   twitchEnabled: false,           // answer chat commands in your Twitch chat
-  twitchChannel: "",              // chat to join (empty = the account you signed in with)
+  twitchChannel: "",              // chat to join (empty = the Twitch account linked to your GGG account, else the one you signed in with)
+  gggTwitch: undefined,           // the Twitch account linked to your GGG account (from GGG's profile; a public name)
   twitchClientId: "",             // overrides the built-in client ID (only needed for your own Twitch app)
   twitchCmds: {},                 // { build: false, ... } turns single commands off
   twitchCustom: [],               // [{ name, text }] your own text commands
@@ -548,7 +549,7 @@ let twitchWs = null, twitchState = { state: "off" }, twitchTimer = null, twitchB
 const twitchClient = () => String(cfg.twitchClientId || TWITCH_CLIENT_ID || "").trim();
 const twitchTokens = () => { try { const t = secretStore.get("twitch"); return t && typeof t === "object" ? t : null; } catch (e) { return null; } };
 function twitchSend(st) { twitchState = { ...st, login: (twitchTokens() || {}).login || null, channel: twitchChannelName(), enabled: !!cfg.twitchEnabled, hasClient: !!twitchClient() }; sendMain("twitch:status", twitchState); }
-const twitchChannelName = () => String(cfg.twitchChannel || (twitchTokens() || {}).login || "").toLowerCase().replace(/^#/, "").replace(/[^a-z0-9_]/g, "").slice(0, 25);
+const twitchChannelName = () => String(cfg.twitchChannel || cfg.gggTwitch || (twitchTokens() || {}).login || "").toLowerCase().replace(/^#/, "").replace(/[^a-z0-9_]/g, "").slice(0, 25);
 async function twitchForm(url, data) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(data).toString() });
   let j = null; try { j = await r.json(); } catch (e) { j = null; }
@@ -623,7 +624,7 @@ async function twitchConnect() {
   ws.onclose = () => { if (twitchWs !== ws) return; twitchWs = null; if (!cfg.twitchEnabled) return; twitchSend({ state: "connecting", message: "Reconnecting…" }); twitchTimer = setTimeout(twitchConnect, twitchBackoff); twitchBackoff = Math.min(60000, twitchBackoff * 2); };
   ws.onerror = () => { LOG.warn("twitch", "chat connection error"); };
 }
-ipcMain.handle("twitch:status", () => ({ ...twitchState, login: (twitchTokens() || {}).login || null, channel: twitchChannelName(), enabled: !!cfg.twitchEnabled, hasClient: !!twitchClient() }));
+ipcMain.handle("twitch:status", () => ({ ...twitchState, gggTwitch: cfg.gggTwitch || "", login: (twitchTokens() || {}).login || null, channel: twitchChannelName(), enabled: !!cfg.twitchEnabled, hasClient: !!twitchClient() }));
 ipcMain.on("twitch:signin", () => { twitchSignIn(); });
 ipcMain.on("twitch:cancel", () => { if (twitchFlow) twitchFlow.cancelled = true; twitchFlow = null; twitchSend({ state: twitchTokens() ? (cfg.twitchEnabled ? "connecting" : "off") : "signed-out" }); if (twitchTokens() && cfg.twitchEnabled) twitchConnect(); });
 ipcMain.on("twitch:signout", () => { twitchClose(); secretStore.set("twitch", null); cfg.twitchEnabled = false; saveCfg(); twitchSend({ state: "signed-out" }); });
@@ -872,7 +873,8 @@ let ggg = null;
 const acctArgs = (a = {}) => ({ account: a.account || cfg.accountName, session: secretStore.get("poesessid"), ...a });
 function acctStatus() {
   const t = ggg.tokens();
-  return { mode: ggg.mode(), signedIn: ggg.signedIn(), user: t && t.username, refreshExpires: t && t.refresh_expires, hasSession: !!secretStore.get("poesessid"), accountName: cfg.accountName, encrypted: canEncrypt() };
+  if (ggg.signedIn() && cfg.gggTwitch === undefined) gggProfile();   // signed in before this version: look once
+  return { mode: ggg.mode(), signedIn: ggg.signedIn(), user: t && t.username, twitch: cfg.gggTwitch || "", refreshExpires: t && t.refresh_expires, hasSession: !!secretStore.get("poesessid"), accountName: cfg.accountName, encrypted: canEncrypt() };
 }
 
 /* ---------------- notifications ---------------- */
@@ -927,7 +929,8 @@ function startDiscord() {
 }
 
 /* ---------------- local loot filter files ---------------- */
-const filterDir = () => path.join(app.getPath("documents"), "My Games", "Path of Exile");
+// the game's own filter folder: Path of Exile 2 keeps its filters in a folder of its own
+const filterDir = (g) => path.join(app.getPath("documents"), "My Games", pbGame(g || cfg.game) === "poe2" ? "Path of Exile 2" : "Path of Exile");
 // PoE 2 reads loot filters from its own folder; the app only opens it in Explorer for you
 ipcMain.handle("filters:open2", async () => { const d = path.join(app.getPath("documents"), "My Games", "Path of Exile 2"); if (!fs.existsSync(d)) return { ok: false, dir: d }; const err = await shell.openPath(d); return { ok: !err, dir: d }; });
 function listFilters() {
@@ -938,10 +941,11 @@ const { safeFilterName } = require("./lib/files");
 
 /* ---------------- currency exchange history cache ---------------- */
 const cxDir = () => path.join(app.getPath("userData"), "cx-cache");
-async function cxHour(id) {
-  const f = path.join(cxDir(), `${id || "first"}.json`);
+async function cxHour(id, realm) {
+  realm = realm === "poe2" ? "poe2" : "";
+  const f = path.join(cxDir(), `${realm ? realm + "-" : ""}${id || "first"}.json`);
   try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { /* not cached */ }
-  const data = await ggg.currencyHour(id);
+  const data = await ggg.currencyHour(id, realm);
   // only cache complete hours
   if (id && data && data.next_change_id && data.next_change_id !== id) { try { fs.mkdirSync(cxDir(), { recursive: true }); fs.writeFileSync(f, JSON.stringify(data)); } catch (e) { /* ignore */ } }
   return data;
@@ -1472,8 +1476,12 @@ ipcMain.on("clip:clear", () => { clipHistory.length = 0; sendMain("clip:history"
 const wrap = (fn) => async (e, a) => { try { return { ok: true, data: await fn(a || {}) } } catch (err) { return { ok: false, error: err.message || String(err) }; } };
 ipcMain.handle("acct:status", () => acctStatus());
 ipcMain.handle("acct:setSession", (e, sess) => { const v = String(sess || "").trim().replace(/^POESESSID=/i, ""); secretStore.set("poesessid", v || null); return acctStatus(); });
-ipcMain.handle("acct:login", wrap(async () => { await ggg.login({ clientId: cfg.oauthClientId, redirectUri: cfg.oauthRedirect }); return acctStatus(); }));
-ipcMain.handle("acct:logout", () => { ggg.logout(); return acctStatus(); });
+ipcMain.handle("acct:login", wrap(async () => { await ggg.login({ clientId: cfg.oauthClientId, redirectUri: cfg.oauthRedirect }); await gggProfile(); return acctStatus(); }));
+// the Twitch account linked to the GGG account becomes the default chat for Twitch commands (a public name, not a secret)
+async function gggProfile() {
+  try { const p = await ggg.profile(); const tw = p && p.twitch && p.twitch.name ? String(p.twitch.name).toLowerCase() : ""; if (cfg.gggTwitch !== tw) { cfg.gggTwitch = tw; saveCfg(); } } catch (e) { /* the profile is optional */ }
+}
+ipcMain.handle("acct:logout", () => { ggg.logout(); cfg.gggTwitch = ""; saveCfg(); return acctStatus(); });
 ipcMain.handle("acct:chars", wrap((a) => ggg.characters(acctArgs(a))));
 ipcMain.handle("acct:char", wrap((a) => ggg.character(acctArgs(a))));
 ipcMain.handle("acct:stashList", wrap((a) => ggg.stashList(acctArgs(a))));
@@ -1481,7 +1489,7 @@ ipcMain.handle("acct:stashTab", wrap((a) => ggg.stashTab(acctArgs(a))));
 ipcMain.handle("acct:leagueAccount", wrap((a) => ggg.leagueAccount(a.league)));
 ipcMain.handle("acct:filters", wrap(() => ggg.filters()));
 ipcMain.handle("acct:saveFilter", wrap((a) => ggg.saveFilter(a)));
-ipcMain.handle("cx:hour", wrap((a) => cxHour(a.id)));
+ipcMain.handle("cx:hour", wrap((a) => cxHour(a.id, a.realm)));
 ipcMain.handle("filter:list", () => ({ dir: filterDir(), files: listFilters() }));
 ipcMain.handle("filter:read", wrap((a) => {
   const name = safeFilterName(a.name);
@@ -1808,6 +1816,14 @@ async function runSmoke() {
         showTab('trees');await new Promise(r=>setTimeout(r,2500));const cv=document.getElementById('ascCanvas');
         return {gem:/th GEM/.test(gt)&&/tdesc|tm/.test(gt),gems:Object.keys(GEMTIPS.poe1).length,dmg:dmgOk,asc:!!cv&&cv.width>0,ascN:window.ASCTREE?Object.keys(ASCTREE.asc).length:0}})()`);
       return { ok: r.gem && r.dmg && r.asc && r.ascN > 15, info: `gem tooltip ${r.gem} (${r.gems} gems) · damage card ${r.dmg} · ascendancy tree ${r.asc} (${r.ascN} ascendancies)` };
+    });
+    await run("GGG's currency exchange: an hour of PoE 1 and PoE 2 markets (public, no sign-in)", async () => {
+      const id = (Math.floor(Date.now() / 3600e3) - 3) * 3600;
+      const p1 = await ggg.currencyHour(id), p2 = await ggg.currencyHour(id, "poe2");
+      const n1 = (p1.markets || []).length, n2 = (p2.markets || []).length;
+      const lg2 = [...new Set((p2.markets || []).map((m) => m.league))].slice(0, 4).join(", ");
+      const ex2 = (p2.markets || []).filter((m) => (m.market_pair || String(m.market_id || "").split("|")).includes("exalted")).length;
+      return { ok: n1 > 0 && n2 > 0, info: `PoE 1 ${n1} markets · PoE 2 ${n2} markets (${ex2} against exalted) in ${lg2 || "no leagues"}` };
     });
     await run("away alerts: trade whispers go to your own address only when they should", async () => {
       const keep = { url: secretStore.get("pushUrl"), mode: cfg.pushMode, kinds: cfg.pushKinds, min: cfg.pushAwayMin }, realFetch = globalThis.fetch, sent = [];

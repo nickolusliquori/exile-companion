@@ -974,6 +974,32 @@ try {
   ok("1.54: gem and passive tooltips, ascendancy trees, jewel radii, damage breakdown, weapon sets, node power");
 } catch (e) { fail("1.54 visuals: " + e.message); }
 
+// 1.55: PoE 2 on GGG's currency exchange and filter upload; the Twitch channel linked to the GGG account
+pending.push((async () => { try {
+  const { GGG } = require("../lib/ggg");
+  const calls = [], hdr = { get: () => null };
+  const fetchImpl = async (url, o = {}) => { calls.push({ url, body: o.body ? JSON.parse(o.body) : null }); return { ok: true, status: 200, headers: hdr, json: async () => (/profile/.test(url) ? { name: "x#1", twitch: { name: "SomeStreamer" } } : /item-filter/.test(url) ? { filter: { id: "f1" } } : { next_change_id: 1, markets: [] }) }; };
+  const st = { oauth: { access_token: "t", expires: Date.now() + 3600e3 } };
+  const g = new GGG({ store: { get: (k) => st[k], set: (k, v) => { st[k] = v; } }, userAgent: () => "test", openExternal: () => {}, fetchImpl });
+  await g.currencyHour(1700000000, "poe2"); await g.currencyHour(1700000000); await g.currencyHour(null, "poe2");
+  assert.deepStrictEqual(calls.map((c) => c.url), ["https://web.poecdn.com/api/currency-exchange/poe2/1700000000", "https://web.poecdn.com/api/currency-exchange/1700000000", "https://web.poecdn.com/api/currency-exchange/poe2"], "currency exchange realm goes before the hour");
+  await g.saveFilter({ name: "Exile Companion", text: "Show", realm: "poe2" }); await g.saveFilter({ id: "f1", name: "Exile Companion", text: "Show" });
+  const fb = calls.filter((c) => /item-filter/.test(c.url));
+  assert(fb[0].body.realm === "poe2" && fb[1].body.realm === "pc" && /item-filter\/f1\?validate=true$/.test(fb[1].url), "filters upload to the game they're for");
+  assert((await g.profile()).twitch.name === "SomeStreamer", "profile read");
+  const mj = fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8");
+  assert(/cfg\.twitchChannel \|\| cfg\.gggTwitch \|\|/.test(mj) && /"Path of Exile 2" : "Path of Exile"/.test(mj) && /cxHour\(a\.id, a\.realm\)/.test(mj), "main wiring");
+  // prices against exalted orbs in PoE 2, chaos in PoE 1
+  const d6 = fs.readFileSync(path.join(appDir, "js", "06-desktop.js"), "utf8");
+  const cs = new Function(d6.match(/const CX_BASES=[^\n]*\n/)[0] + d6.match(/function cxSeries\([\s\S]*?\n\}/)[0] + "; return {cxSeries, CX_BASES};")();
+  const hours = [1, 2].map((h) => ({ id: h * 3600, markets: [{ league: "Dawn", market_pair: ["exalted", "divine"], volume_traded: { exalted: 400 * h, divine: 1 } }, { league: "Dawn", market_pair: ["chaos", "exalted"], volume_traded: { exalted: 10, chaos: 20 } }, { league: "Other", market_pair: ["exalted", "regal"], volume_traded: { exalted: 9, regal: 9 } }] }));
+  const o2 = cs.cxSeries(hours, "Dawn", cs.CX_BASES.poe2);
+  assert(o2.base === "exalted" && o2.rows[0].k === "divine" && o2.rows[0].pts[1].v === 800 && Math.abs(o2.rows.find((r) => r.k === "chaos").pts[0].v - 0.5) < 1e-9 && !o2.rows.some((r) => r.k === "regal"), "PoE 2 prices in exalted: " + JSON.stringify(o2.rows.map((r) => r.k)));
+  assert(cs.cxSeries(hours, "Dawn", cs.CX_BASES.poe1).rows[0].k === "exalted", "PoE 1 prices in chaos");
+  assert(/const gems=p2\?\[\]/.test(d6) && /if\(!p2\) L\.push\("# Campaign helpers/.test(d6), "PoE 2 filter rules skip gems and links");
+  ok("1.55: PoE 2 currency exchange (in exalted) and filter upload; GGG-linked Twitch channel");
+} catch (e) { fail("1.55 API: " + e.message); } })());
+
 // immersive overlays: game window detection (Windows answers only about windows; nothing from the game)
 try {
   const { createGameWatch, isGameWindow } = require("../lib/gamewin");

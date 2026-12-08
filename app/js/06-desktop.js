@@ -590,38 +590,52 @@ function renderStashFinds(){
     ${f.sell.length?`<ul class="clean small">${f.sell.map(x=>`<li class="row" style="justify-content:space-between"><span><b class="t-rare">${esc(x.s.it.name)}</b> <span class="muted">${esc(x.s.it.base)} · "${esc(x.s.tab)}"${pos(x.s)}</span></span><span class="pill gold">${x.good} strong mods</span></li>`).join("")}</ul><p class="small muted" style="margin:0">Hover them in game and press Ctrl+C for a live price.</p>`:'<p class="small muted" style="margin:0">No standout rares found.</p>'}`;
 }
 /* ---------- currency trends (GGG currency exchange history) ---------- */
+// PoE 1 prices against chaos; PoE 2 trades mostly in exalted orbs, so its prices are in exalted (else divine, else chaos)
+const CX_BASES={poe1:["chaos"],poe2:["exalted","divine","chaos"]},CX_UNIT={chaos:"c",exalted:"ex",divine:"div"};
+function cxSeries(hours,lg,bases){
+  for(const base of bases){
+    const series={};
+    hours.forEach(({id,markets})=>(markets||[]).forEach(m=>{
+      if(lg&&m.league&&m.league!==lg) return;
+      const pair=m.market_pair||String(m.market_id||"").split("|");
+      if(!pair.includes(base)) return;
+      const other=pair.find(x=>x!==base);const v=m.volume_traded||{};
+      if(!other||!v[base]||!v[other]) return;
+      (series[other]=series[other]||[]).push({t:id*1000,v:v[base]/v[other],vol:v[base]});
+    }));
+    const rows=Object.entries(series).map(([k,pts])=>({k,pts:pts.sort((a,b)=>a.t-b.t),vol:pts.reduce((a,p)=>a+p.vol,0)})).sort((a,b)=>b.vol-a.vol).slice(0,12);
+    if(rows.length) return {base,rows};
+  }
+  return {base:bases[0],rows:[]};
+}
 async function loadCurrencyTrends(){
   if(ACCT.cxBusy) return;ACCT.cxBusy=true;
-  const lg=S.league||(LIVE.cfg&&LIVE.cfg.league);
+  const g=isP2()?"poe2":"poe1",lg=S.league||(LIVE.cfg&&LIVE.cfg.league);
   const nowH=Math.floor(Date.now()/3600e3);
-  const series={};
+  const hours=[];
   try{
     for(let h=24;h>=1;h--){
       const id=(nowH-h)*3600;ACCT.cxMsg=`Loading hour ${25-h} of 24…`;renderCurrencyTrends();
-      const r=await DESK.currencyHour(id);
+      const r=await DESK.currencyHour(id,g==="poe2"?"poe2":null);
       if(!r.ok){ACCT.cxMsg=r.error;break}
-      ((r.data&&r.data.markets)||[]).forEach(m=>{
-        if(lg&&m.league&&m.league!==lg) return;
-        const pair=m.market_pair||String(m.market_id||"").split("|");
-        if(!pair.includes("chaos")) return;
-        const other=pair.find(x=>x!=="chaos");const v=m.volume_traded||{};
-        if(!other||!v.chaos||!v[other]) return;
-        (series[other]=series[other]||[]).push({t:id*1000,v:v.chaos/v[other],vol:v.chaos});
-      });
+      hours.push({id,markets:r.data&&r.data.markets});
     }
-    ACCT.cx=Object.entries(series).map(([k,pts])=>({k,pts,vol:pts.reduce((a,p)=>a+p.vol,0)})).sort((a,b)=>b.vol-a.vol).slice(0,12);
-    if(ACCT.cx.length) ACCT.cxMsg=null; else if(!ACCT.cxMsg) ACCT.cxMsg="No chaos markets found for your league in the last 24 hours.";
+    const out=cxSeries(hours,lg,CX_BASES[g]);
+    ACCT.cx=out.rows;ACCT.cxBase=out.base;ACCT.cxGame=g;
+    if(ACCT.cx.length) ACCT.cxMsg=null; else if(!ACCT.cxMsg) ACCT.cxMsg=`No currency markets found for ${lg||"your league"} in the last 24 hours.`;
   }finally{ACCT.cxBusy=false;renderCurrencyTrends()}
 }
 function spark(pts){if(pts.length<2)return"";const ys=pts.map(p=>p.v),a=Math.min(...ys),b=Math.max(...ys);const X=i=>i/(pts.length-1)*80,Y=v=>18-(v-a)/(b-a||1)*16;return `<svg viewBox="0 0 80 20" width="80" height="20" aria-hidden="true"><polyline points="${pts.map((p,i)=>X(i).toFixed(1)+","+Y(p.v).toFixed(1)).join(" ")}" fill="none" stroke="var(--gold)" stroke-width="1.5"/><circle cx="80" cy="${Y(ys[ys.length-1])}" r="2" fill="var(--gold)"/></svg>`}
 function renderCurrencyTrends(){
   const el=$("acctCx");if(!el) return;
+  const g=isP2()?"poe2":"poe1";if(ACCT.cxGame&&ACCT.cxGame!==g&&!ACCT.cxBusy){ACCT.cx=null;ACCT.cxMsg=null;ACCT.cxGame=null}
+  const base=ACCT.cxBase&&ACCT.cxGame===g?ACCT.cxBase:CX_BASES[g][0],unit=CX_UNIT[base]||base;
   const pretty=k=>k.replace(/[-_]/g," ").replace(/\b\w/g,c=>c.toUpperCase());
   el.innerHTML=`<h2>Currency trends</h2>
-    <p class="small" style="margin:0">Hourly trade data from GGG's currency exchange for your league: what each currency has been worth in chaos over the last 24 hours.</p>
+    <p class="small" style="margin:0">Hourly trade data from GGG's currency exchange for your league: what each currency has been worth in ${{chaos:"chaos",exalted:"exalted orbs",divine:"divine orbs"}[base]||base} over the last 24 hours${g==="poe2"?" (Path of Exile 2)":""}.</p>
     <div class="row"><button class="btn" id="cxLoad"${ACCT.cxBusy?" disabled":""}>${ACCT.cx?"Refresh":"Load last 24 hours"}</button></div>
     ${ACCT.cxMsg?`<p class="small muted" style="margin:0">${esc(ACCT.cxMsg)}</p>`:""}
-    ${ACCT.cx&&ACCT.cx.length?`<div class="tw"><table><thead><tr><th>Currency</th><th>Now</th><th>24h</th><th>Trend</th><th>Hint</th></tr></thead><tbody>${ACCT.cx.map(c=>{const a=c.pts[0].v,b=c.pts[c.pts.length-1].v,ch=(b-a)/a*100;return `<tr><td>${esc(pretty(c.k))}</td><td class="num">${b>=10?fmt(b):b.toFixed(2)}c</td><td class="num delta ${ch>=0?"pos":"neg"}">${ch>=0?"+":""}${ch.toFixed(1)}%</td><td>${spark(c.pts)}</td><td class="small muted">${ch>5?"Rising: hold if you can":ch<-5?"Falling: sell sooner":"Steady"}</td></tr>`}).join("")}</tbody></table></div>`:""}
+    ${ACCT.cx&&ACCT.cx.length?`<div class="tw"><table><thead><tr><th>Currency</th><th>Now</th><th>24h</th><th>Trend</th><th>Hint</th></tr></thead><tbody>${ACCT.cx.map(c=>{const a=c.pts[0].v,b=c.pts[c.pts.length-1].v,ch=(b-a)/a*100;return `<tr><td>${esc(pretty(c.k))}</td><td class="num">${b>=10?fmt(b):b.toFixed(2)}${unit}</td><td class="num delta ${ch>=0?"pos":"neg"}">${ch>=0?"+":""}${ch.toFixed(1)}%</td><td>${spark(c.pts)}</td><td class="small muted">${ch>5?"Rising: hold if you can":ch<-5?"Falling: sell sooner":"Steady"}</td></tr>`}).join("")}</tbody></table></div>`:""}
     <p class="note" style="margin:0">Hints only look at the last 24 hours and aren't financial advice, even in Wraeclast.</p>`;
   $("cxLoad").onclick=loadCurrencyTrends;
 }
@@ -659,21 +673,24 @@ function filterRules(){
   const goal=slotItemsOf(G);
   const rareBases=[...new Set(goal.filter(x=>x.item.rarity!=="UNIQUE"&&!/Flask|jewel/i.test(x.slot)).map(x=>x.item.base).filter(Boolean))];
   const uniqueBases=[...new Set(goal.filter(x=>x.item.rarity==="UNIQUE").map(x=>x.item.base).filter(Boolean))];
+  const p2=typeof isP2==="function"&&isP2();
   const have=C&&C!==G?new Set(currentSkills(C).flatMap(s=>s.gems.map(g=>gemNorm(g.name)))):new Set();
-  const gems=[...new Set(buildGemList(G).filter(g=>!have.has(gemNorm(g.name))).map(g=>{const i=gemInfo(g.name);return i&&i.i!=null?GEMDB[i.i][0]:null}).filter(Boolean))];
+  // PoE 2 gems drop uncut and links don't exist, so its filter keeps to the bases
+  const gems=p2?[]:[...new Set(buildGemList(G).filter(g=>!have.has(gemNorm(g.name))).map(g=>{const i=gemInfo(g.name);return i&&i.i!=null?GEMDB[i.i][0]:null}).filter(Boolean))];
   const L=[`# ===== Exile Companion: rules for ${G.ascend||G.className} (${T?T.main:mainSkillName(G)}) =====`,`# Generated ${new Date().toLocaleString()}. These come first so they win over the filter below.`,""];
   if(rareBases.length) L.push("# Goal build bases (rare, high item level)","Show",'\tRarity Rare',`\tBaseType == ${rareBases.map(q).join(" ")}`,"\tItemLevel >= 75","\tSetFontSize 45","\tSetBorderColor 201 164 92 255","\tSetBackgroundColor 40 30 15 240","\tPlayAlertSound 2 250","\tMinimapIcon 1 Yellow Star","\tPlayEffect Yellow","");
   if(rareBases.length) L.push("# Same bases for crafting (normal, item level 84+)","Show","\tRarity Normal",`\tBaseType == ${rareBases.map(q).join(" ")}`,"\tItemLevel >= 84","\tSetFontSize 40","\tSetBorderColor 201 164 92 200","\tMinimapIcon 2 Yellow Diamond","");
   if(uniqueBases.length) L.push("# Bases of the build's uniques","Show","\tRarity Unique",`\tBaseType == ${uniqueBases.map(q).join(" ")}`,"\tSetFontSize 45","\tSetBorderColor 175 96 37 255","\tSetBackgroundColor 50 25 10 240","\tPlayAlertSound 3 300","\tMinimapIcon 0 Orange Star","\tPlayEffect Orange","");
   if(gems.length) L.push("# Gems your character still needs","Show",'\tClass == "Skill Gems" "Support Gems"',`\tBaseType == ${gems.map(q).join(" ")}`,"\tSetFontSize 42","\tSetBorderColor 27 162 155 255","\tPlayAlertSound 6 200","\tMinimapIcon 1 Cyan Triangle","");
-  L.push("# Campaign helpers: 4-links while levelling","Show","\tLinkedSockets >= 4","\tAreaLevel < 68","\tSetBorderColor 255 255 255 255","\tSetFontSize 40","",`# ===== end of Exile Companion rules =====`,"");
+  if(!p2) L.push("# Campaign helpers: 4-links while levelling","Show","\tLinkedSockets >= 4","\tAreaLevel < 68","\tSetBorderColor 255 255 255 255","\tSetFontSize 40","");
+  L.push(`# ===== end of Exile Companion rules =====`,"");
   return L.join("\n");
 }
 function renderFilterBuilder(){
   const el=$("shopFilter");if(!el) return;
   const rules=filterRules();
   el.innerHTML=`<h2>Loot filter for your build</h2>
-    <p class="small" style="margin:0">Rules that make your goal build's bases, the uniques' bases and the gems you still need stand out with a border, sound and minimap icon. ${DESK?"Pick your usual filter and the app writes a combined copy into the game's filter folder.":"Copy them to the very top of your .filter file."}</p>
+    <p class="small" style="margin:0">Rules that make your goal build's bases${isP2()?" and":","} the uniques' bases${isP2()?"":" and the gems you still need"} stand out with a border, sound and minimap icon. ${DESK?"Pick your usual filter and the app writes a combined copy into the game's filter folder.":"Copy them to the very top of your .filter file."}</p>
     ${DESK?`<div class="row"><label class="f" for="flBase" style="flex:1">Your current filter<select id="flBase"><option value="">Loading…</option></select></label></div>
       <div class="row"><button class="btn primary" id="flWrite">Write ExileCompanion.filter</button>${ACCT.status&&ACCT.status.signedIn?'<button class="btn" id="flUpload">Upload to my GGG account (private)</button>':""}</div>
       <p class="small muted" id="flMsg" style="margin:0">In game: Options → Game → Item Filter → choose <b>ExileCompanion</b>. Write it again whenever your build changes.</p>`:""}
@@ -691,9 +708,10 @@ function renderFilterBuilder(){
   const up=$("flUpload");if(up)up.onclick=async()=>{
     const base=$("flBase").value;let text=rules;
     if(base){const r=await DESK.readFilter(base);if(r.ok)text=rules+"\n"+r.data}
-    const list=await DESK.remoteFilters();const ex=list.ok?list.data.find(f=>f.filter_name==="Exile Companion"):null;
-    const r=await DESK.saveRemoteFilter({id:ex&&ex.id,name:"Exile Companion",text});
-    $("flMsg").textContent=r.ok?`Uploaded to your account${r.data&&r.data.validation&&r.data.validation.valid===false?" (GGG says it has errors: check it in game)":""}. Pick "Exile Companion" in game.`:r.error;
+    const realm=isP2()?"poe2":"pc";
+    const list=await DESK.remoteFilters();const ex=list.ok?list.data.find(f=>f.filter_name==="Exile Companion"&&(f.realm||"pc")===realm):null;
+    const r=await DESK.saveRemoteFilter({id:ex&&ex.id,name:"Exile Companion",text,realm});
+    $("flMsg").textContent=r.ok?`Uploaded to your account for ${realm==="poe2"?"Path of Exile 2":"Path of Exile"}${r.data&&r.data.validation&&r.data.validation.valid===false?" (GGG says it has errors: check it in game)":""}. Pick "Exile Companion" in game.`:r.error;
   };
 }
 
