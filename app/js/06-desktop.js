@@ -837,7 +837,7 @@ function stashGridHtml(t){
   items.forEach(it=>{if(x>=it.x&&x<it.x+(it.w||1)&&y>=it.y&&y<it.y+(it.h||1))target=it});
   const box=(it,on)=>`<span class="sgi${on?" on":""}" style="left:${it.x*cell}%;top:${it.y*cell}%;width:${(it.w||1)*cell}%;height:${(it.h||1)*cell}%">${it.icon&&POECDN.test(it.icon)?`<img src="${esc(it.icon)}" alt="" loading="lazy">`:""}</span>`;
   const can=!!(tabByName(t.tab)&&DESK&&DESK.stashTab);
-  return `<div class="sgw"><div class="sgrid" style="--n:${n}" role="img" aria-label="Stash tab ${esc(t.tab)}: left ${t.left}, top ${t.top}">${items.map(it=>box(it,it===target)).join("")}${target?"":box({x,y,w:1,h:1},true)}</div>
+  return `<div class="sgw"><div class="stgrid" style="--n:${n}" role="img" aria-label="Stash tab ${esc(t.tab)}: left ${t.left}, top ${t.top}">${items.map(it=>box(it,it===target)).join("")}${target?"":box({x,y,w:1,h:1},true)}</div>
     <div class="small muted">${target?`<b>${esc(stripTags(target.name)||stripTags(target.typeLine))}</b> in "${esc(t.tab)}"`:`"${esc(t.tab)}", left ${t.left}, top ${t.top}`}${v&&v.busy?" · reading the tab…":v&&v.err?` · ${esc(v.err)}`:!v&&can?` · <button class="btn ghost small" data-tsv="${esc(t.tab)}">Show the tab's items</button>`:""}</div></div>`;
 }
 function tradeLi(t,i,list){return `<li class="sg"><div class="row" style="justify-content:space-between"><b>${esc(t.name)}</b>${t.joined?'<span class="pill good">in your area</span>':`<span class="muted">${new Date(t.t).toLocaleTimeString()}</span>`}</div>
