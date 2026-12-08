@@ -2,6 +2,14 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.53.1] - 2026-12-07
+
+### Changed
+- **Sockets look like the game's.** Each socket is now a carved bronze rim around a matte coloured stone, with thin bronze links, and they're smaller. They're see-through over the item until you point at it (or select it), so the item art shows through.
+
+### Fixed
+- Flask pictures showed three frames side by side; they now show one flask.
+
 ## [1.53.0] - 2026-12-07
 
 ### Added
