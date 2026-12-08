@@ -17,7 +17,8 @@ jobs:
           const { chromium } = require(process.env.NPM_ROOT + "/playwright");
           (async () => {
             const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
-            const shot = async (name) => { const buf = await p.screenshot({ type: "jpeg", quality: 60 }); console.log("IMG " + name + " " + buf.toString("base64")); };
+            const shot = async (name) => { const s64 = (await p.screenshot({ type: "jpeg", quality: 55 })).toString("base64"); for (let i = 0; i * 3000 < s64.length; i++) console.log("IMG " + name + " " + i + " " + s64.slice(i * 3000, (i + 1) * 3000)); console.log("IMGEND " + name); };
+            console.log("START");
             for (const u of ["https://app.solvedexile.com/poe1", "https://app.solvedexile.com/poe2"]) {
               try { await p.goto(u, { waitUntil: "networkidle", timeout: 30000 }); } catch (e) {}
               await p.waitForTimeout(3000);
@@ -33,4 +34,4 @@ jobs:
             await b.close();
           })();
           JS
-          NPM_ROOT=$(npm root -g) node s.js
+          NPM_ROOT=$(npm root -g) node s.js 2>&1 | tee out.txt; echo "lines $(wc -l < out.txt)"
