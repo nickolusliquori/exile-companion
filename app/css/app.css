@@ -539,3 +539,4 @@ ol.hist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 ol.hist li{display:grid;gap:2px;padding:8px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.02)}
 ol.hist li:first-child{border-color:var(--gold-dim)}
 ol.hist .good{color:var(--good)}ol.hist .bad{color:var(--bad)}
+#buildchip .bchip span.cport{display:inline-block}
