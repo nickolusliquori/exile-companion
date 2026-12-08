@@ -12,6 +12,9 @@ What changed in each release, newest first. Installed copies update themselves; 
 ### Changed
 - **Character pages laid out like a build planner.** Build, Trees and Progress now keep your stats in a column on the left (DPS, life, ES, mana, attributes in the game's colours, defences, max hit, resistances, with the goal/current switch) and details on the right, using more of a wide screen. The example-build note is one slim line.
 
+### Fixed
+- **PoE 2 between leagues.** With the last PoE 2 league over and Forbidden Rites not yet started, GGG lists only Standard and Hardcore, and the app was left with no PoE 2 league. It now uses Standard (Hardcore for hardcore players) until the next league starts, and switches to the new league on launch day.
+
 ## [1.50.1] - 2026-12-06
 
 ### Changed

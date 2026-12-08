@@ -569,6 +569,13 @@ try {
   const L = (ids) => ids.map((id) => ({ id, realm: "pc" }));
   assert.strictEqual(pickLeague(L(["Umbra", "Hardcore Umbra", "Standard", "Hardcore"]), {}).league, "Umbra", "first run picks the softcore challenge league");
   assert.strictEqual(pickLeague(L(["Ashes", "Hardcore Ashes", "Standard"]), { current: "Umbra", lastChallenge: "Umbra" }).league, "Ashes", "an ended league moves to the new one");
+  // between leagues (GGG lists only Standard and Hardcore): park on Standard, then take up the next league when it launches
+  const gap = pickLeague(L(["Standard", "Hardcore"]), { current: "Runes of Aldur", lastChallenge: "Runes of Aldur" });
+  assert(gap.league === "Standard" && gap.fellBack, "an ended league with nothing new parks on Standard");
+  assert.strictEqual(pickLeague(L(["Standard", "Hardcore"]), { current: "HC Runes of Aldur", lastChallenge: "Runes of Aldur" }).league, "Hardcore", "hardcore players park on Hardcore");
+  assert.strictEqual(pickLeague(L(["Standard", "Hardcore"]), {}).league, "Standard", "first run between leagues uses Standard");
+  assert.strictEqual(pickLeague(L(["Forbidden Rites", "Hardcore Forbidden Rites", "Standard", "Hardcore"]), { current: "Standard", lastChallenge: "Runes of Aldur", fellBack: true }).league, "Forbidden Rites", "the next league is taken up after parking");
+  assert.strictEqual(pickLeague(L(["Forbidden Rites", "Standard"]), { current: "Standard", lastChallenge: "Runes of Aldur", fellBack: false }).league, "Standard", "someone who chose Standard stays there");
   assert.strictEqual(pickLeague(L(["Ashes", "Umbra", "Standard"]), { current: "Umbra", lastChallenge: "Umbra" }).reason, "launched", "a new launch is followed");
   assert.strictEqual(pickLeague(L(["Ashes", "Standard"]), { current: "Standard", lastChallenge: "Umbra" }).league, "Standard", "a deliberate Standard choice is kept");
   assert.strictEqual(pickLeague(L(["Ashes", "Standard"]), { current: "Umbra", lastChallenge: "Umbra", pinned: true }).league, "Umbra", "a pinned league is kept");

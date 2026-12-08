@@ -753,7 +753,7 @@ const GAMES = ["poe1", "poe2"];
 const logKey = (g) => (g === "poe2" ? "logPath2" : "logPath");
 const activeLog = () => cfg[logKey(cfg.game)] || null;
 const gameName = (g) => (g === "poe2" ? "Path of Exile 2" : "Path of Exile");
-const LEAGUE_KEYS = ["league", "lastChallenge", "leaguePinned"];
+const LEAGUE_KEYS = ["league", "lastChallenge", "leaguePinned", "leagueFellBack"];
 function setGame(g, why) {
   g = g === "poe2" ? "poe2" : "poe1";
   if (g === cfg.game) return false;
@@ -1080,11 +1080,13 @@ async function detectLeague() {
     const r = await http({ url: `https://www.pathofexile.com/api/${p2 ? "trade2" : "trade"}/data/leagues`, cacheMs: 3600e3 });
     if (game !== cfg.game) return cfg.league; // switched while waiting
     const list = ((r.data && r.data.result) || []).map((l) => ({ id: l.id, realm: l.realm }));
-    const d = pickLeague(list, { current: cfg.league, lastChallenge: cfg.lastChallenge, pinned: !!cfg.leaguePinned, realm: p2 ? "poe2" : "pc" });
+    const d = pickLeague(list, { current: cfg.league, lastChallenge: cfg.lastChallenge, pinned: !!cfg.leaguePinned, fellBack: !!cfg.leagueFellBack, realm: p2 ? "poe2" : "pc" });
     if (d.challenge && d.challenge !== cfg.lastChallenge) { cfg.lastChallenge = d.challenge; saveCfg(); }
+    if (!!d.fellBack !== !!cfg.leagueFellBack) { cfg.leagueFellBack = !!d.fellBack; saveCfg(); }
     if (d.league && d.league !== cfg.league) {
       const from = cfg.league; cfg.league = d.league; saveCfg();
-      if (from) { sendMain("league:new", { from, to: d.league, reason: d.reason }); notify({ kind: "milestones", title: "New league: " + d.league, body: "Price checks and prices now use " + d.league + ". Open the app for a quick new-league checklist." }); }
+      if (from && d.fellBack) { sendMain("league", d.league); notify({ kind: "milestones", title: from + " has ended", body: "Price checks use " + d.league + " until the next league starts; the app switches to it on launch day." }); }
+      else if (from) { sendMain("league:new", { from, to: d.league, reason: d.reason }); notify({ kind: "milestones", title: "New league: " + d.league, body: "Price checks and prices now use " + d.league + ". Open the app for a quick new-league checklist." }); }
     }
   } catch (e) { /* offline: keep what we have */ }
   return cfg.league;
@@ -1096,6 +1098,7 @@ ipcMain.handle("cfg:get", () => ({ ...cfg, version: VERSION }));
 ipcMain.handle("cfg:set", (e, patch) => {
   if (patch && "game" in patch) { patch = { ...patch }; const g = patch.game; delete patch.game; if (g !== cfg.game) setGame(g, "chosen"); }
   const before = { ...cfg };
+  if (patch && "league" in patch && patch.league !== cfg.league) patch = { ...patch, leagueFellBack: false }; // the user chose it
   cfg = { ...cfg, ...patch }; saveCfg();
   if (["priceHotkey", "infoHotkey", "overlayHotkey", "interactHotkey", "copyHotkey", "wikiHotkey", "pageHotkey", "widgetHotkey", "cheatHotkey", "pinHotkey", "mediaHotkey", "mediaPlayHotkey", "mediaClickHotkey", "stashHotkey"].some((k) => before[k] !== cfg[k])) registerHotkeys();
   if (mediaWin && before.mediaOpacity !== cfg.mediaOpacity) mediaWin.setOpacity(Math.min(1, Math.max(0.3, +cfg.mediaOpacity || 1)));
