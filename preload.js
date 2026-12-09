@@ -90,6 +90,8 @@ contextBridge.exposeInMainWorld("exileDesktop", {
   currencyHour: (id, realm) => ipcRenderer.invoke("cx:hour", { id, realm }),
   // local loot filters
   listFilters: () => ipcRenderer.invoke("filter:list"),
+  neverSink: (level) => ipcRenderer.invoke("filter:neversink", { level }),
+  news: (game) => ipcRenderer.invoke("news:get", { game }),
   readFilter: (name) => ipcRenderer.invoke("filter:read", { name }),
   openFilterFolder: () => ipcRenderer.invoke("filter:openFolder"),
   browserGo: (url) => ipcRenderer.invoke("browser:go", url),

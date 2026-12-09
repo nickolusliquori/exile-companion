@@ -1003,7 +1003,8 @@ function autoBackup(json) {
 
 /* ---------------- HTTP for the price checker (trade site + poe.ninja) ---------------- */
 // poe.ninja isn't on this list on purpose: its prices come only from the hourly copy (poe.ninja asks desktop apps not to call it from players' PCs)
-const ALLOWED_HOSTS = ["www.pathofexile.com", "pathofexile.com", "www.poewiki.net", "poewiki.net", "pobb.in", "pastebin.com"];
+const ALLOWED_HOSTS = ["www.pathofexile.com", "pathofexile.com", "www.poewiki.net", "poewiki.net", "pobb.in", "pastebin.com",
+  "www.poeprices.info"];   // rare-item price estimates, used only when the trade site can't price an item
 const cache = new Map(); // url -> {t, data}
 const userAgent = () => `ExileCompanion/${VERSION} (+https://github.com/nickolusliquori/exile-companion; desktop companion for Path of Exile${cfg.contact ? "; contact: " + cfg.contact : ""})`;
 let tradeBlockedUntil = 0;
@@ -1508,6 +1509,43 @@ ipcMain.handle("filter:choose", wrap(async () => {
   if (fs.statSync(p).size > 20 * 1024 * 1024) throw new Error("That file is too big to be a loot filter.");
   return { name: path.basename(p), text: fs.readFileSync(p, "utf8"), dir: path.dirname(p) };
 }));
+// NeverSink's filters (MIT licence) straight from his GitHub: the stock file for the strictness you pick, saved under a
+// name with its version so nothing you already have is overwritten
+const NS_LEVELS = ["0-SOFT", "1-REGULAR", "2-SEMI-STRICT", "3-STRICT", "4-VERY-STRICT", "5-UBER-STRICT", "6-UBER-PLUS-STRICT"];
+async function neverSinkFilter(level) {
+  const lv = NS_LEVELS[Math.max(0, Math.min(6, +level || 0))], p2 = pbGame(cfg.game) === "poe2";
+  const repo = p2 ? "NeverSink-Filter-for-PoE2/main" : "NeverSink-Filter/master", file = `NeverSink's filter${p2 ? " 2" : ""} - ${lv}.filter`;
+  const url = `https://raw.githubusercontent.com/NeverSinkDev/${repo}/${encodeURIComponent(file)}`;
+  const res = await fetch(url, { headers: { "User-Agent": userAgent() } });
+  if (!res.ok) throw new Error(`GitHub answered ${res.status}. Try again later, or get the filter from filterblade.xyz.`);
+  const text = await res.text();
+  if (text.length < 20000 || !/NeverSink/.test(text.slice(0, 2000)) || !/^\s*(Show|Hide)\b/m.test(text)) throw new Error("That download doesn't look like NeverSink's filter, so it wasn't saved.");
+  const ver = ((text.slice(0, 2000).match(/VERSION:\s*([\w.]+)/) || [])[1] || "").replace(/[^\w.]/g, "");
+  const name = safeFilterName(`NeverSink's filter${p2 ? " 2" : ""} - ${lv}${ver ? " (" + ver + ")" : ""}.filter`);
+  fs.mkdirSync(filterDir(), { recursive: true });
+  const dest = path.join(filterDir(), name), same = fs.existsSync(dest) && fs.readFileSync(dest, "utf8") === text;
+  if (!same) fs.writeFileSync(dest, text, "utf8");
+  return { name, version: ver, dir: filterDir(), already: same, game: p2 ? "poe2" : "poe1" };
+}
+ipcMain.handle("filter:neversink", wrap((a) => neverSinkFilter(a && a.level)));
+
+// News and patch notes for both games from Steam's public news feed (GGG posts its announcements there), kept for 30 minutes
+const STEAM_APP = { poe1: 238960, poe2: 2694490 }, newsCache = {};
+async function steamNews(game) {
+  const g = game === "poe2" ? "poe2" : "poe1", hit = newsCache[g];
+  if (hit && Date.now() - hit.t < 30 * 60e3) return hit.items;
+  const url = `https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=${STEAM_APP[g]}&count=12&maxlength=260&feeds=steam_community_announcements&format=json`;
+  const res = await fetch(url, { headers: { "User-Agent": userAgent() } });
+  if (!res.ok) throw new Error(`Steam's news answered ${res.status}.`);
+  const j = await res.json();
+  const strip = (s) => String(s || "").replace(/\[\/?[^\]]*\]/g, " ").replace(/<[^>]*>/g, " ").replace(/\{STEAM_CLAN_IMAGE\}\S*/g, " ").replace(/\s+/g, " ").trim();
+  const items = ((j.appnews && j.appnews.newsitems) || []).map((n) => ({ title: strip(n.title).slice(0, 160), url: /^https:\/\//.test(n.url || "") ? n.url : "", date: (n.date || 0) * 1000, text: strip(n.contents).slice(0, 240),
+    patch: /patch|hotfix|notes|\b\d+\.\d+\.\d+[a-z]?\b/i.test(n.title || "") })).filter((n) => n.title && n.url).slice(0, 8);
+  newsCache[g] = { t: Date.now(), items };
+  return items;
+}
+ipcMain.handle("news:get", wrap((a) => steamNews(a && a.game)));
+
 ipcMain.handle("filter:write", wrap((a) => {
   const name = safeFilterName(a.name);
   if (!/^ExileCompanion/i.test(name) || !name.endsWith(".filter")) throw new Error("The app only writes filters named ExileCompanion….filter, so your own filters are never overwritten.");
@@ -1832,6 +1870,16 @@ async function runSmoke() {
     await run("easy to find: setup starts with the game, long pages get On this page chips", async () => {
       const r = await js(mainWin.webContents, `(async()=>{const st=wizSteps().map(x=>x[0]).join(',');showTab('maps');await new Promise(r=>setTimeout(r,3200));const n=document.querySelectorAll('#tab-maps nav.secnav.auto button').length;showTab('home');return {st,n}})()`);
       return { ok: /^game,goal/.test(r.st) && r.n >= 4, info: `wizard ${r.st} · ${r.n} chips on Maps` };
+    });
+    await run("public sources: GGG's news on Steam, NeverSink's filters, poeprices.info", async () => {
+      const n1 = await steamNews("poe1"), n2 = await steamNews("poe2");
+      const g0 = cfg.game, out = [];
+      for (const g of ["poe1", "poe2"]) { cfg.game = g; const f = await neverSinkFilter(2); out.push(`${f.game} ${f.name}`); }
+      cfg.game = g0;
+      const rare = "Item Class: Rings\r\nRarity: Rare\r\nDoom Loop\r\nRuby Ring\r\n--------\r\nRequirements:\r\nLevel: 52\r\n--------\r\nItem Level: 84\r\n--------\r\n+29% to Fire Resistance (implicit)\r\n--------\r\n+68 to maximum Life\r\n+41% to Cold Resistance\r\n+38% to Lightning Resistance\r\n";
+      let pp = "no answer";
+      try { const r = await httpDirect({ url: `https://www.poeprices.info/api?l=Standard&i=${encodeURIComponent(Buffer.from(rare).toString("base64"))}&s=exile-companion` }); const d = r.data; pp = d ? (d.error ? `error ${d.error} ${d.error_msg || ""}` : `${d.min}-${d.max} ${d.currency} (${Math.round(d.pred_confidence_score || 0)}%)`) : `HTTP ${r.status}`; } catch (e) { pp = e.message; }
+      return { ok: n1.length > 0 && n2.length > 0 && out.length === 2, info: `news ${n1.length}+${n2.length} (latest: ${(n2[0] || {}).title || "-"}) · filters ${out.join(" / ")} · poeprices ${pp}` };
     });
     await run("away alerts: trade whispers go to your own address only when they should", async () => {
       const keep = { url: secretStore.get("pushUrl"), mode: cfg.pushMode, kinds: cfg.pushKinds, min: cfg.pushAwayMin }, realFetch = globalThis.fetch, sent = [];

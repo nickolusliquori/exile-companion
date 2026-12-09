@@ -22,10 +22,10 @@ You import the **build guide you're following** (your goal) and **your character
 | **Your build** | A build-planner layout with GGG's item, gem and passive art, tooltips framed like the game's, a paper doll with sockets and links, a damage breakdown, the passive and ascendancy trees, and **Path of Building numbers** for any item or passive. |
 | **Leveling** | A route for all 10 acts, gem rewards to take, target levels and act splits, on an in-game overlay. |
 | **Gearing** | What to buy, craft or already have in your stash, and an **upgrade finder** that searches the trade site for the best upgrade per divine. |
-| **Price checking** | Ctrl+C on an item, then Ctrl+D: poe.ninja values, live listings with similar mods, mod tiers, a map check and an upgrade check against your gear. |
+| **Price checking** | Ctrl+C on an item, then Ctrl+D: poe.ninja values, live listings with similar mods (and a poeprices.info estimate when a rare has too few), mod tiers, a map check and an upgrade check against your gear. |
 | **Trading** | Trade whispers with copy-paste replies, a stash highlight for the sold item, a chat scanner, trade history and profit, market movers, and alerts on your phone or Discord while you're away. |
 | **Mapping and league** | Atlas strategies for your build, map mods to avoid, Thread costs per map, a 3.30 Betrayal board and loot per map. |
-| **Crafting and filters** | Every mod that can roll on a base with real odds, an emulator and simulator, timeless and cluster jewel helpers, and a FilterBlade-style loot filter editor. |
+| **Crafting and filters** | Every mod that can roll on a base with real odds, an emulator and simulator, timeless and cluster jewel helpers, NeverSink's filter in one click, and a FilterBlade-style loot filter editor. |
 | **Path of Exile 2** | A PoE 1 / PoE 2 switch (automatic when you launch a game): PoE 2 price checks, trade whispers and overlay, a PoE 2 build page with **Path of Building for PoE 2**, currency trends from GGG's PoE 2 exchange, a PoE 2 loot filter add-on and export to the game's **Build Planner**. |
 
 The app **reads** your game log and, only when you press a hotkey, the clipboard. It **never** presses keys, clicks, reads game memory or touches game files. See [How it follows GGG's rules](#how-it-follows-gggs-rules).
@@ -218,6 +218,7 @@ Recent releases (every one is in the [changelog](CHANGELOG.md)):
 
 | Version | Highlights |
 |---|---|
+| 1.57 | **News and patch notes** on Home (GGG's announcements for your game), **NeverSink's filter** in one click for PoE 1 and PoE 2, and a **poeprices.info estimate** when the trade site can't price a rare |
 | 1.55 | PoE 2 currency trends from GGG's exchange, PoE 2 loot filter, Twitch channel from your GGG account, a "which game?" step in setup, **On this page** chips on long pages |
 | 1.54 | Tooltips framed like the game's (items, gems, passives), the ascendancy tree, jewels with radius rings on the tree, weapon set I / II, a damage breakdown, **Node power** from Path of Building |
 | 1.53 | GGG's currency icons, listing pictures, sockets and links, a stash grid, map, card and ascendancy art |
@@ -244,7 +245,7 @@ Not planned: anything that sends input to the game (auto-typed whispers, chat ma
 - **Stays on your PC:** builds, progress, map log, settings and backups. Settings live in `%APPDATA%\exile-companion\config.json`; everything else in the app's own storage.
 - **Encrypted:** your POESESSID and any GGG sign-in tokens are encrypted with Windows' data protection, and never included in backups, sync codes or problem reports.
 - **New leagues:** the app checks GGG's trade league list to follow league launches, and this repository's `data/` folder for game and league data updates.
-- **Network:** the app itself only talks to `pathofexile.com` (trade site, leagues, character pages and, if you sign in, GGG's API), `web.poecdn.com` (GGG's pictures and currency exchange history), `poewiki.net`, `pobb.in`, `pastebin.com`, and this repository (releases, poe.ninja prices copied hourly to the `prices` branch, and league data in `data/`). Away alerts go only to the Discord webhook or ntfy topic you set. The in-app browser and the media player load the sites you open in them, each in its own sandboxed session.
+- **Network:** the app itself only talks to `pathofexile.com` (trade site, leagues, character pages and, if you sign in, GGG's API), `web.poecdn.com` (GGG's pictures and currency exchange history), `poewiki.net`, `pobb.in`, `pastebin.com`, Steam's public news feed (`api.steampowered.com`, for GGG's announcements), `www.poeprices.info` (only when a rare can't be priced from listings), NeverSink's filter files on GitHub (only when you press Get the latest), and this repository (releases, poe.ninja prices copied hourly to the `prices` branch, and league data in `data/`). Away alerts go only to the Discord webhook or ntfy topic you set. The in-app browser and the media player load the sites you open in them, each in its own sandboxed session.
 - **Windows media controls:** "Now playing" asks Windows what's playing and can play, pause or skip. You can turn it off on the Media page.
 - **Log:** errors, crashes and startup times go to `%APPDATA%\exile-companion\logs\app.log` (two files of 512 KB at most). Your user name, session ids, tokens and e-mail addresses are removed as it's written. It's only shared if you save a problem report.
 - **Problem reports** are built on your PC, shown to you in full, and only sent if you copy them or open a GitHub issue yourself.
@@ -307,6 +308,9 @@ Exile Companion is free and open source under the [MIT License](LICENSE).
 - Passive and atlas tree data: GGG's official [skilltree-export](https://github.com/grindinggear/skilltree-export) and [atlastree-export](https://github.com/grindinggear/atlastree-export).
 - Gem, quest-reward and area data: [exile-leveling](https://github.com/HeartofPhos/exile-leveling) by HeartofPhos (MIT).
 - Crafting data, gem tooltips, picture paths and PoE 2 item IDs: the [RePoE](https://github.com/repoe-fork/repoe) export of the game files, PoE 1 and PoE 2 (MIT).
+- Loot filters: [NeverSink's filters](https://github.com/NeverSinkDev/NeverSink-Filter) for PoE 1 and PoE 2 (MIT), downloaded when you ask.
+- Rare-item estimates: [poeprices.info](https://www.poeprices.info), as a backup when listings are thin.
+- News: GGG's announcements, read from Steam's public news feed.
 - Pictures: GGG's own art, loaded from GGG's image server (`web.poecdn.com`) and never bundled.
 - Timeless and cluster jewel data, and the headless helpers for Path of Building numbers: [Path of Building Community](https://github.com/PathOfBuildingCommunity/PathOfBuilding) and [Path of Building for PoE 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (MIT).
 - Fonts: [Cinzel](https://github.com/NDISCOVER/Cinzel) by Natanael Gama and [Source Sans 3](https://github.com/adobe-fonts/source-sans) by Adobe, both under the SIL Open Font License 1.1, bundled from [google/fonts](https://github.com/google/fonts) (`app/fonts`; Cinzel is trimmed to the characters the app uses, Source Sans 3 is the unmodified original).

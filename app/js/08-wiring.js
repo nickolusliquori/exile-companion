@@ -151,6 +151,26 @@ function renderHome(){
   else q.push(["Shopping list","Gems and items to pick up",()=>showTab("shop")],["Crafting","Plan upgrades and money crafts",()=>showTab("craft")]);
   $("homeQuick").innerHTML=`<h2>Quick actions</h2><div class="hgrid">${q.map((x,i)=>`<button class="btn ghost" data-hq="${i}"><b>${esc(x[0])}</b><small>${esc(x[1])}</small></button>`).join("")}</div>`;
   $("homeQuick").querySelectorAll("[data-hq]").forEach(b=>b.onclick=()=>q[+b.dataset.hq][2]());
+  renderNews();
+}
+/* News and patch notes: GGG's announcements for the game you're playing, from Steam's public news feed (desktop) */
+const NEWS={};
+function renderNews(){
+  const el=$("homeNews");if(!el)return;
+  const g=typeof curGame==="function"?curGame():"poe1",n=NEWS[g],open=u=>{if(DESK&&DESK.openExternal)DESK.openExternal(u);else window.open(u,"_blank","noopener")};
+  const official=g==="poe2"?"https://www.pathofexile.com/forum/view-forum/2212":"https://www.pathofexile.com/forum/view-forum/366";
+  if(!DESK){el.innerHTML=`<h2>${svgIcon("bell","ico-h")}News and patch notes</h2><p class="small muted" style="margin:0">The desktop app shows GGG's latest announcements and patch notes here.</p><div class="row"><button class="btn ghost small" data-nwo="${official}">Patch notes forum</button><button class="btn ghost small" data-nwo="https://www.pathofexile.com/news">News</button></div>`;}
+  else{
+    if(!n||(!n.busy&&Date.now()-n.t>30*60e3)){NEWS[g]={...(n||{}),busy:true,t:n?n.t:0};DESK.news(g).then(r=>{NEWS[g]={t:Date.now(),items:r.ok?r.data:(n&&n.items)||[],err:r.ok?null:r.error};if(CUR_TAB==="home")renderNews()}).catch(()=>{NEWS[g]={t:Date.now(),items:[],err:"Couldn't reach Steam's news."}})}
+    const it=(n&&n.items)||[],fresh=x=>Date.now()-x.date<3*864e5;
+    el.innerHTML=`<h2>${svgIcon("bell","ico-h")}News and patch notes<span class="muted small" style="font-weight:400;margin-left:auto">${g==="poe2"?"Path of Exile 2":"Path of Exile"}</span></h2>
+      ${it.length?`<ul class="newsl">${it.slice(0,5).map((x,i)=>`<li><button class="linklike" data-nw="${i}">${esc(x.title)}</button> ${x.patch?'<span class="pill sm">Patch notes</span> ':""}${fresh(x)?'<span class="pill sm good">New</span> ':""}<span class="muted small">${new Date(x.date).toLocaleDateString(undefined,{month:"short",day:"numeric"})}</span></li>`).join("")}</ul>`
+        :`<p class="small muted" style="margin:0">${n&&n.err?esc(n.err):n&&!n.busy?"No announcements found.":"Loading GGG's announcements…"}</p>`}
+      <div class="row"><button class="btn ghost small" data-nwo="${official}">Patch notes forum</button><button class="btn ghost small" data-nwo="https://www.pathofexile.com/news">All news</button></div>
+      <p class="small muted" style="margin:0">From GGG's announcements on Steam.</p>`;
+    el.querySelectorAll("[data-nw]").forEach(b=>b.onclick=()=>open(it[+b.dataset.nw].url));
+  }
+  el.querySelectorAll("[data-nwo]").forEach(b=>b.onclick=()=>open(b.dataset.nwo));
 }
 setInterval(()=>{if(CUR_TAB==="home"&&!document.hidden)renderHome()},10000);
 

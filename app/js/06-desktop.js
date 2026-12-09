@@ -694,6 +694,23 @@ function filterRules(){
   L.push(`# ===== end of Exile Companion rules =====`,"");
   return L.join("\n");
 }
+/* NeverSink's filter, the latest from his GitHub (MIT licence), saved into the game's filter folder */
+function neverSinkHtml(){
+  if(!DESK)return "";
+  const lv=S.nsLevel!=null?S.nsLevel:2,names=["Soft","Regular","Semi-strict","Strict","Very strict","Uber strict","Uber plus strict"];
+  return `<div class="row nsrow"><label class="f" for="nsLvl">NeverSink's filter<select id="nsLvl">${names.map((n,i)=>`<option value="${i}"${i===lv?" selected":""}>${n}</option>`).join("")}</select></label><button class="btn ghost" id="nsGet">Get the latest</button></div>
+    <p class="small muted" id="nsMsg" style="margin:0">Downloads NeverSink's ${isP2()?"PoE 2 ":""}filter from <a href="#" id="nsLink">his GitHub</a> into your filter folder (MIT licence). Soft shows the most; strict hides more as you progress.</p>`;
+}
+function bindNeverSink(after){
+  const b=$("nsGet");if(!b)return;
+  $("nsLvl").onchange=e=>{S.nsLevel=+e.target.value;save()};
+  $("nsLink").onclick=e=>{e.preventDefault();DESK.openExternal(isP2()?"https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2":"https://github.com/NeverSinkDev/NeverSink-Filter")};
+  b.onclick=async()=>{b.disabled=true;$("nsMsg").textContent="Downloading…";
+    const r=await DESK.neverSink(+$("nsLvl").value);b.disabled=false;
+    if(!r.ok){$("nsMsg").textContent=r.error;return}
+    $("nsMsg").innerHTML=`${r.data.already?"You already have the latest":"Saved"} <b>${esc(r.data.name)}</b>${r.data.version?` (version ${esc(r.data.version)})`:""}. Credit: NeverSink, MIT licence.`;
+    if(after)after(r.data.name)};
+}
 function renderFilterBuilder(){
   // PoE 1: on the Shopping list; PoE 2: on the PoE 2 Build page (the Shopping list is PoE 1 only)
   const p2=isP2(),el=$(p2?"p2Filter":"shopFilter"),other=$(p2?"shopFilter":"p2Filter");if(other)other.innerHTML="";if(!el) return;
@@ -702,6 +719,7 @@ function renderFilterBuilder(){
   el.innerHTML=`<h2>Loot filter for your build</h2>
     <p class="small" style="margin:0">Rules that make your goal build's bases${isP2()?" and":","} the uniques' bases${isP2()?"":" and the gems you still need"} stand out with a border, sound and minimap icon. ${DESK?"Pick your usual filter and the app writes a combined copy into the game's filter folder.":"Copy them to the very top of your .filter file."}</p>
     ${DESK?`<div class="row"><label class="f" for="flBase" style="flex:1">Your current filter<select id="flBase"><option value="">Loading…</option></select></label></div>
+      ${neverSinkHtml()}
       <div class="row"><button class="btn primary" id="flWrite">Write ExileCompanion.filter</button>${ACCT.status&&ACCT.status.signedIn?'<button class="btn" id="flUpload">Upload to my GGG account (private)</button>':""}</div>
       <p class="small muted" id="flMsg" style="margin:0">In game: Options → Game → Item Filter → choose <b>ExileCompanion</b>. Write it again whenever your build changes.</p>`:""}
     <details class="small"><summary style="cursor:pointer">Show the rules</summary>${copyBox("flRules","Paste at the top of any filter",rules)}</details>`;
@@ -709,6 +727,7 @@ function renderFilterBuilder(){
   if(!DESK) return;
   DESK.listFilters().then(r=>{const s=$("flBase");if(!s)return;const files=r.files.filter(f=>!/^ExileCompanion/i.test(f.name));s.innerHTML=files.length?files.map(f=>`<option value="${esc(f.name)}"${f.name===S.filterBase?" selected":""}>${esc(f.name)}</option>`).join(""):'<option value="">No filters found: rules only</option>';ACCT.filterDir=r.dir});
   $("flBase").onchange=e=>{S.filterBase=e.target.value;save()};
+  bindNeverSink(name=>{S.filterBase=name;save();renderFilterBuilder()});
   $("flWrite").onclick=async()=>{
     const base=$("flBase").value;let text=rules;
     if(base){const r=await DESK.readFilter(base);if(!r.ok){$("flMsg").textContent=r.error;return}text=rules+"\n# ===== "+base+" =====\n"+r.data}

@@ -630,3 +630,7 @@ button.linklike{background:none;border:0;padding:0;color:var(--text);font:inheri
 .wzgame b{font-family:var(--display);font-size:1.05rem;color:var(--gold)}
 .wzgame:hover,.wzgame:focus-visible,.wzgame.on{border-color:var(--gold)}
 @media (max-width:560px){.wzgames{grid-template-columns:1fr}}
+ul.newsl{margin:0;padding-left:18px;display:grid;gap:6px}
+ul.newsl li{line-height:1.35}
+.pill.sm{font-size:.72rem;padding:1px 6px}
+.nsrow{align-items:flex-end}

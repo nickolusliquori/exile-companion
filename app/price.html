@@ -713,11 +713,13 @@ function render(state){
   if(F&&state.bulk===undefined&&!state.exchange)h+=`<div class="row"><button class="b" id="again">Search again</button>${lastSearchId?`<button class="b" id="open">Open on trade site</button>`:""}${lastSearchId&&LAST_QUERY&&D&&D.watchSearch?`<button class="b" id="watch" title="Get an alert when new listings appear in this search">Watch</button>`:""}</div>`;
   if(state.status)h+=`<p class="status ${state.statusCls||""}">${esc(state.status)}</p>`;
   if(state.total!=null&&state.listings)h+=`<p class="status" style="margin:0">${state.total} listed${state.sum?divTxt(state.sum.typical):""}${SR&&SR.listings.length?` · showing ${SR.listings.length}`:""}</p>`;
+  h+=predHtml();
   h+=listingsHtml(state);
   if(state.bulk)h+=bulkHtml(state.bulk);
   if(WIKI)h+=WIKI;
   h+=`<div class="row">${state.exchange||state.bulk!==undefined?`<button class="b sm" id="openEx">Open bulk exchange</button>`:""}<button class="b sm" id="wiki">Wiki</button><button class="b sm" id="poedb">${P2()?"poe2db":"poedb"}</button>${D&&D.toCraft&&!P2()&&/^(rare|magic|normal)$/.test(item.rarity)&&!/Maps|Gem|Currency|Flask|Jewel/i.test(item.cls)?`<button class="b sm" id="craft">Craft lab</button>`:""}</div>`;
   m.innerHTML=h;
+  {const pg=$("predGo");if(pg)pg.onclick=()=>predictRare(GEN);const po=$("predOpen");if(po)po.onclick=e=>{e.preventDefault();if(PRED&&PRED.link)D.openExternal(PRED.link)}}
   const o=$("open");if(o)o.onclick=()=>D.openExternal(SEARCH_WEB(league,lastSearchId));
   $("wiki").onclick=()=>D.openExternal(wikiUrl(item));
   $("poedb").onclick=()=>D.openExternal((P2()?"https://poe2db.tw/us/search?q=":"https://poedb.tw/us/search?q=")+encodeURIComponent(item.rarity==="unique"||item.rarity==="gem"||item.rarity==="divination card"?item.name:item.base));
@@ -807,7 +809,33 @@ async function runSearch(auto){
     renderIf(g,{...keep,listings:r.listings,total:r.total,sum,status:r.total?(note||BASE_NOTE):(mods?"No matches. Untick a mod, lower the number to match or a minimum, then search again.":"No listings match. Loosen a filter above and search again."),statusCls:r.total?(note&&mods&&!modFilters.length?"warn":""):"warn"})}
   catch(e){if(e.message!==STALE)renderIf(g,{...keep,status:e.message,statusCls:"err"})}
 }
-const searchRare=(mods,auto)=>{MODS=mods;return runSearch(auto)};
+const searchRare=async(mods,auto)=>{MODS=mods;const g=GEN;await runSearch(auto);
+  // backup price: when the trade site can't price a PoE 1 rare (an error, or fewer than 3 listings), ask poeprices.info for an estimate
+  const st=LAST_STATE;if(g===GEN&&item&&item.rarity==="rare"&&!P2()&&OPTS_PRED!==false&&(!st||!st.listings||(st.total||0)<3))predictRare(g)};
+/* poeprices.info: a machine-learning price guess for rare items (PoE 1), shown only as a backup to real listings */
+let PRED=null,OPTS_PRED=true;
+function predText(t){return String(t).split(/\r?\n/).filter(l=>!/^\{.*\}$/.test(l.trim())).map(l=>l.replace(/(\d)\((\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)/g,"$1").replace(/\s+—\s+Unscalable Value$/,"")).join("\r\n")}
+async function predictRare(g){
+  if(!CUR_TEXT||!league)return;PRED={busy:true};if(LAST_STATE)render(LAST_STATE);
+  try{const b64=btoa(unescape(encodeURIComponent(predText(CUR_TEXT))));
+    const r=await get(`https://www.poeprices.info/api?l=${encodeURIComponent(league)}&i=${encodeURIComponent(b64)}&s=exile-companion`,300000);
+    if(g!==GEN)return;const d=r&&r.data;
+    if(!d||r.status>=400)PRED={err:"poeprices.info didn't answer (it may be busy or down)."};
+    else if(d.error)PRED={err:"poeprices.info: "+(d.error_msg||"couldn't price this item.")};
+    else if(!["chaos","divine","exalt"].includes(d.currency)||!(d.min>0))PRED={err:"poeprices.info gave no usable price."};
+    else PRED={min:d.min,max:d.max,currency:d.currency,conf:Math.round(d.pred_confidence_score||0),why:(d.pred_explanation||[]).slice(0,4).map(([n,v])=>({n:String(n),v:Math.round(v*100)})),
+      link:`https://www.poeprices.info/api?l=${encodeURIComponent(league)}&i=${encodeURIComponent(b64)}&s=exile-companion&w=1`};
+  }catch(e){if(g===GEN)PRED={err:"poeprices.info couldn't be reached."}}
+  if(g===GEN&&LAST_STATE)render(LAST_STATE);
+}
+function predHtml(){
+  if(!PRED)return item&&item.rarity==="rare"&&!P2()&&LAST_STATE&&LAST_STATE.listings?`<div class="row"><button class="b sm" id="predGo" title="A machine-learning guess from poeprices.info">Estimate with poeprices.info</button></div>`:"";
+  if(PRED.busy)return `<p class="status">Asking poeprices.info for an estimate…</p>`;
+  if(PRED.err)return `<p class="status warn">${esc(PRED.err)}</p>`;
+  const u={chaos:"c",divine:" div",exalt:" ex"}[PRED.currency],n=v=>v>=10?Math.round(v):+v.toFixed(1);
+  return `<div class="est pred"><div class="stat"><div class="k">Estimate (poeprices.info)</div><div class="v">${n(PRED.min)}–${n(PRED.max)}${u}</div></div><div class="stat"><div class="k">Confidence</div><div class="v">${PRED.conf}%</div></div></div>
+    <p class="small muted" style="margin:0">A machine-learning guess, not a listing${PRED.why.length?`. Mostly from: ${PRED.why.map(w=>`${esc(w.n)} (${w.v}%)`).join(", ")}`:""}.${PRED.link.length<2000?' <a href="#" id="predOpen">Details</a>':""}</p>`;
+}
 async function runBulk(){
   const g=GEN,keep={ninja:NINJA_V,exchange:true};
   renderIf(g,{...keep,bulk:null,status:(BULK_NOTE?BULK_NOTE+" ":"")+"Checking the bulk exchange…"});
@@ -848,7 +876,7 @@ async function check(text){
   setWait(0);
   try{item=parseItem(text)}catch(e){render({status:"This doesn't look like an item. Hover it in game, press Ctrl+C, then Ctrl+D.",statusCls:"err"});return}
   CUR_TEXT=text;CUR_AT=Date.now();
-  rates=null;lastSearchId=null;UPG=null;EXTRA="";WIKI="";TREND=null;LAST_STATE=null;PBX=null;
+  rates=null;lastSearchId=null;UPG=null;EXTRA="";WIKI="";TREND=null;LAST_STATE=null;PBX=null;PRED=null;
   loadWiki(item).catch(()=>{});
   const cls="r-"+(item.rarity==="divination card"?"divination":item.rarity);
   $("nm").className="nm "+cls;$("hdr").className="h-"+(item.rarity==="divination card"?"divination":item.rarity);$("nm").textContent=item.name||"Unknown item";
