@@ -7,7 +7,6 @@ What changed in each release, newest first. Installed copies update themselves; 
 ### Added
 - **News and patch notes on Home.** GGG's latest announcements for the game you're playing (PoE 1 or PoE 2), read from Steam's public news feed, with patch notes and new posts marked. Links to the patch notes forum and all news are always there.
 - **NeverSink's filter in one click.** The loot filter editor and the loot filter for your build can download the latest NeverSink filter (PoE 1 or PoE 2) at the strictness you pick, straight from his GitHub, into the game's filter folder. It's saved under a name with its version, so a filter you already have is never overwritten. NeverSink's filters are MIT-licensed.
-- **A backup price for rares.** When the trade site can't price a PoE 1 rare (an error, or fewer than 3 listings), the price check asks poeprices.info for an estimate and shows the range, its confidence and what it's based on. Any other rare has an **Estimate with poeprices.info** button. It's a machine-learning guess, so it's labelled as one.
 
 ## [1.56.0] - 2026-12-08
 

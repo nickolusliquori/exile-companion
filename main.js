@@ -1003,8 +1003,7 @@ function autoBackup(json) {
 
 /* ---------------- HTTP for the price checker (trade site + poe.ninja) ---------------- */
 // poe.ninja isn't on this list on purpose: its prices come only from the hourly copy (poe.ninja asks desktop apps not to call it from players' PCs)
-const ALLOWED_HOSTS = ["www.pathofexile.com", "pathofexile.com", "www.poewiki.net", "poewiki.net", "pobb.in", "pastebin.com",
-  "www.poeprices.info"];   // rare-item price estimates, used only when the trade site can't price an item
+const ALLOWED_HOSTS = ["www.pathofexile.com", "pathofexile.com", "www.poewiki.net", "poewiki.net", "pobb.in", "pastebin.com"];
 const cache = new Map(); // url -> {t, data}
 const userAgent = () => `ExileCompanion/${VERSION} (+https://github.com/nickolusliquori/exile-companion; desktop companion for Path of Exile${cfg.contact ? "; contact: " + cfg.contact : ""})`;
 let tradeBlockedUntil = 0;
@@ -1871,16 +1870,12 @@ async function runSmoke() {
       const r = await js(mainWin.webContents, `(async()=>{const st=wizSteps().map(x=>x[0]).join(',');showTab('maps');await new Promise(r=>setTimeout(r,3200));const n=document.querySelectorAll('#tab-maps nav.secnav.auto button').length;showTab('home');return {st,n}})()`);
       return { ok: /^game,goal/.test(r.st) && r.n >= 4, info: `wizard ${r.st} · ${r.n} chips on Maps` };
     });
-    await run("public sources: GGG's news on Steam, NeverSink's filters, poeprices.info", async () => {
+    await run("public sources: GGG's news on Steam, NeverSink's filters", async () => {
       const n1 = await steamNews("poe1"), n2 = await steamNews("poe2");
       const g0 = cfg.game, out = [];
       for (const g of ["poe1", "poe2"]) { cfg.game = g; const f = await neverSinkFilter(2); out.push(`${f.game} ${f.name}`); }
       cfg.game = g0;
-      const rare = "Item Class: Rings\r\nRarity: Rare\r\nDoom Loop\r\nRuby Ring\r\n--------\r\nRequirements:\r\nLevel: 52\r\n--------\r\nItem Level: 84\r\n--------\r\n+29% to Fire Resistance (implicit)\r\n--------\r\n+68 to maximum Life\r\n+41% to Cold Resistance\r\n+38% to Lightning Resistance\r\n";
-      let pp = "no answer";
-      try { const r = await httpDirect({ url: `https://www.poeprices.info/api?l=Standard&i=${encodeURIComponent(Buffer.from(rare).toString("base64"))}&s=exile-companion` }); const d = r.data; pp = d ? (d.error ? `error ${d.error} ${d.error_msg || ""}` : `${d.min}-${d.max} ${d.currency} (${Math.round(d.pred_confidence_score || 0)}%)`) : `HTTP ${r.status}`;
-        if (!d) { const t = await httpDirect({ url: `https://www.poeprices.info/api?l=Standard&i=${encodeURIComponent(Buffer.from(rare).toString("base64"))}&s=exile-companion`, text: true }); pp += " body: " + String(t.data || "").replace(/\s+/g, " ").slice(0, 300); } } catch (e) { pp = e.message; }
-      return { ok: n1.length > 0 && n2.length > 0 && out.length === 2, info: `news ${n1.length}+${n2.length} (latest: ${(n2[0] || {}).title || "-"}) · filters ${out.join(" / ")} · poeprices ${pp}` };
+      return { ok: n1.length > 0 && n2.length > 0 && out.length === 2, info: `news ${n1.length}+${n2.length} (latest: ${(n2[0] || {}).title || "-"}) · filters ${out.join(" / ")}` };
     });
     await run("away alerts: trade whispers go to your own address only when they should", async () => {
       const keep = { url: secretStore.get("pushUrl"), mode: cfg.pushMode, kinds: cfg.pushKinds, min: cfg.pushAwayMin }, realFetch = globalThis.fetch, sent = [];

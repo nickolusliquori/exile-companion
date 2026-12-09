@@ -1018,18 +1018,13 @@ try {
   ok("1.56: setup asks which game; On this page chips; PoE 2 loot filter on its Build page; README pictures present");
 } catch (e) { fail("1.56 findability: " + e.message); }
 
-// 1.57: news from Steam, NeverSink's filters from GitHub, poeprices.info as a backup price for rares
+// 1.57: news from Steam, NeverSink's filters from GitHub
 try {
   const mj = fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8");
   assert(/STEAM_APP = \{ poe1: 238960, poe2: 2694490 \}/.test(mj) && /feeds=steam_community_announcements/.test(mj), "news from GGG's Steam announcements");
   assert(/raw\.githubusercontent\.com\/NeverSinkDev\/\$\{repo\}/.test(mj) && /NeverSink-Filter-for-PoE2\/main/.test(mj) && /if \(!same\) fs\.writeFileSync/.test(mj), "NeverSink's filters, saved without overwriting");
-  assert(/"www\.poeprices\.info"\]/.test(mj), "poeprices host allowed");
-  const ph = fs.readFileSync(path.join(appDir, "price.html"), "utf8");
-  const pt = new Function(ph.match(/function predText\(t\)\{[^\n]*\}/)[0] + "; return predText;")();
-  const adv = "{ Prefix Modifier \"Virile\" (Tier: 3) }\n+68(60-69) to maximum Life\n+41% to Cold Resistance";
-  assert(pt(adv) === "+68 to maximum Life\r\n+41% to Cold Resistance", "advanced copy cleaned for poeprices: " + JSON.stringify(pt(adv)));
-  assert(/item\.rarity==="rare"&&!P2\(\)&&OPTS_PRED!==false&&\(!st\|\|!st\.listings\|\|\(st\.total\|\|0\)<3\)/.test(ph), "estimate only as a backup for PoE 1 rares");
-  ok("1.57: Steam news, NeverSink's filters, poeprices.info backup");
+  assert(!/poeprices/.test(mj + fs.readFileSync(path.join(appDir, "price.html"), "utf8")), "poeprices.info is gone (its domain is for sale): never call it");
+  ok("1.57: Steam news, NeverSink's filters");
 } catch (e) { fail("1.57 sources: " + e.message); }
 
 // immersive overlays: game window detection (Windows answers only about windows; nothing from the game)
