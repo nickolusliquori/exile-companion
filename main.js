@@ -1878,7 +1878,8 @@ async function runSmoke() {
       cfg.game = g0;
       const rare = "Item Class: Rings\r\nRarity: Rare\r\nDoom Loop\r\nRuby Ring\r\n--------\r\nRequirements:\r\nLevel: 52\r\n--------\r\nItem Level: 84\r\n--------\r\n+29% to Fire Resistance (implicit)\r\n--------\r\n+68 to maximum Life\r\n+41% to Cold Resistance\r\n+38% to Lightning Resistance\r\n";
       let pp = "no answer";
-      try { const r = await httpDirect({ url: `https://www.poeprices.info/api?l=Standard&i=${encodeURIComponent(Buffer.from(rare).toString("base64"))}&s=exile-companion` }); const d = r.data; pp = d ? (d.error ? `error ${d.error} ${d.error_msg || ""}` : `${d.min}-${d.max} ${d.currency} (${Math.round(d.pred_confidence_score || 0)}%)`) : `HTTP ${r.status}`; } catch (e) { pp = e.message; }
+      try { const r = await httpDirect({ url: `https://www.poeprices.info/api?l=Standard&i=${encodeURIComponent(Buffer.from(rare).toString("base64"))}&s=exile-companion` }); const d = r.data; pp = d ? (d.error ? `error ${d.error} ${d.error_msg || ""}` : `${d.min}-${d.max} ${d.currency} (${Math.round(d.pred_confidence_score || 0)}%)`) : `HTTP ${r.status}`;
+        if (!d) { const t = await httpDirect({ url: `https://www.poeprices.info/api?l=Standard&i=${encodeURIComponent(Buffer.from(rare).toString("base64"))}&s=exile-companion`, text: true }); pp += " body: " + String(t.data || "").replace(/\s+/g, " ").slice(0, 300); } } catch (e) { pp = e.message; }
       return { ok: n1.length > 0 && n2.length > 0 && out.length === 2, info: `news ${n1.length}+${n2.length} (latest: ${(n2[0] || {}).title || "-"}) · filters ${out.join(" / ")} · poeprices ${pp}` };
     });
     await run("away alerts: trade whispers go to your own address only when they should", async () => {
