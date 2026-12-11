@@ -2,6 +2,13 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.57.1] - 2026-12-11
+
+### Changed
+- **Path of Exile 2 1.0.** The PoE 2 guide page lists the six acts of 1.0 (Acts 5 and 6 replaced the Interludes) and marks the one you're in, the trial notes are updated for 1.0, and the loot filter card gets NeverSink's 1.0 filter in one click.
+- The PoE 2 Build Planner export knows the new ascendancies: Knight and Master at Arms (Duelist), Assassin and Infiltrator (Shadow), from Path of Building for PoE 2's 1.0 tree.
+- PoE 1 crafting, map-mod and jewel data refreshed from the latest RePoE and Path of Building.
+
 ## [1.57.0] - 2026-12-09
 
 ### Added

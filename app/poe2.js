@@ -285,8 +285,14 @@ function renderHome(){
 }
 P2.renderHome=renderHome;
 /* ---------- PoE 2 guide page (Play → PoE 2 guide) ----------
-   Live zone and level from your game log, ascendancy trials, endgame pointers and loot filters. The zone-by-zone
-   campaign steps are added once PoE 2 1.0 (Dec 11) is out, so they match the new campaign. */
+   Live zone and level from your game log, the six acts of 1.0, ascendancy trials, endgame pointers and loot filters. */
+// PoE 2 1.0's campaign: six acts (Acts 5 and 6 replaced the Early Access Interludes)
+const ACTS2=[[1,"Clearfell Encampment","Free the Hooded One; the King in the Mists gives your first Spirit; Count Geonor"],
+  [2,"Ardura Caravan","The desert map, the Trial of the Sekhemas (first ascension), Jamanra"],
+  [3,"Ziggurat Encampment","The Trial of Chaos, the Vaal city in the past, Doryani"],
+  [4,"Kingsmarch","Sailing between the Karui islands"],
+  [5,"Oriath","New in 1.0: back to Oriath against the Twilight Order"],
+  [6,"Oriath","New in 1.0: the end of the story and the Beast"]];
 const TRIALS2=[["t1","First ascendancy (2 points)"],["t2","Second ascendancy (2 points)"],["t3","Third ascendancy (2 points)"],["t4","Fourth ascendancy (2 points)"]];
 const W2=s=>"https://www.poe2wiki.net/wiki/"+encodeURIComponent(s.replace(/ /g,"_"));
 function renderGuide(){
@@ -302,13 +308,14 @@ function renderGuide(){
       ${z?`<div class="stats">${statBox("Zone",esc(z.name||z.id))}${statBox("Area level",z.lvl||"–")}${statBox("Your level",lvl||"–")}</div>
         ${xp?`<p class="small" style="margin:0"><span class="pill ${xp.cls}">${esc(xp.label)}</span></p>`:""}${act?`<p class="small muted" style="margin:0">Act ${act}</p>`:""}`
         :`<p class="small" style="margin:0">${DESK?"Play PoE 2 with the app open: your zone, its area level and your level show here (and on the overlay) from your game log.":"In the desktop app, your zone, area level and level show here from your game log."}</p>`}
-      <p class="small muted" style="margin:0">Zone-by-zone campaign steps for PoE 2 come after 1.0 launches on December 11, so they match the new campaign. Until then, the overlay keeps your area level and level gap in view.</p>
+      <ol class="acts2">${ACTS2.map(([n,t,d])=>`<li${act===n?' class="on" aria-current="step"':""}><b>Act ${n}</b> <span class="muted small">${esc(t)}</span><div class="small">${esc(d)}</div></li>`).join("")}</ol>
+      <p class="small muted" style="margin:0">1.0 has six acts: Acts 5 and 6 replaced the Interludes. Keep the overlay on to see your level against the area level as you go.</p>
       <div class="row"><button class="btn ghost small" data-g2="${W2("Campaign")}">Campaign on the wiki</button></div></div>
     <div class="card"><h2>${ico("flag")}Ascendancy trials</h2>
       <p class="small" style="margin:0">You earn ascendancy points in pairs by finishing an ascension trial: the <b>Trial of the Sekhemas</b> or the <b>Trial of Chaos</b>. Each later trial needs a higher-level key or offering.</p>
       <div style="display:grid;gap:3px">${TRIALS2.map(([k,l])=>`<label class="row small" style="gap:6px"><input type="checkbox" data-t2="${k}"${tr[k]?" checked":""}> ${l}</label>`).join("")}</div>
       <details class="small"><summary style="cursor:pointer"><b>Trial of the Sekhemas</b> tips</summary><ul style="margin:4px 0 0;padding-left:18px">
-        <li><b>Honour</b> is a second life bar for the trial: hits take it away, and the run ends when it's gone.</li>
+        <li><b>Honour</b> is a second life bar for the trial: hits take it away (to your Ward too, since 1.0), and the run ends when it's gone.</li>
         <li>Relics placed before you start add honour resistance and other bonuses.</li>
         <li>Pick rooms and rewards with afflictions you can live with; skip the ones that drain honour fast.</li>
         <li>Keys open the reward chests along the way.</li></ul></details>
@@ -316,7 +323,7 @@ function renderGuide(){
         <li>Each round you choose a modifier; they stack, so pick the ones your build ignores.</li>
         <li>Movement and defensive modifiers are usually safer than extra monster damage.</li>
         <li>Survive the rounds to reach the boss and the ascension.</li></ul></details>
-      <p class="small muted" style="margin:0">PoE 2 1.0 may change how trials work; this is checked again after December 11.</p>
+      <p class="small muted" style="margin:0">In 1.0, damage to Ward also costs Honour in the Sekhemas. The Trial of Chaos takes 7 chambers from level 55 (up to 4 points) and 10 chambers from level 65 (up to 6).</p>
       <div class="row"><button class="btn ghost small" data-g2="${W2("Trial of the Sekhemas")}">Sekhemas on the wiki</button><button class="btn ghost small" data-g2="${W2("Trial of Chaos")}">Trial of Chaos on the wiki</button></div></div>
   </div>
   <div class="grid">
@@ -328,11 +335,13 @@ function renderGuide(){
       <div class="row"><button class="btn small" id="g2Way">Waystone search</button><button class="btn ghost small" data-g2="${W2("Atlas passive tree")}">Atlas passive tree</button></div></div>
     <div class="card"><h2>${ico("filter")}Loot filters</h2>
       <p class="small" style="margin:0">PoE 2 reads filters from <b>Documents\\My Games\\Path of Exile 2</b>. Pick one in game under <b>Options → Game → Item Filter</b>.</p>
-      <div class="row"><button class="btn small" data-g2="https://www.filterblade.xyz/?game=Poe2">FilterBlade (PoE 2)</button><button class="btn ghost small" data-g2="https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2/releases">NeverSink's PoE 2 filter</button>${DESK&&DESK.openFilters2?`<button class="btn ghost small" id="g2Dir">Open my filter folder</button>`:""}</div>
+      ${typeof neverSinkHtml==="function"?neverSinkHtml():""}
+      <div class="row"><button class="btn small" data-g2="https://www.filterblade.xyz/?game=Poe2">FilterBlade (PoE 2)</button>${DESK?"":`<button class="btn ghost small" data-g2="https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2/releases">NeverSink's PoE 2 filter</button>`}${DESK&&DESK.openFilters2?`<button class="btn ghost small" id="g2Dir">Open my filter folder</button>`:""}</div>
       <p class="small muted" style="margin:0">The app's filter editor is for PoE 1. PoE 2 character sync and stash net worth need GGG's sign-in for this app, which is still pending.</p></div>
   </div>`;
   root.querySelectorAll("[data-g2]").forEach(b=>b.onclick=()=>go(b.dataset.g2));
   root.querySelectorAll("[data-t2]").forEach(c=>c.onchange=()=>{tr[c.dataset.t2]=c.checked;save()});
+  if(typeof bindNeverSink==="function")bindNeverSink();
   const w=$("g2Way");if(w)w.onclick=()=>{showTab("trading");setTimeout(()=>{const e=$("ttWay");if(e)e.scrollIntoView({behavior:"smooth",block:"start"})},300)};
   const d=$("g2Dir");if(d)d.onclick=async()=>{const r=await DESK.openFilters2();if(!r||!r.ok)toast("That folder doesn't exist yet: start PoE 2 once and it's created.")};
 }

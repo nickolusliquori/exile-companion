@@ -8,7 +8,7 @@ ID (like "lightning14") and the ascendancy ID (like "Ranger1"). Gems already car
 Output: p (hash -> passive ID), a (ascendancy name -> ID), n (item ID without "Metadata/Items/" -> name, for things traded
 on GGG's currency exchange, whose PoE 2 history names items by these IDs).
 """
-import json, os, sys
+import json, re, os, sys
 
 CX_CLASSES = {"StackableCurrency", "SoulCore", "Omen", "MapFragment", "Breachstone", "UniqueFragment", "Support Skill Gem",
               "Active Skill Gem", "Meta Skill Gem", "Talisman", "IncubatorStackable", "Incubator", "VaultKey", "MiscMapItem", "AtlasUpgradeItem"}
@@ -21,11 +21,16 @@ if __name__ == "__main__":
     repoe, pobtree, label = sys.argv[1:4]
     T = json.load(open(os.path.join(repoe, "passive_skill_trees", "Default.json"), encoding="utf-8"))
     p = {str(v["hash"]): v["id"] for v in T["passives"].values() if v.get("id") and v.get("hash") is not None}
-    P = json.load(open(pobtree, encoding="utf-8"))
     a = {}
-    for c in P.get("classes", []):
-        for asc in c.get("ascendancies", []):
-            if asc.get("internalId"): a[asc.get("name") or asc.get("id")] = asc["internalId"]
+    if pobtree.endswith(".json"):
+        P = json.load(open(pobtree, encoding="utf-8"))
+        for c in P.get("classes", []):
+            for asc in c.get("ascendancies", []):
+                if asc.get("internalId"): a[asc.get("name") or asc.get("id")] = asc["internalId"]
+    else:
+        # a new tree may ship as tree.lua only: read each ascendancy's internalId and name from it
+        L = open(pobtree, encoding="utf-8").read()
+        for iid, name in re.findall(r'internalId="([^"]+)",\s*name="([^"]+)"', L): a[name] = iid
     out = {"p": p, "a": a, "n": names(repoe), "v": label}
     app = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app")
     with open(os.path.join(app, "poe2ids.js"), "w", encoding="utf-8") as f:

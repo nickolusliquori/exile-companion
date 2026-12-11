@@ -634,3 +634,6 @@ ul.newsl{margin:0;padding-left:18px;display:grid;gap:6px}
 ul.newsl li{line-height:1.35}
 .pill.sm{font-size:.72rem;padding:1px 6px}
 .nsrow{align-items:flex-end}
+ol.acts2{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+ol.acts2 li{padding:4px 8px;border-left:3px solid var(--line);border-radius:4px}
+ol.acts2 li.on{border-left-color:var(--gold);background:var(--panel2)}

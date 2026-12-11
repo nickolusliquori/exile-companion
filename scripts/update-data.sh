@@ -33,7 +33,9 @@ git -C "$W/pob" sparse-checkout set --no-cone /LICENSE.md /src/Data/TimelessJewe
 PV="$(git -C "$W/pob" rev-parse --short HEAD)"
 clone https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2 "$W/pob2"
 TD2="$(git -C "$W/pob2" ls-tree -d --name-only HEAD src/TreeData/ | sed 's#.*/##' | grep -E '^[0-9]+_[0-9]+$' | sort -t_ -k1,1n -k2,2n | tail -1)"
-git -C "$W/pob2" sparse-checkout set --no-cone "/src/TreeData/$TD2/tree.json"
+git -C "$W/pob2" sparse-checkout set --no-cone "/src/TreeData/$TD2/tree.json" "/src/TreeData/$TD2/tree.lua"
+# a brand-new tree may come as tree.lua before tree.json
+T2F="$W/pob2/src/TreeData/$TD2/tree.json"; [ -f "$T2F" ] || T2F="$W/pob2/src/TreeData/$TD2/tree.lua"
 
 echo "Regenerating (trees $SV / $AV, RePoE $RV, PoB $PV)"
 FILES="app/treedata.js app/atlasdata.js app/ascdata.js app/classart.js app/craftdata.js app/mapmods.js app/timelessdata.js app/clusterdata.js app/itemart.js app/gemtips.js app/poe2ids.js"
@@ -45,7 +47,7 @@ python3 scripts/clusters.py "$W/pob" "$PV"
 python3 scripts/timeless.py "$W/pob" "$PV"
 python3 scripts/itemart.py "$W/repoe/data" "$W/repoe2/data" "$RV / $RV2"
 python3 scripts/gemtips.py "$W/repoe/data" "$W/repoe2/data" "$RV / $RV2"
-python3 scripts/poe2ids.py "$W/repoe2/data" "$W/pob2/src/TreeData/$TD2/tree.json" "$RV2 / $TD2"
+python3 scripts/poe2ids.py "$W/repoe2/data" "$T2F" "$RV2 / $TD2"
 python3 scripts/keep-if-same.py "$B" $FILES
 
 python3 - "$SV" "$AV" "$RV" "$PV" "$TD" "$RV2" "$TD2" <<'PY'
