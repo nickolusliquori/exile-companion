@@ -1856,7 +1856,10 @@ async function runSmoke() {
     });
     await run("GGG's currency exchange: an hour of PoE 1 and PoE 2 markets (public, no sign-in)", async () => {
       const id = (Math.floor(Date.now() / 3600e3) - 3) * 3600;
-      const p1 = await ggg.currencyHour(id), p2 = await ggg.currencyHour(id, "poe2");
+      const p1 = await ggg.currencyHour(id);
+      // an hour when PoE 2 was down (a launch, a patch) has no markets: look further back, up to a day
+      let p2 = await ggg.currencyHour(id, "poe2"), back2 = 0;
+      while (!(p2.markets || []).length && back2 < 24) { back2 += 3; await wait(1500); p2 = await ggg.currencyHour(id - back2 * 3600, "poe2"); }
       const n1 = (p1.markets || []).length, n2 = (p2.markets || []).length;
       const lg2 = [...new Set((p2.markets || []).map((m) => m.league))].slice(0, 4).join(", ");
       const ex2 = (p2.markets || []).filter((m) => (m.market_pair || String(m.market_id || "").split("|")).includes("Metadata/Items/Currency/CurrencyAddModToRare")).length;
@@ -1864,7 +1867,7 @@ async function runSmoke() {
       const fx = '<PathOfBuilding2><Build level="90" className="Ranger" ascendClassName="Deadeye"/><Items activeItemSet="1"><Item id="1">Rarity: RARE\nDoom Loop\nGold Ring\nItem Level: 80</Item><Item id="2">Rarity: UNIQUE\nWanderlust\nWrapped Sandals</Item><ItemSet id="1"><Slot name="Ring 1" itemId="1"/><Slot name="Boots" itemId="2"/></ItemSet></Items></PathOfBuilding2>';
       const gb = await js(mainWin.webContents, `loadScriptOnce('poe2.js','Poe2').then(P=>JSON.stringify(P._test.goalBases(${JSON.stringify(fx)})))`);
       const gbo = JSON.parse(gb || "{}"), fOk = (gbo.rare || [])[0] === "Gold Ring" && (gbo.unique || [])[0] === "Wrapped Sandals";
-      return { ok: n1 > 0 && n2 > 0 && ex2 > 0 && fOk, info: `PoE 2 filter bases ${fOk ? "read" : "WRONG " + gb} · PoE 1 ${n1} markets · PoE 2 ${n2} markets (${ex2} against exalted) in ${lg2 || "no leagues"}` };
+      return { ok: n1 > 0 && n2 > 0 && ex2 > 0 && fOk, info: `PoE 2 filter bases ${fOk ? "read" : "WRONG " + gb}${back2 ? ` · PoE 2 had no markets in the newest hours, used ${back2} h earlier` : ""} · PoE 1 ${n1} markets · PoE 2 ${n2} markets (${ex2} against exalted) in ${lg2 || "no leagues"}` };
     });
     await run("easy to find: setup starts with the game, long pages get On this page chips", async () => {
       const r = await js(mainWin.webContents, `(async()=>{const st=wizSteps().map(x=>x[0]).join(',');showTab('maps');await new Promise(r=>setTimeout(r,3200));const n=document.querySelectorAll('#tab-maps nav.secnav.auto button').length;showTab('home');return {st,n}})()`);
@@ -1966,8 +1969,10 @@ async function runSmoke() {
         setGame("poe1", "smoke"); return { ok: false, info: "bulk exchange: " + bulk.replace(/\s+/g, " ").slice(0, 200) + " || " + dbg.join(" || ") };
       }
       const back = setGame("poe1", "smoke"); await wait(800);
-      const ok2 = /Cheapest listed/i.test(out) && / ex\b/.test(out) && /exalted/i.test(out) && /PoE2 · League/.test(out);
-      return { ok: ok2 && back && cfg.game === "poe1", info: `${ui} · back to ${cfg.game} · price window: ${out.replace(/\s+/g, " ").slice(-700)} · bulk: ${(bulk.match(/Best ratio[\s\S]{0,40}/) || [""])[0].replace(/\s+/g, " ")}` };
+      // a brand-new league (launch day) can have nothing listed yet: the search still has to reach PoE 2's trade site
+      const fresh = /No listings|No matches/i.test(out) && /PoE2 · League/.test(out);
+      const ok2 = fresh || (/Cheapest listed/i.test(out) && / ex\b/.test(out) && /exalted/i.test(out) && /PoE2 · League/.test(out));
+      return { ok: ok2 && back && cfg.game === "poe1", info: `${ui}${fresh ? " · NOTE: nothing listed yet in this league" : ""} · back to ${cfg.game} · price window: ${out.replace(/\s+/g, " ").slice(-700)} · bulk: ${(bulk.match(/Best ratio[\s\S]{0,40}/) || [""])[0].replace(/\s+/g, " ")}` };
     });
     // Windows media controls ("now playing"): must answer; nothing playing is fine
     await run("Windows media bridge answers", async () => {
@@ -2076,11 +2081,12 @@ async function runSmoke() {
       const r4 = up && up.text ? await pobCompare(up.text, ["Ring 1"], "poe2") : null;
       setGame("poe1", "smoke"); await wait(800);
       pobStop("poe2");
-      if (!up || !up.ok || !up.n || !(r4 && r4.ok)) return { ok: false, info: "upgrade search: " + JSON.stringify(up).slice(0, 400) + " · PoB: " + JSON.stringify(r4).slice(0, 200) };
+      const empty = up && up.ok && up.total === 0;   // a brand-new league can have no rings listed yet
+      if (!up || !up.ok || (!empty && (!up.n || !(r4 && r4.ok)))) return { ok: false, info: "upgrade search: " + JSON.stringify(up).slice(0, 400) + " · PoB: " + JSON.stringify(r4).slice(0, 200) };
       const b = r.ok && r.summary && r.summary.best, b3 = r3.ok && r3.summary && r3.summary.best;
       const same = b && b3 && Math.abs((b3.d.life || 0) - ((r.summary.all.find((x) => x.slot === "Ring 1") || {}).d || {}).life) < 0.5;
       return { ok: !!b && b.d.life > 0 && b.d.fire > 0 && !!(stats && stats.ok) && !!same,
-        info: b ? `${b.slot}: life +${Math.round(b.d.life)}, fire +${Math.round(b.d.fire)}%, EHP ${b.ehpPct.toFixed(1)}% · blank build ${tb} ms, compare ${tc} ms · stats ${stats && stats.ok ? `${stats.class || "?"} level ${stats.level} life ${Math.round(stats.now.life)}` : JSON.stringify(stats).slice(0, 120)} · trade item ${same ? "reads the same" : "DIFFERS: " + JSON.stringify(r3).slice(0, 200)} · upgrade search: ${up.total} rings, top one ${r4.summary && r4.summary.best ? `life ${Math.round(r4.summary.best.d.life)}, EHP ${r4.summary.best.ehpPct.toFixed(1)}%` : "no change"}` : JSON.stringify(r).slice(0, 300) };
+        info: (empty ? "NOTE: no rings listed yet in this league, so the trade-item compare was skipped · " : "") + (b ? `${b.slot}: life +${Math.round(b.d.life)}, fire +${Math.round(b.d.fire)}%, EHP ${b.ehpPct.toFixed(1)}% · blank build ${tb} ms, compare ${tc} ms · stats ${stats && stats.ok ? `${stats.class || "?"} level ${stats.level} life ${Math.round(stats.now.life)}` : JSON.stringify(stats).slice(0, 120)} · trade item ${same ? "reads the same" : "DIFFERS: " + JSON.stringify(r3).slice(0, 200)} · upgrade search: ${up.total} rings, top one ${r4 && r4.summary && r4.summary.best ? `life ${Math.round(r4.summary.best.d.life)}, EHP ${r4.summary.best.ehpPct.toFixed(1)}%` : "no change"}` : JSON.stringify(r).slice(0, 300)) };
     });
     await run("safe-mode state answers", () => ({ info: JSON.stringify({ safe: SAFE }) }));
   } catch (e) { step("test run", false, (e && e.stack) || e); }
