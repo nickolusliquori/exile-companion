@@ -1028,6 +1028,21 @@ try {
   ok("1.57: Steam news, NeverSink's filters");
 } catch (e) { fail("1.57 sources: " + e.message); }
 
+// 1.58: PoE 2's zone-by-zone campaign route for 1.0
+try {
+  const src = fs.readFileSync(path.join(appDir, "poe2.js"), "utf8");
+  const C = new Function(src.slice(src.indexOf("const CAMP2=["), src.indexOf("const K2=")) + ";return {CAMP2,ZONE2ACT};")();
+  assert(C.CAMP2.length === 6 && C.CAMP2.map((a) => a.act).join() === "1,2,3,4,5,6", "six acts");
+  // every one of 1.0's 96 campaign zones is on the route, once
+  const zones = C.CAMP2.flatMap((a) => a.steps.flatMap((x) => x.z || []));
+  assert(zones.length === 96 && new Set(zones).size === 96, "96 zones: " + zones.length);
+  assert(C.ZONE2ACT["oriath harbour"].act === 5 && C.ZONE2ACT["nexus of nightmare"].act === 6 && C.ZONE2ACT["the riverbank"].act === 1, "zone lookup");
+  assert(C.CAMP2.every((a) => a.steps.filter((x) => x.k === "boss").length === 1 && a.steps[a.steps.length - 1].k === "boss"), "each act ends with its boss");
+  assert(C.CAMP2[4].town === "The Hideaway" && C.CAMP2[5].town === "All That Remains", "1.0 towns");
+  assert(C.CAMP2.slice(0, 4).every((a) => a.steps.filter((x) => x.k === "pt").length === 2), "two point quests in each of Acts 1 to 4");
+  ok("1.58: PoE 2 1.0 campaign route, 6 acts and 96 zones");
+} catch (e) { fail("1.58 PoE 2 route: " + e.message); }
+
 // immersive overlays: game window detection (Windows answers only about windows; nothing from the game)
 try {
   const { createGameWatch, isGameWindow } = require("../lib/gamewin");

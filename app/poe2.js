@@ -286,13 +286,89 @@ function renderHome(){
 P2.renderHome=renderHome;
 /* ---------- PoE 2 guide page (Play → PoE 2 guide) ----------
    Live zone and level from your game log, the six acts of 1.0, ascendancy trials, endgame pointers and loot filters. */
-// PoE 2 1.0's campaign: six acts (Acts 5 and 6 replaced the Early Access Interludes)
-const ACTS2=[[1,"Clearfell Encampment","Free the Hooded One; the King in the Mists gives your first Spirit; Count Geonor"],
-  [2,"Ardura Caravan","The desert map, the Trial of the Sekhemas (first ascension), Jamanra"],
-  [3,"Ziggurat Encampment","The Trial of Chaos, the Vaal city in the past, Doryani"],
-  [4,"Kingsmarch","Sailing between the Karui islands"],
-  [5,"Oriath","New in 1.0: back to Oriath against the Twilight Order"],
-  [6,"Oriath","New in 1.0: the end of the story and the Beast"]];
+// PoE 2 1.0's campaign: six acts (Acts 5 and 6 replaced the Early Access Interludes), zone by zone.
+// Zones and area levels are 1.0's; k marks steps worth a permanent reward ("pt" passive points, "perm" another
+// permanent bonus), an ascension trial ("trial") or the act boss ("boss"). z lists the zones a step covers, so the
+// game log can show where you are.
+const CAMP2=[
+ {act:1,town:"Clearfell Encampment",lvl:[14,16],tip:"Kill Beira and the Crowbell and bring back Una's Lute: four points, a resistance and a Spirit boost you can't get later.",steps:[
+  {t:"The Riverbank: kill The Bloated Miller, then reach Clearfell Encampment.",z:["The Riverbank"]},
+  {t:"Clearfell: kill Beira of the Rotten Pack and use the Head of the Winter Wolf: +10% Cold Resistance.",k:"perm",z:["Clearfell"]},
+  {t:"Mud Burrow: kill The Devourer.",z:["Mud Burrow"]},
+  {t:"The Grelwood → The Red Vale: kill The Rust King.",z:["The Grelwood","The Red Vale"]},
+  {t:"The Grim Tangle → Cemetery of the Eternals: kill Lachlann of Endless Lament.",z:["The Grim Tangle","Cemetery of the Eternals"]},
+  {t:"Mausoleum of the Praetor and Tomb of the Consort: kill Draven and Asinia.",z:["Mausoleum of the Praetor","Tomb of the Consort"]},
+  {t:"Hunting Grounds: kill The Crowbell and read its book: +2 passive points.",k:"pt",z:["Hunting Grounds"]},
+  {t:"Freythorn: kill The King in the Mists: +30 Spirit.",k:"perm",z:["Freythorn"]},
+  {t:"Ogham Farmlands: find Una's Lute in a farm hut and bring it to Una: +2 passive points.",k:"pt",z:["Ogham Farmlands"]},
+  {t:"Ogham Village: kill The Executioner and bring the Smithing Tools back to the smith.",z:["Ogham Village"]},
+  {t:"The Manor Ramparts → Ogham Manor: kill Candlemass, the Living Rite (+20 maximum Life) and Count Geonor.",k:"boss",z:["The Manor Ramparts","Ogham Manor","Root Hollow"]}]},
+ {act:2,town:"The Ardura Caravan",lvl:[30,32],tip:"Do the Trial of the Sekhemas as soon as you have the Barya from Balbala: two ascendancy points this early are a big jump.",steps:[
+  {t:"Vastiri Outskirts: kill Rathbreaker, then reach the Ardura Caravan.",z:["Vastiri Outskirts"]},
+  {t:"Mawdun Quarry → Mawdun Mine: kill Rudja, the Dread Engineer.",z:["Mawdun Quarry","Mawdun Mine"]},
+  {t:"Traitor's Passage: kill Balbala, the Traitor for the Barya that opens the Trial of the Sekhemas.",z:["Traitor's Passage"]},
+  {t:"The Halani Gates: face Jamanra, the Risen King.",z:["The Halani Gates"]},
+  {t:"Keth: kill Kabala, Constrictor Queen (+2 passive points) and place the relic at the altar for +1 Charm Slot.",k:"pt",z:["Keth"]},
+  {t:"Trial of the Sekhemas (area level 22): your first ascension, 2 ascendancy points.",k:"trial",z:["Trial of the Sekhemas"]},
+  {t:"Mastodon Badlands → The Bone Pits (Ekbab), Valley of the Titans → The Titan Grotto (Zalmarath, the Colossus), The Lost City → Buried Shrines (Azarian).",z:["Mastodon Badlands","The Bone Pits","Valley of the Titans","The Titan Grotto","The Lost City","Buried Shrines"]},
+  {t:"Deshar → Path of Mourning: find the Final Letter and bring it to Shambrin: +2 passive points.",k:"pt",z:["Deshar","Path of Mourning"]},
+  {t:"The Spires of Deshar: kill Tor Gul and pray at the Sisters of Garukhan shrine: +10% Lightning Resistance.",k:"perm",z:["The Spires of Deshar"]},
+  {t:"The Dreadnought's Wake → Dreadnought: kill Jamanra, the Abomination.",k:"boss",z:["The Dreadnought's Wake","Dreadnought"]}]},
+ {act:3,town:"Ziggurat Encampment",lvl:[44,46],tip:"The Trial of Chaos needs the Inscribed Ultimatum from the chimera; do it in this act for ascendancy points 3 and 4.",steps:[
+  {t:"Sandswept Marsh: kill Rootdredge, then reach the Ziggurat Encampment.",z:["Sandswept Marsh"]},
+  {t:"Jungle Ruins: kill Mighty Silverfist: +2 passive points.",k:"pt",z:["Jungle Ruins"]},
+  {t:"Infested Barrens → The Venom Crypts: take the Venom Vial and choose stun threshold, ailment threshold or mana regeneration.",k:"perm",z:["Infested Barrens","The Venom Crypts"]},
+  {t:"Chimeral Wetlands: kill Xyclucian, the Chimera for the Inscribed Ultimatum.",z:["Chimeral Wetlands"]},
+  {t:"Jiquani's Machinarium: kill Blackjaw, the Remnant: +10% Fire Resistance. Then Jiquani's Sanctum: Zicoatl.",k:"perm",z:["Jiquani's Machinarium","Jiquani's Sanctum"]},
+  {t:"The Temple of Chaos → The Trial of Chaos (area level 38): ascendancy points 3 and 4.",k:"trial",z:["The Temple of Chaos","The Trial of Chaos"]},
+  {t:"The Matlan Waterways → The Azak Bog: kill Ignagduk, the Bog Witch: +30 Spirit.",k:"perm",z:["The Matlan Waterways","The Azak Bog"]},
+  {t:"The Drowned City → The Molten Vault (Mektul) and Apex of Filth (The Queen of Filth).",z:["The Drowned City","The Molten Vault","Apex of Filth"]},
+  {t:"Temple of Kopec: kill Ketzuli, then go back in time to Utzaal: kill Viper Napuatzi.",z:["Temple of Kopec","Utzaal"]},
+  {t:"Library of Kamasa → Aggorat: take the Sacrificial Heart: +2 passive points.",k:"pt",z:["Library of Kamasa","Aggorat"]},
+  {t:"The Black Chambers: kill Doryani, Royal Thaumaturge.",k:"boss",z:["The Black Chambers"]}]},
+ {act:4,town:"Kingsmarch",lvl:[52,54],tip:"Act 4 is islands you sail between from Kingsmarch; the order is up to you, but don't skip the tattoos and the two point quests.",steps:[
+  {t:"Isle of Kin → Volcanic Warrens: kill The Blind Beast and Krutog, Lord of Kin.",z:["Isle of Kin","Volcanic Warrens"]},
+  {t:"Kedge Bay → Journey's End: kill Captain Hartlin and finish Omniphobia: +2 passive points.",k:"pt",z:["Kedge Bay","Journey's End"]},
+  {t:"Whakapanu Island: kill the Great White One and bring the fin back: a defensive bonus of your choice.",k:"perm",z:["Whakapanu Island"]},
+  {t:"Eye of Hinekora: +5% maximum Mana. Halls of the Dead: three tattoos (+5 to an attribute or +5% to a resistance).",k:"perm",z:["Eye of Hinekora","Halls of the Dead"]},
+  {t:"Abandoned Prison → Solitary Confinement: kill The Prisoner and choose a flask recovery bonus.",k:"perm",z:["Abandoned Prison","Solitary Confinement"]},
+  {t:"Shrike Island (Scourge of the Skies) and Singing Caverns (Diamora, the Song of Death).",z:["Shrike Island","Singing Caverns"]},
+  {t:"Trial of the Ancestors: beat Yama The White: +2 passive points (not an ascension trial).",k:"pt",z:["Trial of the Ancestors"]},
+  {t:"Arastas → The Excavation: kill Benedictus, First Herald of Utopia.",z:["Arastas","The Excavation"]},
+  {t:"Isle of Decay, Plunder's Point and Brinerot Cove, then Ngakanu.",z:["Isle of Decay","Plunder's Point","Brinerot Cove","Ngakanu"]},
+  {t:"Heart of the Tribe: kill Tavakai, the Chieftain.",k:"boss",z:["Heart of the Tribe"]}]},
+ {act:5,town:"The Hideaway",lvl:[59,61],tip:"New in 1.0. The Cisterns gives 5% more maximum Life; other Act 5 rewards (passive points, Spirit, chaos resistance) are still being confirmed, so clear side areas and read what bosses drop.",steps:[
+  {t:"Oriath Harbour: kill Odyg, the Watch Sergeant, then reach The Hideaway.",z:["Oriath Harbour"]},
+  {t:"Slums of Theopolis: kill Ursea, Matron of the Slumborn.",z:["Slums of Theopolis"]},
+  {t:"The Cisterns: kill The Vermin Lord and restore the supply: +5% maximum Life.",k:"perm",z:["The Cisterns"]},
+  {t:"Plaza of Patrons (The Profane Colossus) → The Grand Arena: kill Thrax, Cyclops of Trarthus.",z:["Plaza of Patrons","The Grand Arena"]},
+  {t:"Eternal Pantheon (Phanos) and The Hallowed Tombs (Caelus, Blighted Knight).",z:["Eternal Pantheon","The Hallowed Tombs"]},
+  {t:"Gardens of Cecilia → Fallen Estates; the Blighted Crypt is optional (Heart of the Blight).",z:["Gardens of Cecilia","Fallen Estates","Blighted Crypt"]},
+  {t:"Estate of the High Templar: kill Siro, the Tortured Beast. Then The Undercroft.",z:["Estate of the High Templar","The Undercroft"]},
+  {t:"Den of Pleasure (optional): Armando, the Showman.",z:["Den of Pleasure"]},
+  {t:"Cradle of the Nine (Paulius) → The Procession Hall (Nero, Pontifex of Utopia).",z:["Cradle of the Nine","The Procession Hall"]},
+  {t:"Noble Terraces (Magnus) → Square of the Saviour: kill Lumerius, the Saviour.",k:"boss",z:["Noble Terraces","Square of the Saviour"]}]},
+ {act:6,town:"All That Remains",lvl:[64,65],tip:"New in 1.0 and short: seven areas of dreams. Finish it for the endgame, and check your resistances first.",steps:[
+  {t:"Corrupted Expanse, then reach All That Remains.",z:["Corrupted Expanse"]},
+  {t:"The dreams, in any order: Asala's Dream, Doryani's Dream and Tavakai's Dream.",z:["Asala's Dream","Doryani's Dream","Tavakai's Dream"]},
+  {t:"Oriana's Dream: Oriana, the Fractured.",z:["Oriana's Dream"]},
+  {t:"Domain of the Beast → Nexus of Nightmare: kill The Beast. The endgame opens.",k:"boss",z:["Domain of the Beast","Nexus of Nightmare"]}]}];
+const ZONE2ACT={};CAMP2.forEach(a=>a.steps.forEach((s,i)=>(s.z||[]).forEach(z=>ZONE2ACT[z.toLowerCase()]={act:a.act,i})));
+const K2={pt:"+2 points",perm:"Permanent",trial:"Ascension",boss:"Act boss"};
+// where the game log says you are: the act and step whose zones include your zone
+function campHere(name){return name?ZONE2ACT[String(name).toLowerCase()]||null:null}
+function campHtml(here,lvl){
+  const c=(S.p2=S.p2||{}).camp||(S.p2.camp={});
+  const done=a=>a.steps.every((s,i)=>c[a.act+"-"+i]);
+  if(here&&S.p2.hereAct!==here.act){S.p2.hereAct=here.act;S.p2.campFollow=true}   // entering a new act follows you again
+  let act=S.p2.campAct;if(here&&S.p2.campFollow!==false)act=here.act;if(!act){const f=CAMP2.find(a=>!done(a));act=f?f.act:6}
+  const A=CAMP2[act-1],[lo,hi]=A.lvl,n=A.steps.filter((s,i)=>c[act+"-"+i]).length;
+  return `<div class="actseg" role="group" aria-label="Act">${CAMP2.map(a=>`<button data-c2act="${a.act}" aria-pressed="${a.act===act}" class="${done(a)?"done":""}">${a.act}</button>`).join("")}</div>
+    <div class="row" style="justify-content:space-between"><b>Act ${act} · ${esc(A.town)}</b><span class="pill gold">Aim for level ${lo}–${hi} at the act boss</span></div>
+    ${lvl&&lvl<lo-3?`<p class="small" style="margin:0"><span class="pill warn">You're level ${lvl}: a little low for the end of this act</span></p>`:""}
+    <ul class="clean c2steps">${A.steps.map((s,i)=>{const k=act+"-"+i,on=here&&here.act===act&&here.i===i;return `<li${on?' class="here"':""}><label class="check ${c[k]?"done":""}"><input type="checkbox" data-c2="${k}"${c[k]?" checked":""}><div>${esc(s.t)}${s.k?` <span class="pill sm ${s.k==="boss"?"":"good"}">${K2[s.k]}</span>`:""}${on?' <span class="pill sm gold">You are here</span>':""}</div></label></li>`}).join("")}</ul>
+    <p class="small muted" style="margin:0">${n}/${A.steps.length} done. ${esc(A.tip)}</p>`;
+}
 const TRIALS2=[["t1","First ascendancy (2 points)"],["t2","Second ascendancy (2 points)"],["t3","Third ascendancy (2 points)"],["t4","Fourth ascendancy (2 points)"]];
 const W2=s=>"https://www.poe2wiki.net/wiki/"+encodeURIComponent(s.replace(/ /g,"_"));
 function renderGuide(){
@@ -308,8 +384,8 @@ function renderGuide(){
       ${z?`<div class="stats">${statBox("Zone",esc(z.name||z.id))}${statBox("Area level",z.lvl||"–")}${statBox("Your level",lvl||"–")}</div>
         ${xp?`<p class="small" style="margin:0"><span class="pill ${xp.cls}">${esc(xp.label)}</span></p>`:""}${act?`<p class="small muted" style="margin:0">Act ${act}</p>`:""}`
         :`<p class="small" style="margin:0">${DESK?"Play PoE 2 with the app open: your zone, its area level and your level show here (and on the overlay) from your game log.":"In the desktop app, your zone, area level and level show here from your game log."}</p>`}
-      <ol class="acts2">${ACTS2.map(([n,t,d])=>`<li${act===n?' class="on" aria-current="step"':""}><b>Act ${n}</b> <span class="muted small">${esc(t)}</span><div class="small">${esc(d)}</div></li>`).join("")}</ol>
-      <p class="small muted" style="margin:0">1.0 has six acts: Acts 5 and 6 replaced the Interludes. Keep the overlay on to see your level against the area level as you go.</p>
+      ${campHtml(campHere(z&&z.name),lvl)}
+      <p class="small muted" style="margin:0">1.0's six acts, zone by zone (Acts 5 and 6 replaced the Interludes). Tick steps as you go; with the game log on, the act you're in opens by itself.</p>
       <div class="row"><button class="btn ghost small" data-g2="${W2("Campaign")}">Campaign on the wiki</button></div></div>
     <div class="card"><h2>${ico("flag")}Ascendancy trials</h2>
       <p class="small" style="margin:0">You earn ascendancy points in pairs by finishing an ascension trial: the <b>Trial of the Sekhemas</b> or the <b>Trial of Chaos</b>. Each later trial needs a higher-level key or offering.</p>
@@ -342,9 +418,13 @@ function renderGuide(){
   root.querySelectorAll("[data-g2]").forEach(b=>b.onclick=()=>go(b.dataset.g2));
   root.querySelectorAll("[data-t2]").forEach(c=>c.onchange=()=>{tr[c.dataset.t2]=c.checked;save()});
   if(typeof bindNeverSink==="function")bindNeverSink();
+  root.querySelectorAll("[data-c2act]").forEach(b=>b.onclick=()=>{S.p2.campAct=+b.dataset.c2act;S.p2.campFollow=false;save();renderGuide()});
+  root.querySelectorAll("[data-c2]").forEach(cb=>cb.onchange=()=>{S.p2.camp[cb.dataset.c2]=cb.checked;
+    const a=CAMP2[+cb.dataset.c2.split("-")[0]-1];if(cb.checked&&a.steps.every((s,i)=>S.p2.camp[a.act+"-"+i])&&a.act<6){S.p2.campAct=a.act+1;S.p2.campFollow=true}
+    save();renderGuide()});
   const w=$("g2Way");if(w)w.onclick=()=>{showTab("trading");setTimeout(()=>{const e=$("ttWay");if(e)e.scrollIntoView({behavior:"smooth",block:"start"})},300)};
   const d=$("g2Dir");if(d)d.onclick=async()=>{const r=await DESK.openFilters2();if(!r||!r.ok)toast("That folder doesn't exist yet: start PoE 2 once and it's created.")};
 }
 P2.renderGuide=renderGuide;
-P2._test={goalBases,summary,apiItemText,weightsFor,importBuild,search,buildFile};
+P2._test={CAMP2,ZONE2ACT,campHere,goalBases,summary,apiItemText,weightsFor,importBuild,search,buildFile};
 })();

@@ -2,6 +2,14 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.58.0] - 2026-12-12
+
+### Added
+- **PoE 2 campaign route, zone by zone.** The PoE 2 guide page now has all six acts of 1.0 as a checklist: every one of the 96 campaign zones in order, the bosses, the target level at each act boss, and the permanent rewards confirmed so far (passive points, Spirit, resistances, Life, the charm slot and the other choices) marked. With the game log on, it opens the act you're in and marks the step for your zone. Act 5's rewards beyond The Cisterns are still being confirmed by the community, so the route only lists the confirmed one for now.
+
+### Changed
+- **Prices refresh every hour, reliably.** GitHub was only starting the hourly price job every 6 to 12 hours. Each run now starts the next one itself when it finishes (with GitHub's schedule kept as a backup), so poe.ninja prices for both games stay at most an hour old.
+
 ## [1.57.2] - 2026-12-12
 
 ### Changed

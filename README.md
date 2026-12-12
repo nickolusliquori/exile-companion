@@ -134,7 +134,7 @@ Switch with **PoE 1 / PoE 2** in the top bar; the desktop app switches by itself
 | Page | What it does |
 |---|---|
 | **Build** | Your PoE 2 build from **Path of Building for PoE 2**: its numbers, the **PoE 2 upgrade finder** (ranks PoE 2 trade listings by what they do to your build), export to the game's **Build Planner**, and a **loot filter add-on** for your build's bases (saved to PoE 2's filter folder or uploaded to your GGG account). |
-| **PoE 2 guide** (Play) | Leveling (your zone, area level and XP from the game log), ascendancy trials you've done, endgame steps and loot filter links. |
+| **PoE 2 guide** (Play) | The 1.0 campaign route zone by zone (all six acts, bosses, target levels and permanent rewards), your zone, area level and XP from the game log, ascendancy trials, endgame steps and NeverSink's PoE 2 filter in one click. |
 | **Trading** | Price checks (in exalted orbs), trade whispers, stash highlight and chat scanner on PoE 2's trade site, and **currency trends** from GGG's PoE 2 currency exchange (Account page, desktop). |
 
 The campaign route, atlas, crafting and the loot filter editor are PoE 1 only.
@@ -218,6 +218,7 @@ Recent releases (every one is in the [changelog](CHANGELOG.md)):
 
 | Version | Highlights |
 |---|---|
+| 1.58 | **PoE 2 campaign route** for 1.0, zone by zone, and prices that refresh every hour |
 | 1.57 | **News and patch notes** on Home (GGG's announcements for your game), **NeverSink's filter** in one click for PoE 1 and PoE 2 |
 | 1.55 | PoE 2 currency trends from GGG's exchange, PoE 2 loot filter, Twitch channel from your GGG account, a "which game?" step in setup, **On this page** chips on long pages |
 | 1.54 | Tooltips framed like the game's (items, gems, passives), the ascendancy tree, jewels with radius rings on the tree, weapon set I / II, a damage breakdown, **Node power** from Path of Building |
