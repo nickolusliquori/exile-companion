@@ -1944,6 +1944,10 @@ async function runSmoke() {
         let lg = ""; try { const r = await http({ url: "https://www.pathofexile.com/api/trade2/data/leagues" }); lg = `leagues ${r.status}: ${JSON.stringify((r.data && r.data.result) || r.data).slice(0, 300)}`; } catch (e) { lg = "leagues error " + e.message; }
         return { ok: false, info: `game ${cfg.game}, window ${ui}, cfg league ${cfg.league} · ${lg}` };
       }
+      // the overlay follows PoE 2's route: Clearfell is Act 1, step 2
+      let ov = null; for (let i = 0; i < 20; i++) { await wait(400); ov = lastOverlayData; if (ov && ov.game === "poe2" && ov.campaign) break; }
+      const ovOk = !!(ov && ov.mode === "campaign" && ov.campaign && ov.campaign.act === 1 && (ov.campaign.steps || []).some((s) => s.here && /Clearfell/.test(s.text)));
+      if (!ovOk) { setGame("poe1", "smoke"); return { ok: false, info: "overlay in PoE 2: " + JSON.stringify(ov && { mode: ov.mode, game: ov.game, campaign: ov.campaign }).slice(0, 400) }; }
       const ring = "Item Class: Rings\r\nRarity: Rare\r\nSmoke Knuckle\r\nGold Ring\r\n--------\r\nItem Level: 80\r\n--------\r\n+14% to [Resistances|Lightning Resistance]\r\n+19 to [Intelligence|Intelligence]\r\n";
       showPrice(ring);
       let out = "";
@@ -1973,7 +1977,7 @@ async function runSmoke() {
       // a brand-new league (launch day) can have nothing listed yet: the search still has to reach PoE 2's trade site
       const fresh = /No listings|No matches/i.test(out) && /PoE2 · League/.test(out);
       const ok2 = fresh || (/Cheapest listed/i.test(out) && / ex\b/.test(out) && /exalted/i.test(out) && /PoE2 · League/.test(out));
-      return { ok: ok2 && back && cfg.game === "poe1", info: `${ui}${fresh ? " · NOTE: nothing listed yet in this league" : ""} · back to ${cfg.game} · price window: ${out.replace(/\s+/g, " ").slice(-700)} · bulk: ${(bulk.match(/Best ratio[\s\S]{0,40}/) || [""])[0].replace(/\s+/g, " ")}` };
+      return { ok: ok2 && back && cfg.game === "poe1", info: `${ui} · overlay: Act 1 route, here at Clearfell${fresh ? " · NOTE: nothing listed yet in this league" : ""} · back to ${cfg.game} · price window: ${out.replace(/\s+/g, " ").slice(-700)} · bulk: ${(bulk.match(/Best ratio[\s\S]{0,40}/) || [""])[0].replace(/\s+/g, " ")}` };
     });
     // Windows media controls ("now playing"): must answer; nothing playing is fine
     await run("Windows media bridge answers", async () => {

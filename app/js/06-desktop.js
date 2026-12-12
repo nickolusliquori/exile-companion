@@ -78,8 +78,12 @@ function buildOverlayPayload(){
   p.trades=TRADES.filter(t=>Date.now()-t.t<20*60e3).slice(0,3).map(t=>({name:t.name,item:t.item,price:`${t.amount} ${t.currency}`,where:t.tab?`"${t.tab}" left ${t.left}, top ${t.top}`:"",joined:t.joined,cmds:tradeCmds(t)}));
   const c=LIVE.cfg||{};
   p.hint=`${keyName(c.pageHotkey||"Ctrl+Shift+P")}: pages · ${keyName(c.interactHotkey||"Ctrl+Shift+I")}: click mode · ${keyName(c.copyHotkey||"Ctrl+Shift+F")}: copy search · ${keyName(c.overlayHotkey||"Ctrl+Shift+O")}: hide`;
-  if(mode==="poe2"){
-    // PoE 2: zone, level, trades and the session count; the PoE 1 campaign steps and map strategies don't apply
+  const c2=mode==="poe2"&&window.Poe2&&Poe2.campOverlay&&!(z&&LIVE.map&&!isTownOrHideout(z.id))?Poe2.campOverlay(z&&z.name):null;
+  if(c2){
+    // PoE 2 in the campaign: the next steps of 1.0's route for the act you're in
+    p.mode="campaign";p.campaign=c2;p.notes=null;p.regex="";p.regexLabel="";
+  } else if(mode==="poe2"){
+    // PoE 2 after the campaign (or in a map): zone, level, trades and the session count
     const maps=S.session.maps,timed=maps.filter(m=>m.dur),mapMs=timed.reduce((a,m)=>a+m.dur,0);
     p.mode="maps";
     p.maps={current:z&&LIVE.map&&!isTownOrHideout(z.id)?LIVE.map:null,session:{count:maps.length,avgMs:timed.length?mapMs/timed.length:0,div:null,goal:null},avoid:[],strat:null,next:null,cards:[]};
@@ -194,7 +198,10 @@ async function initDesktop(){
   DESK.onOverlayInteractive(v=>{LIVE.interactive=v;renderDesktop()});
   DESK.onOverlayVisible(v=>{LIVE.overlayVisible=v;renderDesktop()});
   DESK.onOverlayAction(a=>{
-    if(a&&a.type==="tick"&&a.key){S.camp=S.camp||{};S.camp[a.key]=true;save();renderCampaign();publishOverlay()}
+    if(a&&a.type==="tick"&&a.key){
+      if(a.key.startsWith("p2:")){S.p2=S.p2||{};S.p2.camp=S.p2.camp||{};S.p2.camp[a.key.slice(3)]=true;save();if(window.Poe2&&CUR_TAB==="guide2")Poe2.renderGuide()}
+      else{S.camp=S.camp||{};S.camp[a.key]=true;save();renderCampaign()}
+      publishOverlay()}
   });
   renderDesktop();
   publishOverlay();
@@ -1076,7 +1083,7 @@ function applyGameMode(){
   document.querySelectorAll("#gameSwitch [data-game]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.game===g)));
   const n=$("p2Note");if(n)n.hidden=!p2;
   const hp=$("homeP2");if(hp)hp.hidden=!p2;
-  if(p2)loadScriptOnce("poe2.js","Poe2").then(P=>{P.render();P.renderHome();P.renderGuide()}).catch(e=>{const r=$("p2Build");if(r)r.innerHTML=`<div class="card">${esc("Couldn't load the PoE 2 build page: "+(e.message||e))}</div>`});
+  if(p2)loadScriptOnce("poe2.js","Poe2").then(P=>{P.render();P.renderHome();P.renderGuide();publishOverlay()}).catch(e=>{const r=$("p2Build");if(r)r.innerHTML=`<div class="card">${esc("Couldn't load the PoE 2 build page: "+(e.message||e))}</div>`});
   if(!tabVisible(CUR_TAB))showTab("home");else syncNav();
   if(CUR_TAB==="home"&&typeof renderHome==="function")setTimeout(renderHome,0);
   showGameLabel();

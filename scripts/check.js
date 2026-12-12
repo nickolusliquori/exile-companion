@@ -1040,7 +1040,15 @@ try {
   assert(C.CAMP2.every((a) => a.steps.filter((x) => x.k === "boss").length === 1 && a.steps[a.steps.length - 1].k === "boss"), "each act ends with its boss");
   assert(C.CAMP2[4].town === "The Hideaway" && C.CAMP2[5].town === "All That Remains", "1.0 towns");
   assert(C.CAMP2.slice(0, 4).every((a) => a.steps.filter((x) => x.k === "pt").length === 2), "two point quests in each of Acts 1 to 4");
-  ok("1.58: PoE 2 1.0 campaign route, 6 acts and 96 zones");
+  // the overlay's next steps
+  const ov = new Function("S", src.slice(src.indexOf("const CAMP2=["), src.indexOf("const K2=")) + src.match(/function campHere\(name\)\{[^\n]*\}/)[0] + ";" + src.slice(src.indexOf("function campOverlay("), src.indexOf("P2.campOverlay=")) + ";return campOverlay;");
+  const S1 = { p2: { camp: { "5-0": true, "5-1": true } } }, o1 = ov(S1)("The Grand Arena");
+  assert(o1.act === 5 && o1.steps[0].here && /Grand Arena/.test(o1.steps[0].text) && o1.steps[0].key === "p2:5-3" && o1.steps.length <= 4, "overlay starts at your step: " + JSON.stringify(o1.steps[0]));
+  const o2 = ov({ p2: { camp: { "1-0": true } } })(null);
+  assert(o2.act === 1 && o2.steps[0].key === "p2:1-1", "no zone: the first open act");
+  const all = {}; for (let a = 1; a <= 6; a++) for (let i = 0; i < 12; i++) all[a + "-" + i] = true;
+  assert(ov({ p2: { camp: all } })(null) === null && ov({ p2: { camp: all } })("Oriath Harbour").act === 5, "a finished campaign leaves the overlay to maps, unless you walk back in");
+  ok("1.58: PoE 2 1.0 campaign route, 6 acts and 96 zones, on the overlay too");
 } catch (e) { fail("1.58 PoE 2 route: " + e.message); }
 
 // immersive overlays: game window detection (Windows answers only about windows; nothing from the game)

@@ -32,6 +32,7 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .step input{margin:2px 0 0;accent-color:var(--gold);flex:none;pointer-events:none}
 body.interactive .step input{pointer-events:auto;cursor:pointer}
 .tag{font-size:10px;padding:0 5px;border-radius:3px;margin-left:4px;white-space:nowrap}
+.tag.here{background:var(--gold);color:#111}
 .tag.pt{background:color-mix(in srgb,var(--good) 13%,transparent);color:var(--good)}.tag.trial{background:#c9a45c22;color:var(--gold)}.tag.boss{background:color-mix(in srgb,var(--bad) 13%,transparent);color:var(--bad)}
 .big{font-family:var(--display);font-size:22px;color:var(--text);font-variant-numeric:tabular-nums}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -178,7 +179,7 @@ function render(){
   }
   if(data.mode==="campaign"&&data.campaign){
     const c=data.campaign;
-    h+=`<section><h3>Next steps</h3>${c.steps.length?`<ul>${c.steps.map(s=>`<li class="step"><input type="checkbox" data-tick="${esc(s.key)}" aria-label="Done"><span>${esc(s.text)}${s.tag==="pt"?'<span class="tag pt">point</span>':s.tag==="trial"?'<span class="tag trial">trial</span>':s.tag==="boss"?'<span class="tag boss">boss</span>':""}</span></li>`).join("")}</ul>`:'<p class="empty">Act complete. On to the next one!</p>'}</section>`;
+    h+=`<section><h3>Next steps</h3>${c.steps.length?`<ul>${c.steps.map(s=>`<li class="step"><input type="checkbox" data-tick="${esc(s.key)}" aria-label="Done"><span>${esc(s.text)}${s.tag==="pt"?'<span class="tag pt">point</span>':s.tag==="trial"?'<span class="tag trial">trial</span>':s.tag==="boss"?'<span class="tag boss">boss</span>':""}${s.tag==="perm"?'<span class="tag pt">bonus</span>':""}${s.here?'<span class="tag here">you are here</span>':""}</span></li>`).join("")}</ul>`:'<p class="empty">Act complete. On to the next one!</p>'}</section>`;
     if(data.notes&&data.notes.lines.length) h+=`<section><h3>Guide: ${esc(data.notes.title)}</h3><ul>${data.notes.lines.map(l=>`<li>${esc(l)}</li>`).join("")}</ul></section>`;
     if(c.gems&&c.gems.length) h+=`<section><h3>Gems this act</h3><ul>${c.gems.map(g=>`<li>${esc(g)}</li>`).join("")}</ul></section>`;
     if(c.split) h+=`<section><h3>Act timer</h3><div class="stats"><div class="stat"><div class="k">This act</div><div class="v" id="actTime">${hms(c.split.actMs)}</div></div><div class="stat"><div class="k">Best</div><div class="v">${c.split.bestMs?hms(c.split.bestMs):"–"}</div></div><div class="stat"><div class="k">Total</div><div class="v">${hms(c.split.totalMs)}</div></div></div></section>`;

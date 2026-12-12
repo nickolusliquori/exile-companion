@@ -2,6 +2,11 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.59.0] - 2026-12-12
+
+### Added
+- **PoE 2 route on the overlay.** In PoE 2's campaign, the overlay panel and the Act steps widget show the next steps of 1.0's route for the act you're in, starting at the zone you've just entered (marked "you are here"), with passive points, bonuses and bosses tagged. Tick steps off on the overlay or the PoE 2 guide page; they stay in step. Once the campaign is done, the overlay goes back to the maps view.
+
 ## [1.58.0] - 2026-12-12
 
 ### Added

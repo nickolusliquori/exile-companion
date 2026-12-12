@@ -369,6 +369,17 @@ function campHtml(here,lvl){
     <ul class="clean c2steps">${A.steps.map((s,i)=>{const k=act+"-"+i,on=here&&here.act===act&&here.i===i;return `<li${on?' class="here"':""}><label class="check ${c[k]?"done":""}"><input type="checkbox" data-c2="${k}"${c[k]?" checked":""}><div>${esc(s.t)}${s.k?` <span class="pill sm ${s.k==="boss"?"":"good"}">${K2[s.k]}</span>`:""}${on?' <span class="pill sm gold">You are here</span>':""}</div></label></li>`}).join("")}</ul>
     <p class="small muted" style="margin:0">${n}/${A.steps.length} done. ${esc(A.tip)}</p>`;
 }
+// the overlay's "Next steps" for PoE 2: the act you're in (or the first unfinished one) and its next open steps
+function campOverlay(zoneName){
+  const c=(S.p2=S.p2||{}).camp||{},here=campHere(zoneName);
+  const done=a=>a.steps.every((s,i)=>c[a.act+"-"+i]);
+  if(!here&&CAMP2.every(done))return null;   // campaign finished: the overlay shows maps instead
+  const act=here?here.act:(S.p2.campAct||(CAMP2.find(a=>!done(a))||CAMP2[5]).act),A=CAMP2[act-1];
+  const steps=A.steps.map((s,i)=>({key:"p2:"+act+"-"+i,text:s.t,tag:s.k,here:!!(here&&here.act===act&&here.i===i),done:!!c[act+"-"+i]})).filter(s=>!s.done);
+  const at=steps.findIndex(s=>s.here);
+  return {act,town:A.town,target:A.lvl,steps:(at>0?steps.slice(at):steps).slice(0,4),gems:[],split:null};
+}
+P2.campOverlay=campOverlay;
 const TRIALS2=[["t1","First ascendancy (2 points)"],["t2","Second ascendancy (2 points)"],["t3","Third ascendancy (2 points)"],["t4","Fourth ascendancy (2 points)"]];
 const W2=s=>"https://www.poe2wiki.net/wiki/"+encodeURIComponent(s.replace(/ /g,"_"));
 function renderGuide(){
@@ -421,10 +432,10 @@ function renderGuide(){
   root.querySelectorAll("[data-c2act]").forEach(b=>b.onclick=()=>{S.p2.campAct=+b.dataset.c2act;S.p2.campFollow=false;save();renderGuide()});
   root.querySelectorAll("[data-c2]").forEach(cb=>cb.onchange=()=>{S.p2.camp[cb.dataset.c2]=cb.checked;
     const a=CAMP2[+cb.dataset.c2.split("-")[0]-1];if(cb.checked&&a.steps.every((s,i)=>S.p2.camp[a.act+"-"+i])&&a.act<6){S.p2.campAct=a.act+1;S.p2.campFollow=true}
-    save();renderGuide()});
+    save();renderGuide();if(typeof publishOverlay==="function")publishOverlay()});
   const w=$("g2Way");if(w)w.onclick=()=>{showTab("trading");setTimeout(()=>{const e=$("ttWay");if(e)e.scrollIntoView({behavior:"smooth",block:"start"})},300)};
   const d=$("g2Dir");if(d)d.onclick=async()=>{const r=await DESK.openFilters2();if(!r||!r.ok)toast("That folder doesn't exist yet: start PoE 2 once and it's created.")};
 }
 P2.renderGuide=renderGuide;
-P2._test={CAMP2,ZONE2ACT,campHere,goalBases,summary,apiItemText,weightsFor,importBuild,search,buildFile};
+P2._test={CAMP2,ZONE2ACT,campHere,campOverlay,goalBases,summary,apiItemText,weightsFor,importBuild,search,buildFile};
 })();

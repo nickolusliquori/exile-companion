@@ -218,6 +218,7 @@ Recent releases (every one is in the [changelog](CHANGELOG.md)):
 
 | Version | Highlights |
 |---|---|
+| 1.59 | The PoE 2 route on the **overlay** |
 | 1.58 | **PoE 2 campaign route** for 1.0, zone by zone, and prices that refresh every hour |
 | 1.57 | **News and patch notes** on Home (GGG's announcements for your game), **NeverSink's filter** in one click for PoE 1 and PoE 2 |
 | 1.55 | PoE 2 currency trends from GGG's exchange, PoE 2 loot filter, Twitch channel from your GGG account, a "which game?" step in setup, **On this page** chips on long pages |
