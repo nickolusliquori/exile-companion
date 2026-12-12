@@ -1,0 +1,22 @@
+{
+ "at": 1797104196672,
+ "leagues": {
+  "poe1": {
+   "Covens": 39,
+   "Hardcore Covens": 39,
+   "Standard": 39,
+   "Hardcore": 39
+  },
+  "poe2": {
+   "Conquerors of Wraeclast": 23,
+   "HC Conquerors of Wraeclast": 23,
+   "Standard": 23,
+   "Hardcore": 23,
+   "Early Access": 23,
+   "HC Early Access": 23
+  }
+ },
+ "ok": 294,
+ "missing": 0,
+ "notModified": 141
+}
