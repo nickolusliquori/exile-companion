@@ -810,6 +810,7 @@ try {
   const L1 = [{ id: "Covens", name: "Covens" }, { id: "Covens HC", name: "Hardcore Covens" }, { id: "Standard", name: "Standard" }, { id: "Hardcore", name: "Hardcore" }];
   assert(pick(L1, "Covens") === "Covens" && pick(L1, "SSF Covens") === "Covens" && pick(L1, "HC SSF Covens") === "Covens HC" && pick(L1, "Ruthless Covens") === "Covens" && pick(L1, "SSF Standard") === "Standard" && pick(L1, "Hardcore") === "Hardcore", "SSF and Ruthless use their trade league's prices");
   const wf = fs.readFileSync(path.join(root, ".github", "workflows", "prices.yml"), "utf8");
+  assert(/actions: write/.test(wf) && /gh workflow run prices\.yml/.test(wf) && /if: always\(\) && github\.ref == 'refs\/heads\/main'/.test(wf) && /-s queued/.test(wf), "the price job starts its own next run");
   assert(/cron:/.test(wf) && /contents: write/.test(wf) && /git push -qf .* prices/.test(wf) && !/GITHUB_TOKEN\s*:/.test(wf.replace(/secrets\.GITHUB_TOKEN/g, "")), "hourly workflow publishes a one-commit prices branch");
 
   const pob = require("../lib/pob");
