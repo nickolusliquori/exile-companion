@@ -87,14 +87,15 @@ const RCOL={NORMAL:"#c8c8c8",MAGIC:"#8888ff",RARE:"#ffff77",UNIQUE:"#af6025"};
 function gearHtml(b){
   const slots=currentSlots(b),by={};slots.forEach(s=>{by[s.name]=s.itemId});
   const rows=GEAR_SLOTS.map(([slot,glyph])=>{const id=by[slot],it=id&&b.items[id];if(!it)return "";
-    const a=itemArt(it),r=String(it.rarity||"NORMAL").toUpperCase(),gl=`<span class="g2pic g2gl"${a?" hidden":""}>${typeof svgIcon==="function"?svgIcon(glyph):""}</span>`;
-    return `<li class="g2row" data-p2tip="i:${esc(id)}" tabindex="0">${a?`<img class="g2pic g2img" src="${esc(a.url)}" alt="" loading="lazy">`:""}${gl}<span><b style="color:${RCOL[r]||"inherit"}">${esc(it.name||it.base)}</b>${it.base&&it.base!==it.name?`<span class="muted small"> ${esc(it.base)}</span>`:""}<span class="muted small" style="display:block">${esc(slot)}</span></span></li>`}).join("");
+    // GGG's image server has no PoE 2 item art (checked Dec 2026: PoE 2 paths answer 404), so the slot's icon stands in
+    const r=String(it.rarity||"NORMAL").toUpperCase(),gl=`<span class="g2pic g2gl" style="color:${RCOL[r]||"inherit"}">${typeof svgIcon==="function"?svgIcon(glyph):""}</span>`;
+    return `<li class="g2row" data-p2tip="i:${esc(id)}" tabindex="0">${gl}<span><b style="color:${RCOL[r]||"inherit"}">${esc(it.name||it.base)}</b>${it.base&&it.base!==it.name?`<span class="muted small"> ${esc(it.base)}</span>`:""}<span class="muted small" style="display:block">${esc(slot)}</span></span></li>`}).join("");
   return rows?`<ul class="g2gear">${rows}</ul>`:`<p class="small muted" style="margin:0">This build has no gear in it.</p>`;
 }
 function skillsHtml(b){
   const sk=currentSkills(b);
   const gs=sk.map((g,gi)=>g.gems.length?`<div class="g2grp"><div class="small muted">${esc(g.label||g.slot||"Skill "+(gi+1))}</div><div class="g2gems">${g.gems.map((gem,ji)=>{const a=gemArt(gem.name);
-    return `<span class="g2gem${gem.enabled===false?" off":""}" data-p2tip="g:${gi}:${ji}" tabindex="0">${a&&a.url?`<img src="${esc(a.url)}" alt="" loading="lazy">`:""}<span>${esc(gem.name)}</span></span>`}).join("")}</div></div>`:"").join("");
+    return `<span class="g2gem${gem.enabled===false?" off":""}" data-p2tip="g:${gi}:${ji}" tabindex="0"><i class="g2dot gc-${a&&a.col||"w"}" aria-hidden="true"></i><span>${esc(gem.name)}</span></span>`}).join("")}</div></div>`:"").join("");
   return gs||`<p class="small muted" style="margin:0">This build has no skills in it.</p>`;
 }
 // the passive tree: Path of Building for PoE 2's layout (app/tree2data.js), your passives lit up
@@ -163,9 +164,6 @@ function renderDetails(){
   const s=$("p2Skills");if(s)s.innerHTML=`<h2>${ic("gem")}Skills</h2>${skillsHtml(b)}`;
   const d=$("p2Dmg");if(d)d.innerHTML=typeof damageHtml==="function"?damageHtml(b):"";
   const t=$("p2Tree");if(t){t.innerHTML=`<h2>${ic("tree")}Passive tree</h2>${treeHtml(b)}`;bindTree()}
-  // a picture GGG doesn't serve (many PoE 2-only items): show the slot's icon, or just the gem's name
-  document.querySelectorAll("#p2Gear img.g2img").forEach(i=>i.onerror=()=>{i.remove();const g=document.querySelector(`#p2Gear [data-p2tip="${i.closest("[data-p2tip]").dataset.p2tip}"] .g2gl`);if(g)g.hidden=false});
-  document.querySelectorAll("#p2Skills .g2gem img").forEach(i=>i.onerror=()=>i.remove());
 }
 
 /* ---------- the game's own Build Planner: write a .build file (GGG's documented format) ---------- */

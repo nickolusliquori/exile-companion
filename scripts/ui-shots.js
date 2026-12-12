@@ -22,9 +22,6 @@ const xmlFor = (ids) => `<?xml version="1.0" encoding="UTF-8"?><PathOfBuilding2>
   const out = async (name, full) => { const s64 = (await p.screenshot({ type: "jpeg", quality: 70, fullPage: !!full })).toString("base64"); for (let i = 0; i * 3000 < s64.length; i++) console.log("IMG " + name + " " + i + " " + s64.slice(i * 3000, (i + 1) * 3000)); };
   await p.addInitScript(() => { try { localStorage.setItem("ec330.setupDone", "1"); } catch (e) {} });
   await p.goto("file://" + path.resolve("app/index.html")); await p.waitForTimeout(1500);
-  // which picture addresses GGG serves for a PoE 2-only base (Lace Hood) and a PoE 2 gem
-  for (const u of ["https://web.poecdn.com/image/Art/2DItems/Armours/Helmets/Basetypes/HelmetDex03.png?scale=1", "https://web.poecdn.com/image/Art/2DItems/Armours/Helmets/Basetypes/HelmetDex03.png", "https://web.poecdn.com/image/Art/2DItems/Gems/New/LightningArrowSkillGem.png?scale=1", "https://web.poecdn.com/image/Art/2DItems/Amulets/Uniques/ChoirOfTheStorm.png?scale=1", "https://web.poecdn.com/image/Art/2DItems/Armours/BodyArmours/BodyStrDexInt1C.png?scale=1"]) {
-    try { const r = await fetch(u, { headers: { "User-Agent": "Mozilla/5.0" } }); console.log("PROBE " + r.status + " " + r.headers.get("content-type") + " " + u); } catch (e) { console.log("PROBE err " + e.message + " " + u); } }
   await p.evaluate("chooseGame('poe2')"); await p.waitForTimeout(1500);
   await p.evaluate("loadScriptOnce('tree2data.js','TREE2')"); await p.waitForTimeout(1500);
   // a connected walk of 110 passives from a notable west of the centre, plus four Deadeye notables
@@ -46,7 +43,10 @@ const xmlFor = (ids) => `<?xml version="1.0" encoding="UTF-8"?><PathOfBuilding2>
   await p.evaluate("document.getElementById('p2Tree').scrollIntoView({block:'start'})"); await p.waitForTimeout(1500); await out("p2-tree");
   // zoom into the lit passives and point at one
   const pt = await p.evaluate(`(()=>{const cv=document.getElementById('p2TreeCv'),r=cv.getBoundingClientRect(),T=Poe2._test.treeModel(Poe2._test.pb()),N=TREE2.nodes;const i=T.main.find(i=>T.on[i]&&N[i][3]==='n');return {x:r.x+N[i][1]*0+0,cx:r.x+r.width/2,cy:r.y+r.height/2,i}})()`);
-  for (let z = 0; z < 4; z++) { await p.mouse.move(pt.cx, pt.cy); await p.mouse.wheel(0, -100); await p.waitForTimeout(150); }
+  for (let z = 0; z < 4; z++) { await p.mouse.move(pt.cx - 125, pt.cy); await p.mouse.wheel(0, -100); await p.waitForTimeout(150); }
   await p.waitForTimeout(800); await out("p2-tree-zoom");
+  // point at a lit notable for its tooltip
+  const hit = await p.evaluate(`(()=>{const cv=document.getElementById('p2TreeCv'),r=cv.getBoundingClientRect();for(let y=10;y<r.height-10;y+=6)for(let x=10;x<r.width-10;x+=6){}return {l:r.left,t:r.top,w:r.width,h:r.height}})()`);
+  for (let k = 0; k < 400; k++) { const x = hit.l + 20 + (k * 37) % (hit.w - 40), y = hit.t + 20 + Math.floor(k * 37 / (hit.w - 40)) * 23 % (hit.h - 40); await p.mouse.move(x, y); if (await p.evaluate("!document.getElementById('itemTip').hidden&&/NOTABLE/.test(document.getElementById('itemTip').innerHTML)")) { await p.waitForTimeout(300); await out("p2-tree-tip"); break; } }
   await b.close();
 })();
