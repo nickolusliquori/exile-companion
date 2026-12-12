@@ -462,14 +462,16 @@ function tipItemFor(el){const b=el.dataset.tipb==="c"?C:G;return b&&b.items?b.it
 function placeTip(x,y){const z=ZF(),R=tipEl.getBoundingClientRect(),r={width:R.width/z,height:R.height/z},W=innerWidth/z,H=innerHeight/z,pad=14;x/=z;y/=z;let L=x+pad,T=y+pad;if(L+r.width>W-8)L=Math.max(8,x-r.width-pad);if(T+r.height>H-8)T=Math.max(8,H-r.height-8);tipEl.style.left=L+"px";tipEl.style.top=T+"px"}
 let tipFor=null;
 function showTip(el,x,y){
+  if(el.dataset.p2tip){const h=window.Poe2&&Poe2.tipHtml?Poe2.tipHtml(el.dataset.p2tip):"";if(!h){hideTip();return}
+    if(tipFor!==el){tipEl.innerHTML=h;tipFor=el}tipEl.hidden=false;placeTip(x,y);return}
   if(el.dataset.gemtip){const [gi,ji]=el.dataset.gemtip.split(":").map(Number),bb=el.dataset.tipb==="c"?C:G,g=bb&&currentSkills(bb)[gi],gem=g&&g.gems[ji];if(!gem){hideTip();return}
     if(tipFor!==el||!tipEl.innerHTML){tipEl.innerHTML=gemTipHtml(gem,g);tipFor=el}tipEl.hidden=false;placeTip(x,y);return}
   const it=tipItemFor(el);if(!it){hideTip();return}if(tipFor!==el){tipEl.innerHTML=itemTipHtml(it);tipFor=el}tipEl.hidden=false;placeTip(x,y)}
 function hideTip(){tipEl.hidden=true;tipFor=null}
 setInterval(()=>{if(tipFor&&(!tipFor.isConnected||!tipFor.offsetParent))hideTip()},400);
 if(matchMedia("(hover:hover)").matches){
-  document.addEventListener("mousemove",e=>{const el=e.target.closest&&e.target.closest("[data-item][data-tipb],[data-gemtip]");if(el)showTip(el,e.clientX,e.clientY);else if(!tipEl.hidden)hideTip()},{passive:true});
-  document.addEventListener("focusin",e=>{const el=e.target.closest&&e.target.closest("[data-item][data-tipb],[data-gemtip]");if(el){const r=el.getBoundingClientRect();showTip(el,r.right,r.top)}});
+  document.addEventListener("mousemove",e=>{if(e.target.id==="p2TreeCv")return;const el=e.target.closest&&e.target.closest("[data-item][data-tipb],[data-gemtip],[data-p2tip]");if(el)showTip(el,e.clientX,e.clientY);else if(!tipEl.hidden)hideTip()},{passive:true});
+  document.addEventListener("focusin",e=>{const el=e.target.closest&&e.target.closest("[data-item][data-tipb],[data-gemtip],[data-p2tip]");if(el){const r=el.getBoundingClientRect();showTip(el,r.right,r.top)}});
   document.addEventListener("focusout",hideTip);
   addEventListener("scroll",hideTip,{passive:true});
   document.addEventListener("keydown",e=>{if(e.key==="Escape")hideTip()});

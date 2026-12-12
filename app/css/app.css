@@ -635,3 +635,14 @@ ul.newsl li{line-height:1.35}
 .pill.sm{font-size:.72rem;padding:1px 6px}
 .nsrow{align-items:flex-end}
 ul.c2steps li.here{background:var(--panel2);border-radius:6px;outline:1px solid var(--gold)}
+/* PoE 2 Build page: gear, skills and the passive tree */
+ul.g2gear{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.g2row{display:flex;gap:10px;align-items:center;padding:4px 6px;border-radius:6px;cursor:default}
+.g2row:hover,.g2row:focus-visible{background:var(--panel2)}
+.g2pic{width:40px;height:40px;object-fit:contain;flex:none;display:inline-block}
+.g2grp{display:grid;gap:4px;margin-bottom:6px}
+.g2gems{display:flex;flex-wrap:wrap;gap:6px}
+.g2gem{display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 3px;border:1px solid var(--line);border-radius:999px;font-size:.86rem;background:var(--panel2)}
+.g2gem img{width:22px;height:22px;object-fit:cover;object-position:left;border-radius:50%}
+.g2gem.off{opacity:.5}
+canvas.p2tree{width:100%;height:520px;display:block;border-radius:8px;background:radial-gradient(circle at 50% 50%,#17130e,#0b0907);touch-action:none;cursor:grab}

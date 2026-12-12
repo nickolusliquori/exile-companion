@@ -72,6 +72,96 @@ function renderBuild(){
   const rf=$("p2Refresh");if(rf)rf.onclick=()=>{rf.disabled=true;loadStats()};
 }
 
+/* ---------- the build's gear, skills, damage and passive tree, drawn like the PoE 1 Build page ---------- */
+// the PoE 2 export read with the same reader as PoE 1 (same layout, different root element)
+let PB=null,PBX=null;
+function pb(){const x=xml();if(!x)return null;if(PBX===x)return PB;PBX=x;PB=null;
+  try{PB=parsePob(x.replace(/<(\/?)PathOfBuilding2\b/g,"<$1PathOfBuilding"))}catch(e){console.warn("PoE 2 build",e)}return PB}
+let ART2_P=null;
+function needArt(){
+  if(window.ITEMART&&window.GEMTIPS&&window.TREE2)return true;
+  if(!ART2_P)ART2_P=Promise.all([loadScriptOnce("itemart.js","ITEMART"),loadScriptOnce("gemtips.js","GEMTIPS"),loadScriptOnce("tree2data.js","TREE2")]).then(()=>{T2=null;renderDetails()}).catch(()=>{});
+  return false;
+}
+const RCOL={NORMAL:"#c8c8c8",MAGIC:"#8888ff",RARE:"#ffff77",UNIQUE:"#af6025"};
+function gearHtml(b){
+  const slots=currentSlots(b),by={};slots.forEach(s=>{by[s.name]=s.itemId});
+  const rows=GEAR_SLOTS.map(([slot])=>{const id=by[slot],it=id&&b.items[id];if(!it)return "";
+    const a=itemArt(it),r=String(it.rarity||"NORMAL").toUpperCase();
+    return `<li class="g2row" data-p2tip="i:${esc(id)}" tabindex="0">${a?`<img class="g2pic" src="${esc(a.url)}" alt="" loading="lazy">`:`<span class="g2pic"></span>`}<span><b style="color:${RCOL[r]||"inherit"}">${esc(it.name||it.base)}</b>${it.base&&it.base!==it.name?`<span class="muted small"> ${esc(it.base)}</span>`:""}<span class="muted small" style="display:block">${esc(slot)}</span></span></li>`}).join("");
+  return rows?`<ul class="g2gear">${rows}</ul>`:`<p class="small muted" style="margin:0">This build has no gear in it.</p>`;
+}
+function skillsHtml(b){
+  const sk=currentSkills(b);
+  const gs=sk.map((g,gi)=>g.gems.length?`<div class="g2grp"><div class="small muted">${esc(g.label||g.slot||"Skill "+(gi+1))}</div><div class="g2gems">${g.gems.map((gem,ji)=>{const a=gemArt(gem.name);
+    return `<span class="g2gem${gem.enabled===false?" off":""}" data-p2tip="g:${gi}:${ji}" tabindex="0">${a&&a.url?`<img src="${esc(a.url)}" alt="" loading="lazy">`:""}<span>${esc(gem.name)}</span></span>`}).join("")}</div></div>`:"").join("");
+  return gs||`<p class="small muted" style="margin:0">This build has no skills in it.</p>`;
+}
+// the passive tree: Path of Building for PoE 2's layout (app/tree2data.js), your passives lit up
+let T2=null;const TV2={scale:0,ox:0,oy:0};
+function treeModel(b){
+  if(!window.TREE2||!b)return null;const sp=currentSpec(b);const ids=new Set((sp&&sp.ids||[]).map(Number));
+  if(T2&&T2.b===b)return T2;
+  const N=TREE2.nodes,on=N.map(n=>ids.has(n[0]));
+  T2={b,on,main:N.map((n,i)=>i).filter(i=>!N[i][6]),asc:N.map((n,i)=>i).filter(i=>N[i][6]&&on[i]),
+    pts:N.filter((n,i)=>on[i]&&!n[6]).length,nk:N.filter((n,i)=>on[i]&&!n[6]&&n[3]==="n").length,ks:N.filter((n,i)=>on[i]&&n[3]==="k")};
+  return T2;
+}
+function drawTree(){
+  const cv=$("p2TreeCv");if(!cv||!T2)return;const N=TREE2.nodes,dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  if(cv.width!==W*dpr){cv.width=W*dpr;cv.height=H*dpr}
+  const [x0,y0,x1,y1]=TREE2.b;if(!TV2.scale){TV2.scale=Math.min(W/(x1-x0),H/(y1-y0))*0.95;TV2.ox=W/2-(x0+x1)/2*TV2.scale;TV2.oy=H/2-(y0+y1)/2*TV2.scale}
+  const c=cv.getContext("2d"),k=TV2.scale,X=n=>n[1]*k+TV2.ox,Y=n=>n[2]*k+TV2.oy;
+  c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  c.lineWidth=Math.max(0.6,2.2*k*10);
+  for(const lit of [false,true]){c.strokeStyle=lit?"#d7b46a":"rgba(140,130,115,.28)";c.beginPath();
+    for(const [a,b2] of TREE2.edges){const A=N[a],B=N[b2];if(A[6])continue;if((T2.on[a]&&T2.on[b2])!==lit)continue;c.moveTo(X(A),Y(A));c.lineTo(X(B),Y(B))}c.stroke()}
+  const R={s:28,n:48,k:72,j:44,c:60,m:40};
+  for(const i of T2.main){const n=N[i],r=Math.max(1.2,R[n[3]]*k),on=T2.on[i];
+    c.beginPath();c.arc(X(n),Y(n),r,0,Math.PI*2);
+    c.fillStyle=on?(n[3]==="k"?"#ffd98a":n[3]==="n"?"#e8c06a":"#c9a45c"):(n[3]==="k"?"#4a4336":n[3]==="n"?"#3b352c":"#2a2722");c.fill();
+    if(n[3]==="j"){c.strokeStyle=on?"#9fd3ff":"#53687a";c.lineWidth=Math.max(1,6*k);c.stroke()}}
+}
+function treeHit(mx,my){if(!T2)return -1;const N=TREE2.nodes,k=TV2.scale;let best=-1,bd=1e9;
+  for(const i of T2.main){const n=N[i],dx=n[1]*k+TV2.ox-mx,dy=n[2]*k+TV2.oy-my,d=dx*dx+dy*dy;if(d<bd){bd=d;best=i}}
+  return bd<Math.max(64,Math.pow(60*k,2))?best:-1}
+function treeHtml(b){
+  const m=treeModel(b);if(!m)return `<p class="small muted" style="margin:0">Loading the PoE 2 passive tree…</p>`;
+  const N=TREE2.nodes;
+  return `<div class="row small"><span class="pill gold">${m.pts} passives</span><span class="pill">${m.nk} notables</span>${m.ks.map(n=>`<span class="pill">${esc(n[4])}</span>`).join("")}<span class="muted">Drag to move, scroll to zoom, point at a passive for what it does.</span></div>
+    <canvas id="p2TreeCv" class="p2tree" aria-label="Your PoE 2 passive tree"></canvas>
+    ${m.asc.length?`<div class="row small"><b>Ascendancy:</b>${m.asc.filter(i=>N[i][3]==="n").map(i=>`<span class="g2gem" data-p2tip="p:${i}" tabindex="0"><span>${esc(N[i][4])}</span></span>`).join("")||'<span class="muted">small passives only</span>'}</div>`:""}`;
+}
+function bindTree(){
+  const cv=$("p2TreeCv");if(!cv)return;drawTree();let drag=null;
+  cv.onwheel=e=>{e.preventDefault();const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,f=e.deltaY<0?1.2:1/1.2,s=Math.min(0.6,Math.max(0.01,TV2.scale*f));
+    TV2.ox=mx-(mx-TV2.ox)*s/TV2.scale;TV2.oy=my-(my-TV2.oy)*s/TV2.scale;TV2.scale=s;drawTree()};
+  cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,ox:TV2.ox,oy:TV2.oy};cv.setPointerCapture(e.pointerId)};
+  cv.onpointerup=()=>{drag=null};
+  cv.onpointermove=e=>{if(drag){TV2.ox=drag.ox+e.clientX-drag.x;TV2.oy=drag.oy+e.clientY-drag.y;drawTree();return}
+    const r=cv.getBoundingClientRect(),i=treeHit(e.clientX-r.left,e.clientY-r.top);
+    if(i<0){if(typeof hideTip==="function")hideTip();return}
+    tipEl.innerHTML=passiveTipHtml(TREE2.nodes[i],T2.on[i]?"Allocated":"",T2.on[i]?"var(--good)":"");tipEl.hidden=false;placeTip(e.clientX,e.clientY)};
+  cv.onpointerleave=()=>{if(typeof hideTip==="function")hideTip()};
+}
+// the tooltip for anything on these cards (the shared tooltip calls this for [data-p2tip])
+P2.tipHtml=key=>{const b=pb();if(!b)return "";const [t,a,c]=String(key).split(":");
+  if(t==="i"){const it=b.items[a];return it?itemTipHtml(it):""}
+  if(t==="g"){const g=currentSkills(b)[+a],gem=g&&g.gems[+c];return gem?gemTipHtml(gem,g):""}
+  if(t==="p"&&window.TREE2){const n=TREE2.nodes[+a];return n?passiveTipHtml(n,"Allocated","var(--good)"):""}
+  return ""};
+function renderDetails(){
+  const b=xml()?pb():null,ids=["p2Gear","p2Skills","p2Dmg","p2Tree"];
+  if(!b){ids.forEach(id=>{const e=$(id);if(e){e.innerHTML="";e.hidden=true}});return}
+  ids.forEach(id=>{const e=$(id);if(e)e.hidden=false});
+  needArt();
+  const ic=n=>typeof svgIcon==="function"?svgIcon(n,"ico-h"):"";
+  const g=$("p2Gear");if(g)g.innerHTML=`<h2>${ic("helmet")}Gear</h2>${gearHtml(b)}`;
+  const s=$("p2Skills");if(s)s.innerHTML=`<h2>${ic("gem")}Skills</h2>${skillsHtml(b)}`;
+  const d=$("p2Dmg");if(d)d.innerHTML=typeof damageHtml==="function"?damageHtml(b):"";
+  const t=$("p2Tree");if(t){t.innerHTML=`<h2>${ic("tree")}Passive tree</h2>${treeHtml(b)}`;bindTree()}
+}
+
 /* ---------- the game's own Build Planner: write a .build file (GGG's documented format) ---------- */
 // PoB slot names -> GGG's inventory IDs. Only the main equipment slots: a wrong ID could stop the file loading.
 const INV={"Weapon 1":"Weapon1","Weapon 2":"Offhand1","Helmet":"Helm1","Body Armour":"BodyArmour1","Gloves":"Gloves1","Boots":"Boots1","Amulet":"Amulet1","Ring 1":"Ring1","Ring 2":"Ring2","Belt":"Belt1"};
@@ -267,8 +357,8 @@ function renderUpgrades(){
 }
 function render(){
   const root=$("p2Build");if(!root)return;
-  if(!$("p2BuildCard"))root.innerHTML=`<div class="card hl" id="p2BuildCard"></div><div class="card" id="p2UpCard"></div><div class="card" id="p2Filter"></div>`;
-  renderBuild();renderUpgrades();if(typeof renderFilterBuilder==="function")renderFilterBuilder();
+  if(!$("p2BuildCard"))root.innerHTML=`<div class="card hl" id="p2BuildCard"></div><div class="grid"><div class="card" id="p2Gear" hidden></div><div class="card" id="p2Skills" hidden></div></div><div class="card" id="p2Dmg" hidden></div><div class="card" id="p2Tree" hidden></div><div class="card" id="p2UpCard"></div><div class="card" id="p2Filter"></div>`;
+  renderBuild();renderDetails();renderUpgrades();if(typeof renderFilterBuilder==="function")renderFilterBuilder();
   const p=st();if(xml()&&DESK&&DESK.pobStats&&(!p.stats||Date.now()-(p.stats.at||0)>10*60e3))loadStats();
 }
 P2.render=render;
@@ -437,5 +527,5 @@ function renderGuide(){
   const d=$("g2Dir");if(d)d.onclick=async()=>{const r=await DESK.openFilters2();if(!r||!r.ok)toast("That folder doesn't exist yet: start PoE 2 once and it's created.")};
 }
 P2.renderGuide=renderGuide;
-P2._test={CAMP2,ZONE2ACT,campHere,campOverlay,goalBases,summary,apiItemText,weightsFor,importBuild,search,buildFile};
+P2._test={pb,treeModel,CAMP2,ZONE2ACT,campHere,campOverlay,goalBases,summary,apiItemText,weightsFor,importBuild,search,buildFile};
 })();
