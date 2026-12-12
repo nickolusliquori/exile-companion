@@ -133,7 +133,7 @@ Switch with **PoE 1 / PoE 2** in the top bar; the desktop app switches by itself
 
 | Page | What it does |
 |---|---|
-| **Build** | Your PoE 2 build from **Path of Building for PoE 2**: its numbers, the **PoE 2 upgrade finder** (ranks PoE 2 trade listings by what they do to your build), export to the game's **Build Planner**, and a **loot filter add-on** for your build's bases (saved to PoE 2's filter folder or uploaded to your GGG account). |
+| **Build** | Your PoE 2 build from **Path of Building for PoE 2**: its gear and skills with tooltips like the game's, a damage breakdown, the 1.0 passive tree with your passives lit up and your ascendancy's notables, its numbers, the **PoE 2 upgrade finder** (ranks PoE 2 trade listings by what they do to your build), export to the game's **Build Planner**, and a **loot filter add-on** for your build's bases (saved to PoE 2's filter folder or uploaded to your GGG account). |
 | **PoE 2 guide** (Play) | The 1.0 campaign route zone by zone (all six acts, bosses, target levels and permanent rewards), your zone, area level and XP from the game log, ascendancy trials, endgame steps and NeverSink's PoE 2 filter in one click. |
 | **Trading** | Price checks (in exalted orbs), trade whispers, stash highlight and chat scanner on PoE 2's trade site, and **currency trends** from GGG's PoE 2 currency exchange (Account page, desktop). |
 
@@ -218,6 +218,7 @@ Recent releases (every one is in the [changelog](CHANGELOG.md)):
 
 | Version | Highlights |
 |---|---|
+| 1.60 | The **PoE 2 Build page** gets gear and gem tooltips, a damage breakdown and the passive tree |
 | 1.59 | The PoE 2 route on the **overlay** |
 | 1.58 | **PoE 2 campaign route** for 1.0, zone by zone, and prices that refresh every hour |
 | 1.57 | **News and patch notes** on Home (GGG's announcements for your game), **NeverSink's filter** in one click for PoE 1 and PoE 2 |
@@ -289,7 +290,7 @@ npm run dist:local # build an installer on your own PC
 | `pob/`, `lib/pob.js` | Path of Building numbers: `pob-server.lua` keeps the user's Path of Building loaded headless (with Path of Building's own `HeadlessWrapper.lua` and `_SimpleGraphic.def.lua`); releases add LuaJIT via `scripts/pob/build-pob-runtime.cmd` |
 | `app/craftlab.js`, `app/craftdata.js` | The Craft lab engine and its game data (loaded when the page opens) |
 | `app/filterlab.js`, `tradetools.js`, `league.js`, `buildtools.js`, `upgrades.js`, `poe2.js` | Loot filter editor, trading tools, League page, build tools, upgrade finder and the PoE 2 pages (each loaded when it's needed) |
-| `app/timelessdata.js`, `clusterdata.js`, `mapmods.js`, `treedata.js`, `atlasdata.js`, `ascdata.js`, `itemart.js`, `classart.js`, `gemtips.js`, `poe2ids.js` | Generated game data: jewels, map mods, the trees and ascendancies, picture paths, class art, gem tooltips and PoE 2 IDs |
+| `app/timelessdata.js`, `clusterdata.js`, `mapmods.js`, `treedata.js`, `atlasdata.js`, `ascdata.js`, `itemart.js`, `classart.js`, `gemtips.js`, `poe2ids.js`, `tree2data.js` | Generated game data: jewels, map mods, the trees and ascendancies, picture paths, class art, gem tooltips, PoE 2 IDs and PoE 2's passive tree |
 | `app/theme.css` | Themes, motion and loading styles |
 | `data/league.json` | League data the app can refresh between releases (see [data/README.md](data/README.md)) |
 | `app/overlay.html`, `hud.html`, `price.html`, `pin.html`, `media.html`, `cheat.html`, `stash.html`, `toast.html`, `stream.html`, `phone.html`, `splash.html` | The other windows: overlay panel, HUD widgets, price check, pinned browser, media player, cheat sheets, stash highlight, alerts, OBS page, phone screen and splash |
@@ -301,7 +302,7 @@ npm run dist:local # build an installer on your own PC
 
 **Keeping game data current:** a weekly GitHub Actions job ([data-update.yml](.github/workflows/data-update.yml), Mondays, or run it by hand from the Actions tab) fetches GGG's tree exports, the RePoE export and Path of Building's data, regenerates the data files, runs the checks and opens a pull request when something changed. It flags a new patch and lists what to review. Merge it, then bump the version to ship. Run the same thing locally with `scripts/update-data.sh`. What was used is recorded in `data/sources.json`. For the pull request step, allow it under **Settings → Actions → General → Workflow permissions → "Allow GitHub Actions to create and approve pull requests"**; otherwise the job opens an issue with a link instead.
 
-Individual generators, if you need one: `scripts/trees.py` (passive, atlas and ascendancy trees), `scripts/itemart.py` (picture paths), `scripts/gemtips.py` (gem tooltips), `scripts/poe2ids.py` (PoE 2 IDs and names), `scripts/craftdata.py` and `scripts/mapmods.py` (RePoE), `scripts/timeless.py` and `scripts/clusters.py` (Path of Building), `scripts/export-game.js` (data/game.json from the built-in tables).
+Individual generators, if you need one: `scripts/trees.py` (passive, atlas and ascendancy trees), `scripts/itemart.py` (picture paths), `scripts/gemtips.py` (gem tooltips), `scripts/tree2.py` (PoE 2's passive tree, read from Path of Building for PoE 2's tree.lua with `scripts/lualite.py`), `scripts/poe2ids.py` (PoE 2 IDs and names), `scripts/craftdata.py` and `scripts/mapmods.py` (RePoE), `scripts/timeless.py` and `scripts/clusters.py` (Path of Building), `scripts/export-game.js` (data/game.json from the built-in tables).
 
 ## Credits and licence
 

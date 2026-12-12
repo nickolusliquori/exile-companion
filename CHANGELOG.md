@@ -2,6 +2,18 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.60.0] - 2026-12-12
+
+### Added
+- **The PoE 2 Build page looks like the PoE 1 one.** Under your PoE 2 build's numbers:
+  - **Gear:** every equipped item in its rarity colour, with a tooltip framed like the game's (mods, item level) when you point at it.
+  - **Skills:** each skill group's gems with their colour, and the gem tooltip (tags, level and quality from the 1.0 game files, plus the description and stats where the game files have them).
+  - **Damage breakdown:** hit, damage over time, totals, cost and recovery, with the bar of where the damage comes from.
+  - **Passive tree:** PoE 2's 1.0 tree (from Path of Building for PoE 2) with your passives and the links between them lit up, your keystones and notable count, drag to move and scroll to zoom, and a tooltip on every passive. Your ascendancy's notables are listed under it with their tooltips.
+
+### Fixed
+- 1.57.2 said PoE 2's new items got their pictures. They don't: GGG's image server has no art for PoE 2 items (their addresses answer "not found"). PoE 2 gear now shows its slot's icon in the item's rarity colour, and gems show their colour, instead of trying to load pictures that aren't there. Price-check listings still show the trade site's own pictures.
+
 ## [1.59.0] - 2026-12-12
 
 ### Added
