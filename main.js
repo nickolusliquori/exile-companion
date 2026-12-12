@@ -1944,7 +1944,8 @@ async function runSmoke() {
         let lg = ""; try { const r = await http({ url: "https://www.pathofexile.com/api/trade2/data/leagues" }); lg = `leagues ${r.status}: ${JSON.stringify((r.data && r.data.result) || r.data).slice(0, 300)}`; } catch (e) { lg = "leagues error " + e.message; }
         return { ok: false, info: `game ${cfg.game}, window ${ui}, cfg league ${cfg.league} · ${lg}` };
       }
-      // the overlay follows PoE 2's route: Clearfell is Act 1, step 2
+      // the overlay follows PoE 2's route: Clearfell is Act 1, step 2 (the game writes the area line, then the name)
+      fs.appendFileSync(f2, "2026/12/03 12:01:00 3 ab [DEBUG Client 1] Generating level 2 area \"G1_2\" with seed 7\r\n2026/12/03 12:01:01 4 ab [INFO Client 1] : You have entered Clearfell.\r\n");
       let ov = null; for (let i = 0; i < 25; i++) { await wait(400); ov = lastOverlayData; if (ov && ov.game === "poe2" && ov.campaign && ov.campaign.steps.some((x) => x.here)) break; }
       const ovOk = !!(ov && ov.mode === "campaign" && ov.campaign && ov.campaign.act === 1 && (ov.campaign.steps || []).some((s) => s.here && /Clearfell/.test(s.text)));
       if (!ovOk) { setGame("poe1", "smoke"); return { ok: false, info: "overlay in PoE 2: zone " + JSON.stringify(ov && ov.zone) + " · " + JSON.stringify(ov && { mode: ov.mode, act: ov.campaign && ov.campaign.act, here: ov.campaign && ov.campaign.steps.map((x) => x.here) }) }; }
