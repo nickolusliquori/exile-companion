@@ -1054,6 +1054,25 @@ try {
   ok("1.58: PoE 2 1.0 campaign route, 6 acts and 96 zones, on the overlay too");
 } catch (e) { fail("1.58 PoE 2 route: " + e.message); }
 
+// 1.60: the PoE 2 Build page draws gear, skills, damage and the passive tree
+try {
+  const w = {}; new Function("window", fs.readFileSync(path.join(appDir, "tree2data.js"), "utf8"))(w);
+  const T = w.TREE2, N = T.nodes;
+  assert(N.length > 4000 && T.edges.length > 5000 && /Path of Building for PoE 2/.test(T.v), "PoE 2 tree data: " + N.length);
+  const zo = N.find((n) => n[4] === "Zealot's Oath");
+  assert(zo && zo[3] === "k" && /Energy Shield does not Recharge/.test(zo[5]), "keystones carry their text");
+  assert(T.edges.every(([a, b]) => N[a][6] === N[b][6]), "no lines between the tree and an ascendancy");
+  assert(new Set(N.filter((n) => n[6]).map((n) => n[6])).size >= 19, "ascendancy passives kept for the list");
+  const [x0, y0, x1, y1] = T.b; assert(x1 - x0 > 10000 && y1 - y0 > 10000, "bounds");
+  const src = fs.readFileSync(path.join(appDir, "poe2.js"), "utf8"), u9 = fs.readFileSync(path.join(appDir, "js", "09-ui.js"), "utf8");
+  assert(/replace\(\/<\(\\\/\?\)PathOfBuilding2\\b\/g,"<\$1PathOfBuilding"\)/.test(src) && /id="p2Tree"/.test(src) && /P2\.tipHtml=/.test(src), "PoE 2 build read with the PoE 1 reader; cards and tooltips");
+  assert(/\[data-p2tip\]/.test(u9) && /el\.dataset\.p2tip/.test(u9), "the shared tooltip answers PoE 2 cards");
+  // the Lua reader the generator uses
+  const out = require("child_process").execFileSync("python3", ["-c", "import sys;sys.path.insert(0,'scripts');import lualite,json;print(json.dumps(lualite.parse('return { a={ [1]=\"x\", [2]=-3.5 }, [\"b c\"]=true, d={ 1, 2 }, e=nil }')))"], { cwd: path.join(__dirname, "..") }).toString();
+  assert.deepStrictEqual(JSON.parse(out), { a: { 1: "x", 2: -3.5 }, "b c": true, d: [1, 2], e: null }, "lualite: " + out);
+  ok("1.60: PoE 2 Build page: tree data, tooltips, Lua reader");
+} catch (e) { fail("1.60 PoE 2 build page: " + e.message); }
+
 // immersive overlays: game window detection (Windows answers only about windows; nothing from the game)
 try {
   const { createGameWatch, isGameWindow } = require("../lib/gamewin");

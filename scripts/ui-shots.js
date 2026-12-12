@@ -5,10 +5,10 @@ const item = (r, n, b, mods) => `Rarity: ${r}\n${n}\n${b}\n--------\nItem Level:
 const items = [["Weapon 1", item("RARE", "Storm Song", "Recurve Bow", ["+120% increased Physical Damage", "Adds 12 to 230 Lightning Damage", "+3 to Level of all Projectile Skills"])],
   ["Weapon 2", item("RARE", "Gale Hold", "Broadhead Quiver", ["+40% increased Projectile Speed", "+25% to Lightning Resistance"])],
   ["Helmet", item("RARE", "Dusk Visor", "Lace Hood", ["+85 to maximum Life", "+30% to Fire Resistance"])],
-  ["Body Armour", item("UNIQUE", "Choir of the Storm", "Quilted Vest", ["+20% to Lightning Resistance"])],
+  ["Body Armour", item("RARE", "Gale Shroud", "Quilted Vest", ["+90 to maximum Life", "+20% to Lightning Resistance"])],
   ["Gloves", item("RARE", "Grip of Rain", "Suede Bracers", ["+60 to maximum Life", "Adds 3 to 40 Lightning Damage to Attacks"])],
   ["Boots", item("RARE", "Rift Tread", "Laced Boots", ["30% increased Movement Speed", "+70 to maximum Life"])],
-  ["Amulet", item("RARE", "Brood Charm", "Azure Amulet", ["+2 to Level of all Projectile Skills"])],
+  ["Amulet", item("UNIQUE", "Choir of the Storm", "Azure Amulet", ["+2 to Level of all Projectile Skills"])],
   ["Ring 1", item("RARE", "Storm Loop", "Sapphire Ring", ["+40% to Cold Resistance", "+55 to maximum Life"])],
   ["Ring 2", item("RARE", "Ember Coil", "Ruby Ring", ["+42% to Fire Resistance"])],
   ["Belt", item("RARE", "Cord of Ash", "Wide Belt", ["+90 to maximum Life"])]];
@@ -22,6 +22,9 @@ const xmlFor = (ids) => `<?xml version="1.0" encoding="UTF-8"?><PathOfBuilding2>
   const out = async (name, full) => { const s64 = (await p.screenshot({ type: "jpeg", quality: 70, fullPage: !!full })).toString("base64"); for (let i = 0; i * 3000 < s64.length; i++) console.log("IMG " + name + " " + i + " " + s64.slice(i * 3000, (i + 1) * 3000)); };
   await p.addInitScript(() => { try { localStorage.setItem("ec330.setupDone", "1"); } catch (e) {} });
   await p.goto("file://" + path.resolve("app/index.html")); await p.waitForTimeout(1500);
+  // which picture addresses GGG serves for a PoE 2-only base (Lace Hood) and a PoE 2 gem
+  for (const u of ["https://web.poecdn.com/image/Art/2DItems/Armours/Helmets/Basetypes/HelmetDex03.png?scale=1", "https://web.poecdn.com/image/Art/2DItems/Armours/Helmets/Basetypes/HelmetDex03.png", "https://web.poecdn.com/image/Art/2DItems/Gems/New/LightningArrowSkillGem.png?scale=1", "https://web.poecdn.com/image/Art/2DItems/Amulets/Uniques/ChoirOfTheStorm.png?scale=1", "https://web.poecdn.com/image/Art/2DItems/Armours/BodyArmours/BodyStrDexInt1C.png?scale=1"]) {
+    try { const r = await fetch(u, { headers: { "User-Agent": "Mozilla/5.0" } }); console.log("PROBE " + r.status + " " + r.headers.get("content-type") + " " + u); } catch (e) { console.log("PROBE err " + e.message + " " + u); } }
   await p.evaluate("chooseGame('poe2')"); await p.waitForTimeout(1500);
   await p.evaluate("loadScriptOnce('tree2data.js','TREE2')"); await p.waitForTimeout(1500);
   // a connected walk of 110 passives from a notable west of the centre, plus four Deadeye notables

@@ -86,9 +86,9 @@ function needArt(){
 const RCOL={NORMAL:"#c8c8c8",MAGIC:"#8888ff",RARE:"#ffff77",UNIQUE:"#af6025"};
 function gearHtml(b){
   const slots=currentSlots(b),by={};slots.forEach(s=>{by[s.name]=s.itemId});
-  const rows=GEAR_SLOTS.map(([slot])=>{const id=by[slot],it=id&&b.items[id];if(!it)return "";
-    const a=itemArt(it),r=String(it.rarity||"NORMAL").toUpperCase();
-    return `<li class="g2row" data-p2tip="i:${esc(id)}" tabindex="0">${a?`<img class="g2pic" src="${esc(a.url)}" alt="" loading="lazy">`:`<span class="g2pic"></span>`}<span><b style="color:${RCOL[r]||"inherit"}">${esc(it.name||it.base)}</b>${it.base&&it.base!==it.name?`<span class="muted small"> ${esc(it.base)}</span>`:""}<span class="muted small" style="display:block">${esc(slot)}</span></span></li>`}).join("");
+  const rows=GEAR_SLOTS.map(([slot,glyph])=>{const id=by[slot],it=id&&b.items[id];if(!it)return "";
+    const a=itemArt(it),r=String(it.rarity||"NORMAL").toUpperCase(),gl=`<span class="g2pic g2gl"${a?" hidden":""}>${typeof svgIcon==="function"?svgIcon(glyph):""}</span>`;
+    return `<li class="g2row" data-p2tip="i:${esc(id)}" tabindex="0">${a?`<img class="g2pic g2img" src="${esc(a.url)}" alt="" loading="lazy">`:""}${gl}<span><b style="color:${RCOL[r]||"inherit"}">${esc(it.name||it.base)}</b>${it.base&&it.base!==it.name?`<span class="muted small"> ${esc(it.base)}</span>`:""}<span class="muted small" style="display:block">${esc(slot)}</span></span></li>`}).join("");
   return rows?`<ul class="g2gear">${rows}</ul>`:`<p class="small muted" style="margin:0">This build has no gear in it.</p>`;
 }
 function skillsHtml(b){
@@ -132,8 +132,11 @@ function treeHtml(b){
     <canvas id="p2TreeCv" class="p2tree" aria-label="Your PoE 2 passive tree"></canvas>
     ${m.asc.length?`<div class="row small"><b>Ascendancy:</b>${m.asc.filter(i=>N[i][3]==="n").map(i=>`<span class="g2gem" data-p2tip="p:${i}" tabindex="0"><span>${esc(N[i][4])}</span></span>`).join("")||'<span class="muted">small passives only</span>'}</div>`:""}`;
 }
+let T2RO=null;
 function bindTree(){
   const cv=$("p2TreeCv");if(!cv)return;drawTree();let drag=null;
+  // drawn again whenever it gets its size (the page may be hidden when it's built)
+  if(T2RO)T2RO.disconnect();if(window.ResizeObserver){T2RO=new ResizeObserver(()=>drawTree());T2RO.observe(cv)}
   cv.onwheel=e=>{e.preventDefault();const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,f=e.deltaY<0?1.2:1/1.2,s=Math.min(0.6,Math.max(0.01,TV2.scale*f));
     TV2.ox=mx-(mx-TV2.ox)*s/TV2.scale;TV2.oy=my-(my-TV2.oy)*s/TV2.scale;TV2.scale=s;drawTree()};
   cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,ox:TV2.ox,oy:TV2.oy};cv.setPointerCapture(e.pointerId)};
@@ -160,6 +163,9 @@ function renderDetails(){
   const s=$("p2Skills");if(s)s.innerHTML=`<h2>${ic("gem")}Skills</h2>${skillsHtml(b)}`;
   const d=$("p2Dmg");if(d)d.innerHTML=typeof damageHtml==="function"?damageHtml(b):"";
   const t=$("p2Tree");if(t){t.innerHTML=`<h2>${ic("tree")}Passive tree</h2>${treeHtml(b)}`;bindTree()}
+  // a picture GGG doesn't serve (many PoE 2-only items): show the slot's icon, or just the gem's name
+  document.querySelectorAll("#p2Gear img.g2img").forEach(i=>i.onerror=()=>{i.remove();const g=document.querySelector(`#p2Gear [data-p2tip="${i.closest("[data-p2tip]").dataset.p2tip}"] .g2gl`);if(g)g.hidden=false});
+  document.querySelectorAll("#p2Skills .g2gem img").forEach(i=>i.onerror=()=>i.remove());
 }
 
 /* ---------- the game's own Build Planner: write a .build file (GGG's documented format) ---------- */
