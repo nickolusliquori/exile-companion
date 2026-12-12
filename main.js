@@ -1945,9 +1945,9 @@ async function runSmoke() {
         return { ok: false, info: `game ${cfg.game}, window ${ui}, cfg league ${cfg.league} · ${lg}` };
       }
       // the overlay follows PoE 2's route: Clearfell is Act 1, step 2
-      let ov = null; for (let i = 0; i < 20; i++) { await wait(400); ov = lastOverlayData; if (ov && ov.game === "poe2" && ov.campaign) break; }
+      let ov = null; for (let i = 0; i < 25; i++) { await wait(400); ov = lastOverlayData; if (ov && ov.game === "poe2" && ov.campaign && ov.campaign.steps.some((x) => x.here)) break; }
       const ovOk = !!(ov && ov.mode === "campaign" && ov.campaign && ov.campaign.act === 1 && (ov.campaign.steps || []).some((s) => s.here && /Clearfell/.test(s.text)));
-      if (!ovOk) { setGame("poe1", "smoke"); return { ok: false, info: "overlay in PoE 2: " + JSON.stringify(ov && { mode: ov.mode, game: ov.game, campaign: ov.campaign }).slice(0, 400) }; }
+      if (!ovOk) { setGame("poe1", "smoke"); return { ok: false, info: "overlay in PoE 2: zone " + JSON.stringify(ov && ov.zone) + " · " + JSON.stringify(ov && { mode: ov.mode, act: ov.campaign && ov.campaign.act, here: ov.campaign && ov.campaign.steps.map((x) => x.here) }) }; }
       const ring = "Item Class: Rings\r\nRarity: Rare\r\nSmoke Knuckle\r\nGold Ring\r\n--------\r\nItem Level: 80\r\n--------\r\n+14% to [Resistances|Lightning Resistance]\r\n+19 to [Intelligence|Intelligence]\r\n";
       showPrice(ring);
       let out = "";
