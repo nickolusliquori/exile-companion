@@ -2,6 +2,11 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.57.2] - 2026-12-12
+
+### Changed
+- **PoE 2 1.0 game data.** Pictures, gem tooltips, passive IDs and currency-exchange names now come from the 1.0 game files (RePoE 1.0.0.2.4): pictures for the new 1.0 bases and 52 new uniques, tooltips for 1,408 PoE 2 gems (up from 1,126), and the 1.0 passive tree for the Build Planner export.
+
 ## [1.57.1] - 2026-12-11
 
 ### Changed
