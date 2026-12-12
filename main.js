@@ -1861,13 +1861,14 @@ async function runSmoke() {
       let p2 = await ggg.currencyHour(id, "poe2"), back2 = 0;
       while (!(p2.markets || []).length && back2 < 24) { back2 += 3; await wait(1500); p2 = await ggg.currencyHour(id - back2 * 3600, "poe2"); }
       const n1 = (p1.markets || []).length, n2 = (p2.markets || []).length;
-      const lg2 = [...new Set((p2.markets || []).map((m) => m.league))].slice(0, 4).join(", ");
+      const lgs2 = [...new Set((p2.markets || []).map((m) => m.league))], lg2 = lgs2.slice(0, 4).join(", ") + (lgs2.length > 4 ? ` and ${lgs2.length - 4} more` : "");
+      const chal2 = lgs2.filter((l) => !/Standard|Hardcore|Early Access|\(PL\d+\)|SSF|Ruthless/i.test(l));   // the challenge league(s)
       const ex2 = (p2.markets || []).filter((m) => (m.market_pair || String(m.market_id || "").split("|")).includes("Metadata/Items/Currency/CurrencyAddModToRare")).length;
       // the PoE 2 loot filter takes its bases from the PoE 2 build
       const fx = '<PathOfBuilding2><Build level="90" className="Ranger" ascendClassName="Deadeye"/><Items activeItemSet="1"><Item id="1">Rarity: RARE\nDoom Loop\nGold Ring\nItem Level: 80</Item><Item id="2">Rarity: UNIQUE\nWanderlust\nWrapped Sandals</Item><ItemSet id="1"><Slot name="Ring 1" itemId="1"/><Slot name="Boots" itemId="2"/></ItemSet></Items></PathOfBuilding2>';
       const gb = await js(mainWin.webContents, `loadScriptOnce('poe2.js','Poe2').then(P=>JSON.stringify(P._test.goalBases(${JSON.stringify(fx)})))`);
       const gbo = JSON.parse(gb || "{}"), fOk = (gbo.rare || [])[0] === "Gold Ring" && (gbo.unique || [])[0] === "Wrapped Sandals";
-      return { ok: n1 > 0 && n2 > 0 && ex2 > 0 && fOk, info: `PoE 2 filter bases ${fOk ? "read" : "WRONG " + gb}${back2 ? ` · PoE 2 had no markets in the newest hours, used ${back2} h earlier` : ""} · PoE 1 ${n1} markets · PoE 2 ${n2} markets (${ex2} against exalted) in ${lg2 || "no leagues"}` };
+      return { ok: n1 > 0 && n2 > 0 && ex2 > 0 && fOk, info: `PoE 2 filter bases ${fOk ? "read" : "WRONG " + gb}${back2 ? ` · PoE 2 had no markets in the newest hours, used ${back2} h earlier` : ""} · PoE 1 ${n1} markets · PoE 2 ${n2} markets (${ex2} against exalted) in ${lg2 || "no leagues"} · PoE 2 challenge league on the exchange: ${chal2.join(", ") || "none"}` };
     });
     await run("easy to find: setup starts with the game, long pages get On this page chips", async () => {
       const r = await js(mainWin.webContents, `(async()=>{const st=wizSteps().map(x=>x[0]).join(',');showTab('maps');await new Promise(r=>setTimeout(r,3200));const n=document.querySelectorAll('#tab-maps nav.secnav.auto button').length;showTab('home');return {st,n}})()`);
