@@ -7,6 +7,9 @@ What changed in each release, newest first. Installed copies update themselves; 
 ### Added
 - **PoE 2 route on the overlay.** In PoE 2's campaign, the overlay panel and the Act steps widget show the next steps of 1.0's route for the act you're in, starting at the zone you've just entered (marked "you are here"), with passive points, bonuses and bosses tagged. Tick steps off on the overlay or the PoE 2 guide page; they stay in step. Once the campaign is done, the overlay goes back to the maps view.
 
+### Fixed
+- In PoE 2, the zone could show as its internal ID (like "G1_2") instead of its name on the PoE 2 guide page, the overlay and Discord: the game log's "You have entered …" line was read as a chat system message, so the name never arrived.
+
 ## [1.58.0] - 2026-12-12
 
 ### Added

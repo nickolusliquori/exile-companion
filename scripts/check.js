@@ -59,6 +59,7 @@ try {
     T + "[INFO Client 9] LocalDude: hi",
     T + "[INFO Client 9] @From <ABC> Buyer: Hi, I would like to buy your Headhunter Leather Belt listed for 100 divine in Standard",
     T + "[INFO Client 9] : You have entered Hideout.",
+    T + "[INFO Client 9] : AFK mode is now ON.",
     T + "[INFO Client 9] Connecting to instance server at 1.2.3.4:6112",
     T + "[DEBUG Client 9] Something: not chat",
     T + "[INFO Client 9] Got Instance Details from login server",
@@ -67,6 +68,8 @@ try {
   assert.strictEqual(chats.map((c) => c.ch + ":" + c.name).join(","), "trade:Seller_1,global:Talker,party:Partyguy,guild:Guildie,local:LocalDude", "chat channels: " + JSON.stringify(chats));
   assert.strictEqual(chats[0].text, "WTS Mageblood 150 div");
   assert(ev.some((e) => e.type === "whisper" && e.name === "Buyer") && ev.some((e) => e.type === "system"), "whispers and system lines unchanged");
+  // "You have entered …" names the area (PoE 2's area IDs aren't in the app's table, so this is where the name comes from)
+  assert(ev.some((e) => e.type === "scene" && e.name === "Hideout") && !ev.some((e) => e.type === "system" && /You have entered/.test(e.text)), "the area name arrives as a scene line");
   const td = parseEvents([T + "[INFO Client 9] : Trade accepted.", T + "[INFO Client 9] : Trade cancelled.", T + "[INFO Client 9] : Buyer has joined the area."].join("\n"));
   assert(td[0].type === "tradeDone" && td[1].type === "tradeCancel" && td[2].type === "join", "trade window results: " + JSON.stringify(td));
   // trade history: a sale is the buyer who joined, then Trade accepted; a purchase follows a seller you met
