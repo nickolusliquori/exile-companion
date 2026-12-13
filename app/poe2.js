@@ -381,7 +381,7 @@ P2.renderHome=renderHome;
 /* ---------- PoE 2 guide page (Play → PoE 2 guide) ----------
    Live zone and level from your game log, the six acts of 1.0, ascendancy trials, endgame pointers and loot filters. */
 // PoE 2 1.0's campaign: six acts (Acts 5 and 6 replaced the Early Access Interludes), zone by zone.
-// Zones and area levels are 1.0's; k marks steps worth a permanent reward ("pt" passive points, "perm" another
+// Zones and area levels are 1.0's; k marks steps worth a permanent reward ("pt" weapon set passive points, "perm" another
 // permanent bonus), an ascension trial ("trial") or the act boss ("boss"). z lists the zones a step covers, so the
 // game log can show where you are.
 const CAMP2=[
@@ -392,9 +392,9 @@ const CAMP2=[
   {t:"The Grelwood → The Red Vale: kill The Rust King.",z:["The Grelwood","The Red Vale"]},
   {t:"The Grim Tangle → Cemetery of the Eternals: kill Lachlann of Endless Lament.",z:["The Grim Tangle","Cemetery of the Eternals"]},
   {t:"Mausoleum of the Praetor and Tomb of the Consort: kill Draven and Asinia.",z:["Mausoleum of the Praetor","Tomb of the Consort"]},
-  {t:"Hunting Grounds: kill The Crowbell and read its book: +2 passive points.",k:"pt",z:["Hunting Grounds"]},
+  {t:"Hunting Grounds: kill The Crowbell and read its book: +2 weapon set passive points.",k:"pt",z:["Hunting Grounds"]},
   {t:"Freythorn: kill The King in the Mists: +30 Spirit.",k:"perm",z:["Freythorn"]},
-  {t:"Ogham Farmlands: find Una's Lute in a farm hut and bring it to Una: +2 passive points.",k:"pt",z:["Ogham Farmlands"]},
+  {t:"Ogham Farmlands: find Una's Lute in a farm hut and bring it to Una: +2 weapon set passive points.",k:"pt",z:["Ogham Farmlands"]},
   {t:"Ogham Village: kill The Executioner and bring the Smithing Tools back to the smith.",z:["Ogham Village"]},
   {t:"The Manor Ramparts → Ogham Manor: kill Candlemass, the Living Rite (+20 maximum Life) and Count Geonor.",k:"boss",z:["The Manor Ramparts","Ogham Manor","Root Hollow"]}]},
  {act:2,town:"The Ardura Caravan",lvl:[30,32],tip:"Do the Trial of the Sekhemas as soon as you have the Barya from Balbala: two ascendancy points this early are a big jump.",steps:[
@@ -402,53 +402,53 @@ const CAMP2=[
   {t:"Mawdun Quarry → Mawdun Mine: kill Rudja, the Dread Engineer.",z:["Mawdun Quarry","Mawdun Mine"]},
   {t:"Traitor's Passage: kill Balbala, the Traitor for the Barya that opens the Trial of the Sekhemas.",z:["Traitor's Passage"]},
   {t:"The Halani Gates: face Jamanra, the Risen King.",z:["The Halani Gates"]},
-  {t:"Keth: kill Kabala, Constrictor Queen (+2 passive points) and place the relic at the altar for +1 Charm Slot.",k:"pt",z:["Keth"]},
+  {t:"Keth: kill Kabala, Constrictor Queen for the Book of Specialisation: +2 weapon set passive points.",k:"pt",z:["Keth"]},
   {t:"Trial of the Sekhemas (area level 22): your first ascension, 2 ascendancy points.",k:"trial",z:["Trial of the Sekhemas"]},
-  {t:"Mastodon Badlands → The Bone Pits (Ekbab), Valley of the Titans → The Titan Grotto (Zalmarath, the Colossus), The Lost City → Buried Shrines (Azarian).",z:["Mastodon Badlands","The Bone Pits","Valley of the Titans","The Titan Grotto","The Lost City","Buried Shrines"]},
-  {t:"Deshar → Path of Mourning: find the Final Letter and bring it to Shambrin: +2 passive points.",k:"pt",z:["Deshar","Path of Mourning"]},
+  {t:"Mastodon Badlands → The Bone Pits (Ekbab): pick up the clan relics there and in Keth, and place one at the altar in the Valley of the Titans: +1 Charm Slot. Valley of the Titans → The Titan Grotto (Zalmarath, the Colossus), The Lost City → Buried Shrines (Azarian).",z:["Mastodon Badlands","The Bone Pits","Valley of the Titans","The Titan Grotto","The Lost City","Buried Shrines"]},
+  {t:"Deshar → Path of Mourning: find the Final Letter and bring it to Shambrin: +2 weapon set passive points.",k:"pt",z:["Deshar","Path of Mourning"]},
   {t:"The Spires of Deshar: kill Tor Gul and pray at the Sisters of Garukhan shrine: +10% Lightning Resistance.",k:"perm",z:["The Spires of Deshar"]},
   {t:"The Dreadnought's Wake → Dreadnought: kill Jamanra, the Abomination.",k:"boss",z:["The Dreadnought's Wake","Dreadnought"]}]},
  {act:3,town:"Ziggurat Encampment",lvl:[44,46],tip:"The Trial of Chaos needs the Inscribed Ultimatum from the chimera; do it in this act for ascendancy points 3 and 4.",steps:[
   {t:"Sandswept Marsh: kill Rootdredge, then reach the Ziggurat Encampment.",z:["Sandswept Marsh"]},
-  {t:"Jungle Ruins: kill Mighty Silverfist: +2 passive points.",k:"pt",z:["Jungle Ruins"]},
-  {t:"Infested Barrens → The Venom Crypts: take the Venom Vial and choose stun threshold, ailment threshold or mana regeneration.",k:"perm",z:["Infested Barrens","The Venom Crypts"]},
+  {t:"Jungle Ruins: kill Mighty Silverfist: +2 weapon set passive points.",k:"pt",z:["Jungle Ruins"]},
+  {t:"Infested Barrens → The Venom Crypts: take the Corpse-snake Venom to Servi and choose 25% Stun Threshold, 30% Elemental Ailment Threshold or 25% Mana Regeneration.",k:"perm",z:["Infested Barrens","The Venom Crypts"]},
   {t:"Chimeral Wetlands: kill Xyclucian, the Chimera for the Inscribed Ultimatum.",z:["Chimeral Wetlands"]},
   {t:"Jiquani's Machinarium: kill Blackjaw, the Remnant: +10% Fire Resistance. Then Jiquani's Sanctum: Zicoatl.",k:"perm",z:["Jiquani's Machinarium","Jiquani's Sanctum"]},
   {t:"The Temple of Chaos → The Trial of Chaos (area level 38): ascendancy points 3 and 4.",k:"trial",z:["The Temple of Chaos","The Trial of Chaos"]},
   {t:"The Matlan Waterways → The Azak Bog: kill Ignagduk, the Bog Witch: +30 Spirit.",k:"perm",z:["The Matlan Waterways","The Azak Bog"]},
   {t:"The Drowned City → The Molten Vault (Mektul) and Apex of Filth (The Queen of Filth).",z:["The Drowned City","The Molten Vault","Apex of Filth"]},
   {t:"Temple of Kopec: kill Ketzuli, then go back in time to Utzaal: kill Viper Napuatzi.",z:["Temple of Kopec","Utzaal"]},
-  {t:"Library of Kamasa → Aggorat: take the Sacrificial Heart: +2 passive points.",k:"pt",z:["Library of Kamasa","Aggorat"]},
+  {t:"Library of Kamasa → Aggorat: sacrifice a Sacrificial Heart (Vaal Goliaths drop them) at the altar: +2 weapon set passive points.",k:"pt",z:["Library of Kamasa","Aggorat"]},
   {t:"The Black Chambers: kill Doryani, Royal Thaumaturge.",k:"boss",z:["The Black Chambers"]}]},
  {act:4,town:"Kingsmarch",lvl:[52,54],tip:"Act 4 is islands you sail between from Kingsmarch; the order is up to you, but don't skip the tattoos and the two point quests.",steps:[
-  {t:"Isle of Kin → Volcanic Warrens: kill The Blind Beast and Krutog, Lord of Kin.",z:["Isle of Kin","Volcanic Warrens"]},
-  {t:"Kedge Bay → Journey's End: kill Captain Hartlin and finish Omniphobia: +2 passive points.",k:"pt",z:["Kedge Bay","Journey's End"]},
-  {t:"Whakapanu Island: kill the Great White One and bring the fin back: a defensive bonus of your choice.",k:"perm",z:["Whakapanu Island"]},
-  {t:"Eye of Hinekora: +5% maximum Mana. Halls of the Dead: three tattoos (+5 to an attribute or +5% to a resistance).",k:"perm",z:["Eye of Hinekora","Halls of the Dead"]},
-  {t:"Abandoned Prison → Solitary Confinement: kill The Prisoner and choose a flask recovery bonus.",k:"perm",z:["Abandoned Prison","Solitary Confinement"]},
+  {t:"Isle of Kin → Volcanic Warrens: kill The Blind Beast (the Sulphite Potion gives +10% Lightning Resistance) and Krutog, Lord of Kin.",k:"perm",z:["Isle of Kin","Volcanic Warrens"]},
+  {t:"Kedge Bay → Journey's End: kill Captain Hartlin and Omniphobia, Fear Manifest, then speak to Tujen for the Mist-shrouded Tome: +2 weapon set passive points.",k:"pt",z:["Kedge Bay","Journey's End"]},
+  {t:"Whakapanu Island: kill the Great White One and give the fin to Kaimana: Kaom's Lesson or Rakiata's Lesson.",k:"perm",z:["Whakapanu Island"]},
+  {t:"Eye of Hinekora: pay respects at Navali's body for +5% maximum Mana. Halls of the Dead: Tawhoa's, Tasalio's and Ngamahu's Tests, each +5 to an attribute or +5% to a resistance.",k:"perm",z:["Eye of Hinekora","Halls of the Dead"]},
+  {t:"Abandoned Prison → Solitary Confinement: kill The Prisoner, and use the Goddess of Justice statue in the locked chapel (the key is in the prison): 30% increased Life or Mana Recovery from Flasks.",k:"perm",z:["Abandoned Prison","Solitary Confinement"]},
   {t:"Shrike Island (Scourge of the Skies) and Singing Caverns (Diamora, the Song of Death).",z:["Shrike Island","Singing Caverns"]},
-  {t:"Trial of the Ancestors: beat Yama The White: +2 passive points (not an ascension trial).",k:"pt",z:["Trial of the Ancestors"]},
+  {t:"Trial of the Ancestors: beat Yama the White and give his Silver Coin to Navali for the Tattoo of Hinekora: +2 weapon set passive points (not an ascension trial).",k:"pt",z:["Trial of the Ancestors"]},
   {t:"Arastas → The Excavation: kill Benedictus, First Herald of Utopia.",z:["Arastas","The Excavation"]},
   {t:"Isle of Decay, Plunder's Point and Brinerot Cove, then Ngakanu.",z:["Isle of Decay","Plunder's Point","Brinerot Cove","Ngakanu"]},
   {t:"Heart of the Tribe: kill Tavakai, the Chieftain.",k:"boss",z:["Heart of the Tribe"]}]},
- {act:5,town:"The Hideaway",lvl:[59,61],tip:"New in 1.0. The Cisterns gives 5% more maximum Life; other Act 5 rewards (passive points, Spirit, chaos resistance) are still being confirmed, so clear side areas and read what bosses drop.",steps:[
+ {act:5,town:"The Hideaway",lvl:[59,61],tip:"New in 1.0, and every permanent reward here is in a side area: the Grand Arena, the Blighted Crypt, the Den of Pleasure and the Cisterns. Rushing the story skips 4 points and 40 Spirit.",steps:[
   {t:"Oriath Harbour: kill Odyg, the Watch Sergeant, then reach The Hideaway.",z:["Oriath Harbour"]},
   {t:"Slums of Theopolis: kill Ursea, Matron of the Slumborn.",z:["Slums of Theopolis"]},
-  {t:"The Cisterns: kill The Vermin Lord and restore the supply: +5% maximum Life.",k:"perm",z:["The Cisterns"]},
-  {t:"Plaza of Patrons (The Profane Colossus) → The Grand Arena: kill Thrax, Cyclops of Trarthus.",z:["Plaza of Patrons","The Grand Arena"]},
+  {t:"The Cisterns: kill The Vermin Lord, talk to Elwynian and destroy the Roach Nests for the Mysterious Vial: +5% maximum Life.",k:"perm",z:["The Cisterns"]},
+  {t:"Plaza of Patrons (The Profane Colossus) → The Grand Arena: kill Thrax, Cyclops of Trarthus, pick up Veronica and take the Book of Specialisation in the Hideaway: +2 weapon set passive points.",k:"pt",z:["Plaza of Patrons","The Grand Arena"]},
   {t:"Eternal Pantheon (Phanos) and The Hallowed Tombs (Caelus, Blighted Knight).",z:["Eternal Pantheon","The Hallowed Tombs"]},
-  {t:"Gardens of Cecilia → Fallen Estates; the Blighted Crypt is optional (Heart of the Blight).",z:["Gardens of Cecilia","Fallen Estates","Blighted Crypt"]},
+  {t:"Gardens of Cecilia → Fallen Estates; in the Blighted Crypt break the Heart of the Blight, kill the Blighted Revulsion and use the Gemcrust Skull: +40 Spirit.",k:"perm",z:["Gardens of Cecilia","Fallen Estates","Blighted Crypt"]},
   {t:"Estate of the High Templar: kill Siro, the Tortured Beast. Then The Undercroft.",z:["Estate of the High Templar","The Undercroft"]},
-  {t:"Den of Pleasure (optional): Armando, the Showman.",z:["Den of Pleasure"]},
+  {t:"Den of Pleasure: kill Armando, the Showman and read his Book of Specialisation: +2 weapon set passive points.",k:"pt",z:["Den of Pleasure"]},
   {t:"Cradle of the Nine (Paulius) → The Procession Hall (Nero, Pontifex of Utopia).",z:["Cradle of the Nine","The Procession Hall"]},
   {t:"Noble Terraces (Magnus) → Square of the Saviour: kill Lumerius, the Saviour.",k:"boss",z:["Noble Terraces","Square of the Saviour"]}]},
- {act:6,town:"All That Remains",lvl:[64,65],tip:"New in 1.0 and short: seven areas of dreams. Finish it for the endgame, and check your resistances first.",steps:[
+ {act:6,town:"All That Remains",lvl:[64,65],tip:"New in 1.0 and short: seven areas of dreams, with two point books (Oriana and The Beast) and nothing else permanent. Check your resistances before the dreams.",steps:[
   {t:"Corrupted Expanse, then reach All That Remains.",z:["Corrupted Expanse"]},
   {t:"The dreams, in any order: Asala's Dream, Doryani's Dream and Tavakai's Dream.",z:["Asala's Dream","Doryani's Dream","Tavakai's Dream"]},
-  {t:"Oriana's Dream: Oriana, the Fractured.",z:["Oriana's Dream"]},
-  {t:"Domain of the Beast → Nexus of Nightmare: kill The Beast. The endgame opens.",k:"boss",z:["Domain of the Beast","Nexus of Nightmare"]}]}];
+  {t:"Oriana's Dream: kill Oriana, the Fractured and wait for her Book of Specialisation (it can take about 30 seconds to drop): +2 weapon set passive points.",k:"pt",z:["Oriana's Dream"]},
+  {t:"Domain of the Beast → Nexus of Nightmare: kill The Beast and take its Book of Specialisation before you use the World Map (+2 weapon set passive points). The endgame opens.",k:"boss",z:["Domain of the Beast","Nexus of Nightmare"]}]}];
 const ZONE2ACT={};CAMP2.forEach(a=>a.steps.forEach((s,i)=>(s.z||[]).forEach(z=>ZONE2ACT[z.toLowerCase()]={act:a.act,i})));
-const K2={pt:"+2 points",perm:"Permanent",trial:"Ascension",boss:"Act boss"};
+const K2={pt:"+2 weapon set points",perm:"Permanent",trial:"Ascension",boss:"Act boss"};
 // where the game log says you are: the act and step whose zones include your zone
 function campHere(name){return name?ZONE2ACT[String(name).toLowerCase()]||null:null}
 function campHtml(here,lvl){

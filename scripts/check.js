@@ -1042,7 +1042,9 @@ try {
   assert(C.ZONE2ACT["oriath harbour"].act === 5 && C.ZONE2ACT["nexus of nightmare"].act === 6 && C.ZONE2ACT["the riverbank"].act === 1, "zone lookup");
   assert(C.CAMP2.every((a) => a.steps.filter((x) => x.k === "boss").length === 1 && a.steps[a.steps.length - 1].k === "boss"), "each act ends with its boss");
   assert(C.CAMP2[4].town === "The Hideaway" && C.CAMP2[5].town === "All That Remains", "1.0 towns");
-  assert(C.CAMP2.slice(0, 4).every((a) => a.steps.filter((x) => x.k === "pt").length === 2), "two point quests in each of Acts 1 to 4");
+  // 1.0: two Books of Specialisation (or other +2 rewards) in every act, 24 weapon set passive points in all
+  assert(C.CAMP2.every((a) => a.steps.filter((x) => /\+2 weapon set passive points/.test(x.t)).length === 2), "two point rewards in each act");
+  assert(/\+40 Spirit/.test(C.CAMP2[4].steps.map((x) => x.t).join()), "Act 5's Gemcrust Skull");
   // the overlay's next steps
   const ov = new Function("S", src.slice(src.indexOf("const CAMP2=["), src.indexOf("const K2=")) + src.match(/function campHere\(name\)\{[^\n]*\}/)[0] + ";" + src.slice(src.indexOf("function campOverlay("), src.indexOf("P2.campOverlay=")) + ";return campOverlay;");
   const S1 = { p2: { camp: { "5-0": true, "5-1": true } } }, o1 = ov(S1)("The Grand Arena");
