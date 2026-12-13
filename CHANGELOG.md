@@ -7,6 +7,9 @@ What changed in each release, newest first. Installed copies update themselves; 
 ### Changed
 - **PoE 2 route: every permanent reward is in, now that players have confirmed them.** Acts 5 and 6 add Thrax's and Armando's Books of Specialisation, the Gemcrust Skull (+40 Spirit) in the Blighted Crypt, Oriana's and The Beast's books, and where each one drops. The point rewards are now named for what 1.0 gives: weapon set passive points (two per reward, 24 over the campaign). Other steps got the quest details that are easy to miss: the clan relic altar in the Valley of the Titans, the Sulphite Potion, the Goddess of Justice statue, Navali's silver coin and the three ancestral tests.
 
+### Fixed
+- The weekly data refresh could record a newer game-data version than the files it kept (when an export changed only its version number), which failed the app's own checks. It now records the versions the shipped files carry.
+
 ## [1.60.0] - 2026-12-12
 
 ### Added

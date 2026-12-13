@@ -55,7 +55,17 @@ python3 scripts/keep-if-same.py "$B" $FILES
 python3 - "$SV" "$AV" "$RV" "$PV" "$TD" "$RV2" "$TD2" <<'PY'
 import json, sys
 sv, av, rv, pv, td, rv2, td2 = sys.argv[1:]
-json.dump({"skilltree": sv, "atlastree": av, "repoe": rv, "pob": pv, "pobTree": td, "repoe2": rv2, "pob2Tree": td2}, open("data/sources.json", "w"), indent=2)
+import re
+out = {"skilltree": sv, "atlastree": av, "repoe": rv, "pob": pv, "pobTree": td, "repoe2": rv2, "pob2Tree": td2}
+# keep-if-same may have kept a file whose only change was its label: record the versions the shipped files really carry
+def label(f):
+    m = re.search(r'"v":"([^"]+)"', open("app/" + f, encoding="utf-8").read())
+    return m and m.group(1)
+for key, f in (("skilltree", "treedata.js"), ("atlastree", "atlasdata.js"), ("repoe", "craftdata.js")):
+    if label(f): out[key] = label(f)
+p2 = label("poe2ids.js")
+if p2 and " / " in p2: out["repoe2"], out["pob2Tree"] = p2.split(" / ", 1)
+json.dump(out, open("data/sources.json", "w"), indent=2)
 open("data/sources.json", "a").write("\n")
 PY
 echo "Done."

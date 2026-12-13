@@ -621,6 +621,7 @@ try {
   assert.strictEqual(label("craftdata.js"), src.repoe, "craftdata.js version matches");
   assert.strictEqual(label("mapmods.js"), src.repoe, "mapmods.js version matches");
   assert.strictEqual(label("poe2ids.js"), `${src.repoe2} / ${src.pob2Tree}`, "poe2ids.js version matches");
+  assert(/record the versions the shipped files really carry/.test(fs.readFileSync(path.join(root, "scripts", "update-data.sh"), "utf8")), "the data update writes sources.json from the shipped files' labels");
   assert.strictEqual(label("classart.js"), src.skilltree, "classart.js version matches");
   assert(String(label("itemart.js")).endsWith(" / " + src.repoe2), "itemart.js version matches");
   for (const s of ["scripts/update-data.sh", "scripts/trees.py", "scripts/keep-if-same.py", ".github/workflows/data-update.yml"]) assert(fs.existsSync(path.join(root, s)), s + " exists");
