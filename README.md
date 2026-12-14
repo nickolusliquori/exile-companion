@@ -134,7 +134,7 @@ Switch with **PoE 1 / PoE 2** in the top bar; the desktop app switches by itself
 | Page | What it does |
 |---|---|
 | **Build** | Your PoE 2 build from **Path of Building for PoE 2**: its gear and skills with tooltips like the game's, a damage breakdown, the 1.0 passive tree with your passives lit up and your ascendancy's notables, its numbers, the **PoE 2 upgrade finder** (ranks PoE 2 trade listings by what they do to your build), export to the game's **Build Planner**, and a **loot filter add-on** for your build's bases (saved to PoE 2's filter folder or uploaded to your GGG account). |
-| **PoE 2 guide** (Play) | The 1.0 campaign route zone by zone (all six acts, bosses, target levels and permanent rewards), your zone, area level and XP from the game log, ascendancy trials, endgame steps and NeverSink's PoE 2 filter in one click. |
+| **PoE 2 guide** (Play) | The 1.0 campaign route zone by zone (all six acts, bosses, target levels and permanent rewards), your zone, area level and XP from the game log, ascendancy trials, endgame steps with the waystone mods to avoid for your build, and NeverSink's PoE 2 filter in one click. |
 | **Trading** | Price checks (in exalted orbs), trade whispers, stash highlight and chat scanner on PoE 2's trade site, and **currency trends** from GGG's PoE 2 currency exchange (Account page, desktop). |
 
 The campaign route, atlas, crafting and the loot filter editor are PoE 1 only.
@@ -218,6 +218,7 @@ Recent releases (every one is in the [changelog](CHANGELOG.md)):
 
 | Version | Highlights |
 |---|---|
+| 1.61 | **PoE 2 waystone mods** judged for your build, on the guide page and in the price check |
 | 1.60 | The **PoE 2 Build page** gets gear and gem tooltips, a damage breakdown and the passive tree |
 | 1.59 | The PoE 2 route on the **overlay** |
 | 1.58 | **PoE 2 campaign route** for 1.0, zone by zone, and prices that refresh every hour |

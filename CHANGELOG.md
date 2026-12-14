@@ -2,6 +2,14 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.61.0] - 2026-12-14
+
+### Added
+- **PoE 2 waystone mods judged for your build.** The PoE 2 guide page's Endgame card lists the waystone mods to avoid and the ones to be careful with, worked out from your PoE 2 build: curses, how often you crit, your chaos resistance and how far over the cap your resistances are, whether you lean on armour or evasion, and your skills' cooldowns. The list covers 1.0's waystone mods and the desecrated (Abyss) map mods. Price-checking a waystone marks the same mods with the same reasons. Without a PoE 2 build, a general 1.0 list is used, replacing the Early Access one.
+
+### Changed
+- Electron 45.7.0 (from 45.3.4), the engine the desktop app runs on: its latest security and stability fixes.
+
 ## [1.60.1] - 2026-12-13
 
 ### Changed

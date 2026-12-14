@@ -1076,6 +1076,33 @@ try {
   ok("1.60: PoE 2 Build page: tree data, tooltips, Lua reader");
 } catch (e) { fail("1.60 PoE 2 build page: " + e.message); }
 
+// 1.61: PoE 2 waystone mods judged for your build
+try {
+  const src = fs.readFileSync(path.join(appDir, "poe2.js"), "utf8");
+  const grab = (re) => src.match(re)[0];
+  const W = new Function("currentSkills", "window", grab(/const CURSES2=[^\n]*\n/) + grab(/function traits2\(b\)\{[\s\S]*?\n\}/) + src.slice(src.indexOf("const W2RULES=["), src.indexOf("// handed to the price check")) + ";return {traits2,waystoneAvoid,W2RULES};");
+  const mk = (stats, gems) => ({ stats, gems });
+  const cs = (b) => [{ gems: b.gems.map((name) => ({ name, enabled: true })) }];
+  const w = { GEMTIPS: { poe2: { "Lightning Arrow": ["Attack, Projectile, Lightning"] } } };
+  const M = W(cs, w);
+  // every rule matches a mod line from 1.0's waystones (RePoE 1.0.0.4)
+  const lines = ["-4% maximum Player Resistances", "Players have 25% less Recovery Rate of Life and Energy Shield", "25% less effect of Curses on Monsters", "+22% Monster Elemental Resistances",
+    "Monster Damage Penetrates 7% Elemental Resistances", "Monsters deal 7% of Damage as Extra Chaos", "Monsters have 100% increased Critical Hit Chance", "Monsters take 17% reduced Extra Damage from Critical Hits",
+    "Monsters Break Armour equal to 18% of Physical Damage dealt", "Monsters have 15% increased Accuracy Rating", "Monsters have 12% increased Attack, Cast and Movement Speed", "Monsters have 55% increased Stun Buildup",
+    "Monsters have 16% chance to Poison on Hit", "Monsters have 7% chance to inflict Bleeding on Hit", "Area has patches of Ignited Ground", "Monster have 70% increased Elemental Ailment Application",
+    "Players gain 22% reduced Flask Charges", "Players have 18% less Cooldown Recovery Rate", "Players and their Minions deal no damage for 3 out of every 10 seconds", "Monsters deal 7% of Damage as Extra Fire"];
+  const unmatched = M.W2RULES.filter(([frag]) => frag !== "patches of chilled ground" && frag !== "patches of shocked ground" && !/extra (cold|lightning)/.test(frag) && !["marked for death", "mana siphoning ground", "grasping vine", "less movement and skill speed for each time"].includes(frag) && !lines.some((l) => l.toLowerCase().includes(frag)));
+  assert(!unmatched.length, "rules that match no 1.0 mod: " + unmatched.map((r) => r[0]));
+  const caster = M.waystoneAvoid(mk({ Life: 2400, TotalEHP: 9000, ChaosResist: -20, CritChance: 55, Evasion: 9000, Armour: 100 }, ["Lightning Arrow", "Despair"]));
+  const lv = (l, f) => (l.find((x) => x.frag === f) || {}).level;
+  assert(lv(caster, "less effect of curses on monsters") === "danger" && lv(caster, "extra chaos") === "danger" && lv(caster, "reduced extra damage from critical hits") === "danger" && lv(caster, "accuracy rating") === "warn" && !lv(caster, "break armour") && lv(caster, "monster elemental resistances") === "warn", "judged for a cursing, critting evasion build");
+  const tank = M.waystoneAvoid(mk({ Life: 5000, TotalEHP: 40000, ChaosResist: 30, CritChance: 5, Armour: 20000, Evasion: 100 }, ["Boneshatter"]));
+  assert(!lv(tank, "less effect of curses on monsters") && lv(tank, "extra chaos") === "warn" && lv(tank, "break armour") === "warn" && lv(tank, "less recovery rate of life") === "warn", "and for an armour build without curses");
+  const ph = fs.readFileSync(path.join(appDir, "price.html"), "utf8");
+  assert(/localStorage\.getItem\("ec330\.w2avoid"\)/.test(ph) && /const avoid=way\?w2Avoid\(\)/.test(ph), "the price check uses the build's list");
+  ok("1.61: PoE 2 waystone mods for your build");
+} catch (e) { fail("1.61 waystones: " + e.message); }
+
 // immersive overlays: game window detection (Windows answers only about windows; nothing from the game)
 try {
   const { createGameWatch, isGameWindow } = require("../lib/gamewin");

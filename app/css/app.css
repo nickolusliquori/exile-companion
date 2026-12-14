@@ -650,3 +650,4 @@ canvas.p2tree{width:100%;height:520px;display:block;border-radius:8px;background
 .g2gl svg{width:22px;height:22px}
 .g2dot{width:10px;height:10px;border-radius:50%;margin-left:4px;flex:none;background:#bbb}
 .g2dot.gc-r{background:#d9534f}.g2dot.gc-g{background:#5cb85c}.g2dot.gc-b{background:#5b8def}.g2dot.gc-w{background:#ddd}
+ul.w2avoid{display:grid;gap:3px;margin:4px 0 6px}

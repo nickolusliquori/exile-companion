@@ -463,6 +463,13 @@ function campHtml(here,lvl){
     <ul class="clean c2steps">${A.steps.map((s,i)=>{const k=act+"-"+i,on=here&&here.act===act&&here.i===i;return `<li${on?' class="here"':""}><label class="check ${c[k]?"done":""}"><input type="checkbox" data-c2="${k}"${c[k]?" checked":""}><div>${esc(s.t)}${s.k?` <span class="pill sm ${s.k==="boss"?"":"good"}">${K2[s.k]}</span>`:""}${on?' <span class="pill sm gold">You are here</span>':""}</div></label></li>`}).join("")}</ul>
     <p class="small muted" style="margin:0">${n}/${A.steps.length} done. ${esc(A.tip)}</p>`;
 }
+function waystoneCardHtml(){
+  const b=xml()?pb():null,list=waystoneAvoid(b);publishWaystone(b);
+  const d=list.filter(x=>x.level==="danger"),w=list.filter(x=>x.level==="warn");
+  return `<div><b class="small">Waystone mods to avoid${b?" for your build":""}</b>
+    <ul class="clean small w2avoid">${d.map(x=>`<li><span class="pill sm bad">Avoid</span> ${esc(x.label)} <span class="muted">${esc(x.why)}</span></li>`).join("")}${w.slice(0,6).map(x=>`<li><span class="pill sm warn">Careful</span> ${esc(x.label)} <span class="muted">${esc(x.why)}</span></li>`).join("")}</ul>
+    ${b?"":`<p class="small muted" style="margin:0">Import your PoE 2 build on the Build page to judge these for it (curses, crits, resistances, armour or evasion).</p>`}</div>`;
+}
 // the overlay's "Next steps" for PoE 2: the act you're in (or the first unfinished one) and its next open steps
 function campOverlay(zoneName){
   const c=(S.p2=S.p2||{}).camp||{},here=campHere(zoneName);
@@ -474,6 +481,45 @@ function campOverlay(zoneName){
   return {act,town:A.town,target:A.lvl,steps:(at>0?steps.slice(at):steps).slice(0,4),gems:[],split:null};
 }
 P2.campOverlay=campOverlay;
+/* Waystone mods for your PoE 2 build: 1.0's waystone and desecrated map mods (RePoE 1.0.0.4), each judged against what
+   your Path of Building for PoE 2 export says about the build. The price check reads the result for its waystone check. */
+const CURSES2=/^(despair|elemental weakness|enfeeble|temporal chains|vulnerability|conductivity|flammability|hypothermia)$/i;
+function traits2(b){
+  const s=b&&b.stats||{},n=k=>+s[k]||0,gems=b?currentSkills(b).flatMap(g=>g.gems.filter(x=>x.enabled!==false)):[];
+  const T=window.GEMTIPS&&window.GEMTIPS.poe2||{},tags=gems.map(g=>String((T[g.name]||[])[0]||"").toLowerCase()).join(",");
+  return {life:n("Life"),es:n("EnergyShield"),ehp:n("TotalEHP"),chaos:n("ChaosResist"),crit:n("CritChance"),armour:n("Armour"),evasion:n("Evasion"),
+    over:Math.min(...["Fire","Cold","Lightning"].map(e=>s[e+"ResistOverCap"]!=null?n(e+"ResistOverCap"):99)),
+    curses:gems.some(g=>CURSES2.test(g.name)),elem:/fire|cold|lightning/.test(tags),cooldown:/cooldown/.test(tags),has:!!b};
+}
+// [piece of the mod's text, short name, level for this build (or null to leave it), why]
+const W2RULES=[
+  ["maximum player resistances","Lower maximum resistances",t=>"danger",t=>"Every hit you take gets through more; it hurts every build."],
+  ["less recovery rate of life","Less life and ES recovery",t=>t.ehp&&t.ehp<15000?"danger":"warn",t=>"Slows your flasks, regeneration and leech."],
+  ["less effect of curses on monsters","Curses work less",t=>t.curses?"danger":null,t=>"Your build uses a curse."],
+  ["monster elemental resistances","Tougher elemental resistances",t=>t.elem?"warn":null,t=>"Your main skills deal elemental damage."],
+  ["penetrates","Monsters penetrate your resistances",t=>t.over<10?"danger":"warn",t=>t.over<99?`Your resistances are only ${Math.max(0,t.over)}% over the cap.`:"Cuts through your elemental resistances."],
+  ["extra chaos","Extra chaos damage",t=>t.chaos<0?"danger":"warn",t=>`Your chaos resistance is ${t.chaos}%.`],
+  ["extra fire","Extra fire damage",t=>"warn",t=>"Adds to every monster hit."],["extra cold","Extra cold damage",t=>"warn",t=>"Adds to every monster hit."],["extra lightning","Extra lightning damage",t=>"warn",t=>"Adds to every monster hit."],
+  ["increased critical hit chance","Monster crits",t=>t.ehp&&t.ehp<10000?"danger":"warn",t=>"Spiky hits against your pool of life and ES."],
+  ["reduced extra damage from critical hits","Your crits do less",t=>t.crit>=40?"danger":null,t=>`Your build crits ${Math.round(t.crit)}% of the time.`],
+  ["break armour","Monsters break your armour",t=>t.armour>t.evasion&&t.armour>0?"warn":null,t=>"Your defence is mostly armour."],
+  ["accuracy rating","Monsters hit more often",t=>t.evasion>t.armour&&t.evasion>0?"warn":null,t=>"Your defence is mostly evasion."],
+  ["attack, cast and movement speed","Faster monsters",t=>"warn",t=>"Less time to react to everything."],
+  ["stun buildup","Monsters stun you sooner",t=>t.life&&t.life<3000?"warn":null,t=>"A small life pool is stunned quickly."],
+  ["chance to poison","Monsters poison",t=>"warn",t=>"Damage over time that stacks."],["inflict bleeding","Monsters cause bleeding",t=>"warn",t=>"Damage over time while you move."],
+  ["patches of ignited ground","Burning ground",t=>"warn",t=>"Damage over time where you stand."],["patches of chilled ground","Chilled ground",t=>"warn",t=>"Slows you."],["patches of shocked ground","Shocked ground",t=>"warn",t=>"You take more damage on it."],
+  ["elemental ailment application","Monsters freeze, ignite and shock more",t=>"warn",t=>"More ailments on you."],
+  ["reduced flask charges","Fewer flask charges",t=>"warn",t=>"Less recovery from flasks."],
+  ["less cooldown recovery","Slower cooldowns",t=>t.cooldown?"danger":null,t=>"Your skills have cooldowns."],
+  ["deal no damage for 3 out of every 10 seconds","No damage 3 seconds in 10",t=>"danger",t=>"Nearly a third of your damage time is gone."],
+  ["marked for death","Marked for Death after rares",t=>"warn",t=>"You take more damage after each rare or unique."],
+  ["mana siphoning ground","Mana-draining ground",t=>"warn",t=>"Drains the mana your skills cost."],
+  ["grasping vine","Monsters slow you with vines",t=>"warn",t=>"Each hit slows you more."],
+  ["less movement and skill speed for each time","Slower for each skill used",t=>"warn",t=>"Punishes skills used often."]];
+function waystoneAvoid(b){const t=traits2(b);return W2RULES.map(([frag,label,lv,why])=>{const level=lv(t);return level?{frag,label,level,why:why(t)}:null}).filter(Boolean)}
+// handed to the price check (a separate window, same storage) so its waystone check judges mods for this build
+function publishWaystone(b){try{localStorage.setItem("ec330.w2avoid",JSON.stringify({at:Date.now(),build:!!b,list:waystoneAvoid(b)}))}catch(e){}}
+P2.waystoneAvoid=waystoneAvoid;
 const TRIALS2=[["t1","First ascendancy (2 points)"],["t2","Second ascendancy (2 points)"],["t3","Third ascendancy (2 points)"],["t4","Fourth ascendancy (2 points)"]];
 const W2=s=>"https://www.poe2wiki.net/wiki/"+encodeURIComponent(s.replace(/ /g,"_"));
 function renderGuide(){
@@ -509,8 +555,9 @@ function renderGuide(){
   </div>
   <div class="grid">
     <div class="card"><h2>${ico("map")}Endgame</h2>
+      ${waystoneCardHtml()}
       <ul class="small" style="margin:0;padding-left:18px">
-        <li>Price-check a waystone (Ctrl+C, Ctrl+D) to see its dangerous mods marked; click a mod to mark it yourself.</li>
+        <li>Price-check a waystone (Ctrl+C, Ctrl+D): the mods above are marked on it; click a mod to mark it yourself.</li>
         <li>Build a stash search that hides waystones you won't run on the Trading page.</li>
         <li>Precursor tablets add mechanics to maps near a tower; they price-check like any item.</li></ul>
       <div class="row"><button class="btn small" id="g2Way">Waystone search</button><button class="btn ghost small" data-g2="${W2("Atlas passive tree")}">Atlas passive tree</button></div></div>
@@ -531,5 +578,5 @@ function renderGuide(){
   const d=$("g2Dir");if(d)d.onclick=async()=>{const r=await DESK.openFilters2();if(!r||!r.ok)toast("That folder doesn't exist yet: start PoE 2 once and it's created.")};
 }
 P2.renderGuide=renderGuide;
-P2._test={pb,treeModel,CAMP2,ZONE2ACT,campHere,campOverlay,goalBases,summary,apiItemText,weightsFor,importBuild,search,buildFile};
+P2._test={pb,treeModel,traits2,waystoneAvoid,W2RULES,CAMP2,ZONE2ACT,campHere,campOverlay,goalBases,summary,apiItemText,weightsFor,importBuild,search,buildFile};
 })();

@@ -236,14 +236,16 @@ function craftHtml(it){
 const MARK_KEY_BASE="ec330.mapMarks";
 const MARK_KEY_FOR=()=>MARK_KEY_BASE+(P2()?".poe2":"");
 // PoE 2 waystone mods that are dangerous for most builds (danger) or worth a look (warn). Matched by a piece of the text,
-// so they still fit when numbers change; your own marks (click a mod) take priority. Checked again after PoE 2 1.0.
-const W2_AVOID=[["maximum player resistances","Lower max resistances","danger"],["less recovery","Less life/ES recovery","danger"],["reduced recovery","Less life/ES recovery","danger"],
-  ["temporal chains","Temporal Chains curse","danger"],["enfeeble","Enfeeble curse","warn"],["elemental weakness","Elemental Weakness curse","warn"],["cursed with","Players are cursed","warn"],
-  ["extra fire","Extra fire damage","warn"],["extra cold","Extra cold damage","warn"],["extra lightning","Extra lightning damage","warn"],["extra chaos","Extra chaos damage","warn"],
-  ["additional projectile","More monster projectiles","warn"],["chain","Monster skills chain","warn"],["break armour","Monsters break armour","warn"],
-  ["critical hit chance","Monster crits","warn"],["critical damage bonus","Monster crit damage","warn"],["accuracy","Monster accuracy","warn"],
-  ["chance to poison","Monsters poison","warn"],["chance to bleed","Monsters cause bleeding","warn"],["patches of","Burning, chilled or shocked ground","warn"],
-  ["reduced flask","Fewer flask charges","warn"],["reduced charm","Fewer charm charges","warn"],["energy shield","Monsters have extra energy shield","warn"],["stun buildup","Monster stun buildup","warn"]];
+// so they still fit when numbers change; your own marks (click a mod) take priority. 1.0's waystone mods; with a PoE 2 build
+// imported, the PoE 2 Build page's list for that build is used instead (w2Avoid).
+const W2_AVOID=[["maximum player resistances","Lower max resistances","danger"],["less recovery rate","Less life/ES recovery","danger"],["deal no damage for 3","No damage 3 seconds in 10","danger"],
+  ["penetrates","Monsters penetrate resistances","warn"],["extra fire","Extra fire damage","warn"],["extra cold","Extra cold damage","warn"],["extra lightning","Extra lightning damage","warn"],["extra chaos","Extra chaos damage","warn"],
+  ["increased critical hit chance","Monster crits","warn"],["attack, cast and movement speed","Faster monsters","warn"],["break armour","Monsters break armour","warn"],["accuracy rating","Monster accuracy","warn"],
+  ["chance to poison","Monsters poison","warn"],["inflict bleeding","Monsters cause bleeding","warn"],["patches of","Burning, chilled or shocked ground","warn"],
+  ["reduced flask charges","Fewer flask charges","warn"],["less cooldown recovery","Slower cooldowns","warn"],["less effect of curses","Curses work less","warn"],["marked for death","Marked for Death","warn"]];
+// the PoE 2 Build page's list for your build (the main window keeps it in shared storage), else the general one
+function w2Avoid(){try{const s=JSON.parse(localStorage.getItem("ec330.w2avoid")||"null");if(s&&Array.isArray(s.list)&&s.list.length)return s.list}catch(e){}
+  return W2_AVOID.map(([frag,label,level])=>({frag,label,level}))}
 const markOf=t=>String(t).toLowerCase().replace(/\d+(\.\d+)?/g,"#").replace(/\s+/g," ").trim();
 function getMarks(){try{return JSON.parse(localStorage.getItem(MARK_KEY_FOR())||"{}")||{}}catch(e){return {}}}
 function setMark(t,v){const m=getMarks();const k=markOf(t);if(v)m[k]={v,text:t,at:Date.now()};else delete m[k];try{localStorage.setItem(MARK_KEY_FOR(),JSON.stringify(m))}catch(e){}}
@@ -257,7 +259,7 @@ async function mapHtml(it){
   const way=P2()&&/^Waystones?$/.test(it.cls);
   if(it.cls!=="Maps"&&!way) return "";
   const gear=!way&&D.getGear?await D.getGear():null;
-  const avoid=way?W2_AVOID.map(([frag,label,level])=>({frag,label,level})):(gear&&gear.avoid)||[];
+  const avoid=way?w2Avoid():(gear&&gear.avoid)||[];
   const lines=[...it.implicits,...it.mods].filter(m=>m.kind!=="implicit").map(m=>m.text);
   const v=mapVerdict(lines,avoid,getMarks());
   const verdict=v.verdict||(it.rarity==="normal"?["Roll it first","warn"]:["Run it","good"]);
