@@ -1290,9 +1290,9 @@ try {
   assert(!/legacyOverlays\s*:\s*true/.test(m.slice(m.indexOf("const DEFAULTS"), m.indexOf("const DEFAULTS") + 6000)), "off by default");
   assert(/if \(SMOKE\) cfg\.legacyOverlays = true;/.test(m), "the Windows test still runs them");
   assert(/if \(!overlaysOff\(\)\) createOverlay\(\);\s*\n\s*createPrice\(\);/.test(m), "no overlay window at start; the price check still opens");
-  for (const fn of ["toggleOverlay", "toggleWidgets", "togglePin", "toggleMedia"]) assert(new RegExp("function " + fn + "\\([^)]*\\) \\{\\n  if \\(overlaysOff\\(\\)\\) return;").test(m), fn + " does nothing while they're put away");
+  for (const fn of ["toggleOverlay", "toggleWidgets", "togglePin", "toggleMedia"]) assert(new RegExp("function " + fn + "\\([^)]*\\) \\{\\r?\\n  if \\(overlaysOff\\(\\)\\) return;").test(m), fn + " does nothing while they're put away");
   for (const k of ["overlayHotkey", "interactHotkey", "copyHotkey", "widgetHotkey", "pageHotkey", "pinHotkey", "mediaHotkey", "mediaPlayHotkey", "mediaClickHotkey"]) assert(new RegExp("if \\(ovl\\) bind\\(cfg\\." + k + "\\b").test(m), k + " isn't registered while they're put away");
-  for (const k of ["priceHotkey", "infoHotkey", "wikiHotkey", "cheatHotkey", "stashHotkey"]) assert(new RegExp("\\n  bind\\(cfg\\." + k + "\\b").test(m), k + " still works");
+  for (const k of ["priceHotkey", "infoHotkey", "wikiHotkey", "cheatHotkey", "stashHotkey"]) assert(new RegExp("\\n\\s*bind\\(cfg\\." + k + "\\b").test(m), k + " still works");
   assert(/wantGameAlert\(\) \{[^}]*overlaysOff\(\)\) return false;/.test(m), "alerts go to Windows notifications instead");
   assert(/<aside id="side">[\s\S]*id="tabs"[\s\S]*<\/aside>/.test(html) && (html.match(/class="navhd"/g) || []).length === 4, "pages in a sidebar under four headings");
   assert(/\["exile","minimal","modern","poe"\]/.test(html), "the new look is the default");

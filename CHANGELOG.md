@@ -2,6 +2,13 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.70.0] - 2026-12-16
+
+### Changed
+- **A new look for the whole app.** Every page now sits in a **sidebar** on the left, grouped under Character, Play, Economy and Settings, with search at the top; a slim top bar keeps the game switch, your goal and current builds and Import. The new **Exile** theme is the default: deep slate panels with crisp corners, white headings and a cool blue accent. The price check window and the splash screen match it. Dark minimal, Modern and Path of Exile are still in Settings → Look and feel, and narrow windows keep the navigation along the top.
+- **The in-game overlay is put away.** The overlay panel, HUD widgets, alerts over the game, the pinned browser and the media mini player are off and out of the menus, along with their hotkeys. Alerts (trade requests, price watches, chat) come as Windows notifications instead. The **price check**, **stash highlight**, **cheat sheets**, wiki and item info hotkeys work as before. The code is still there: Settings → Hotkeys → *Old in-game overlay* turns it all back on.
+- README pictures retaken in the new look.
+
 ## [1.61.0] - 2026-12-14
 
 ### Added

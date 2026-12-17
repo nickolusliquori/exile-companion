@@ -124,8 +124,7 @@ Your character at a glance: progress toward the goal build, what to do next (cam
 | **Browser** (desktop) | The trade site, poe.ninja, the wiki, poedb, poelab, Craft of Exile, FilterBlade, poe.re and pobb.in inside the app, signed in, with quick links and a wiki search. Links from the price window and elsewhere open here. Pages are sandboxed away from the app and your saved secrets; other sites open in your own browser. |
 | **Account** (desktop) | Live character sync from your GGG profile, stash net worth over time (24 h / 7 days / all, in divines or chaos), a **chaos/regal recipe tracker**, stash finds (upgrades and items worth selling), currency trends and a sales tracker. |
 
-<p align="center"><img src="docs/screenshots/craft-lab.jpg" alt="The Craft lab: chance per try and average cost of each crafting method for a life and cold resistance Vaal Regalia" width="820"></p>
-<p align="center"><img src="docs/screenshots/emulator.jpg" alt="The crafting emulator: a rolled Vaal Regalia with the currency buttons" width="820"></p>
+<p align="center"><img src="docs/screenshots/craft-lab.jpg" alt="The Craft lab: chance per try and average cost of each crafting method for a life Vaal Regalia, with the emulator below" width="820"></p>
 
 ### Path of Exile 2
 
