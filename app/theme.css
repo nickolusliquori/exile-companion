@@ -4,6 +4,17 @@
    html.no-motion (setting or Windows "reduce motion") turns animations off. */
 
 /* ---------- colour sets ---------- */
+/* "Exile" (default since 1.70): deep slate, crisp 2px corners, cool blue accent, white headings */
+html[data-theme="exile"]{
+  --bg:#0a0c11; --panel:#11141c; --panel2:#171b25; --line:#232836; --line-hi:#353d50;
+  --text:#eef1f7; --muted:#959eb2;
+  --gold:#5b9cf5; --gold-dim:#2c4f86; --gold-hi:#a8c9ff; --accent-ink:#06101f;
+  --field:#0c0f15; --hover:#1a1f2b; --soft:rgba(91,156,245,.11);
+  --display:"Inter","Segoe UI Variable Display","Segoe UI","Source Sans 3",system-ui,sans-serif;
+  --body:"Inter","Segoe UI Variable Text","Segoe UI","Source Sans 3",system-ui,sans-serif;
+  --radius:3px; --radius-s:2px;
+  --good:#45d483; --warn:#ffb433; --bad:#f2545b;
+}
 html[data-theme="minimal"]{
   --bg:#0b0b0c; --panel:#131315; --panel2:#18181b; --line:#25252a; --line-hi:#34343b;
   --text:#ebe7df; --muted:#8e8a83;
@@ -21,8 +32,8 @@ html[data-theme="modern"]{
   --radius:8px; --radius-s:6px;
 }
 
-/* ---------- flat layer shared by minimal and modern ---------- */
-:is(html[data-theme="minimal"],html[data-theme="modern"]){
+/* ---------- flat layer shared by exile, minimal and modern ---------- */
+:is(html[data-theme="exile"],html[data-theme="minimal"],html[data-theme="modern"]){
   & html,& body{background:var(--bg)}
   & body{background:var(--bg)!important}
   & ::selection{background:var(--gold-dim);color:#fff}
@@ -93,8 +104,81 @@ html[data-theme="modern"]{
 }
 html[data-theme="modern"] .pill.gold,html[data-theme="modern"] #tabs button[aria-selected="true"]{color:var(--gold-hi)}
 html[data-theme="modern"] .ico-h{color:var(--muted)}
-@media (max-width:700px){:is(html[data-theme="minimal"],html[data-theme="modern"]) #groups .kbtn{background:linear-gradient(90deg,transparent,var(--bg) 30%)}}
+@media (max-width:700px){:is(html[data-theme="exile"],html[data-theme="minimal"],html[data-theme="modern"]) #groups .kbtn{background:linear-gradient(90deg,transparent,var(--bg) 30%)}}
 @keyframes flashFlat{0%{box-shadow:0 0 0 2px var(--gold)}100%{box-shadow:none}}
+
+/* ---------- Exile: details on top of the flat layer ---------- */
+html[data-theme="exile"]{
+  & body{font-size:14.5px;letter-spacing:-.003em}
+  & h1,& h2{color:#fff;letter-spacing:-.01em}
+  & h2{font-size:1rem;font-weight:650}
+  & h3{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:#7d879c;font-weight:650}
+  & .card{padding:16px 18px;box-shadow:0 10px 15px -3px rgba(0,0,0,.12),0 4px 6px -4px rgba(0,0,0,.12)}
+  & .card.hl{box-shadow:inset 0 1px 0 rgba(168,201,255,.18),0 10px 15px -3px rgba(0,0,0,.12)}
+  & .btn{font-weight:600;font-size:.86rem;padding:6px 12px}
+  & .btn.primary{background:var(--gold);border-color:var(--gold);color:#fff}
+  & .btn.primary:hover{background:#78aff8;border-color:#78aff8;color:#fff}
+  & .seg button[aria-pressed="true"],& .actseg button[aria-pressed="true"]{background:var(--panel2);color:#fff;box-shadow:inset 0 -2px 0 var(--gold)}
+  & .helpbtn[aria-expanded="true"]{color:#fff}
+  & .pill.gold{color:var(--gold-hi)}
+  & .big{color:#fff}
+  & .stat{background:var(--field);border:1px solid var(--line)}
+  & .meter i{background:var(--gold)}
+  & th{text-transform:uppercase;font-size:.72rem;letter-spacing:.07em;color:#7d879c}
+  & .banner{background:linear-gradient(90deg,rgba(91,156,245,.10),rgba(91,156,245,.03));border-color:var(--line-hi)}
+  & ::selection{background:#2c4f86}
+  & kbd{background:var(--panel2);border:1px solid var(--line-hi);border-radius:2px;color:var(--muted)}
+  & dialog{border-radius:4px;box-shadow:0 0 0 .5px #384054,0 12px 32px rgba(0,0,0,.45)}
+  & dialog::backdrop{background:rgba(4,6,10,.72);backdrop-filter:blur(2px)}
+  & .brand{font-family:"Cinzel",Georgia,serif;font-weight:600;letter-spacing:.04em;font-size:1.06rem;color:#fff}
+  & .brand small{font-family:var(--body);font-weight:500;color:var(--muted);letter-spacing:0}
+  & .gameswitch{border-color:var(--line-hi);border-radius:2px;background:var(--field)}
+  & .gameswitch button{font-weight:600;padding:4px 11px}
+  & #main nav.secnav button{border-radius:2px;border-color:var(--line-hi);background:var(--panel)}
+  & #main nav.secnav button:hover{border-color:var(--gold)}
+  & .gameswitch button[aria-pressed="true"]{background:var(--panel2);color:#fff;box-shadow:inset 0 0 0 1px var(--line-hi)}
+}
+html[data-theme="exile"][data-contrast="high"]{--muted:#c3cadb;--line:#3e4659;--line-hi:#58627a}
+
+/* ---------- layout: a top bar and a sidebar with every page (since 1.70) ----------
+   Wide windows get the pages in a sidebar under the top bar, grouped under small headings.
+   Narrow windows (phones, a small window) keep the old two-row navigation along the top. */
+.navhd{display:none}
+@media (min-width:900px){
+  :root{--side-w:216px}
+  header{position:sticky;top:0;z-index:6}
+  header .bar{max-width:none;padding:8px 16px;min-height:52px;flex-wrap:nowrap}
+  header .buildchip{overflow:hidden}
+  #side{position:fixed;left:0;top:var(--top-h,53px);bottom:0;width:var(--side-w);z-index:5;overflow-y:auto;overflow-x:hidden;
+    background:var(--bg);border-right:1px solid var(--line);padding:10px 8px 18px;display:flex;flex-direction:column;gap:6px;scrollbar-width:thin}
+  #side nav{max-width:none;margin:0;padding:0;overflow:visible;display:flex;flex-direction:column;align-items:stretch;gap:1px;border:0;background:none;box-shadow:none}
+  #side #groups>[data-group]{display:none}
+  #side #tabs,#side #groups{padding:0!important;background:none!important;border-top:0!important}
+  #side #groups{padding-bottom:8px!important;border-bottom:1px solid var(--line)!important}
+  #side #groups .kbtn{order:-1}
+  #side #groups{flex-direction:column;gap:4px;padding:0 0 6px;border-bottom:1px solid var(--line);margin-bottom:2px}
+  #side #groups .kbtn,#side #groups .more-btn{margin:0!important;width:100%;justify-content:flex-start;display:flex;align-items:center;gap:8px;position:static;
+    background:var(--field)!important;border:1px solid var(--line)!important;border-radius:var(--radius-s,3px);padding:6px 9px!important;font-size:.84rem!important;color:var(--muted);font-family:var(--body)}
+  #side #groups .kbtn kbd{margin-left:auto;display:inline-block!important}
+  #side #groups .kbtn .lbl{display:inline!important}
+  #side #groups .more-btn{border-style:dashed!important;background:none!important}
+  #side #groups .kbtn:hover,#side #groups .more-btn:hover{color:var(--text);border-color:var(--line-hi)!important}
+  #side #tabs.solo{display:flex}
+  #side #tabs button.gx:not([hidden]){display:flex}
+  #side #tabs button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;justify-content:flex-start;
+    background:none!important;border:0!important;border-radius:var(--radius-s,3px)!important;box-shadow:none!important;text-shadow:none!important;
+    padding:6px 10px!important;font-family:var(--body)!important;font-size:.875rem!important;letter-spacing:0!important;font-weight:500;color:var(--muted)!important;animation:none!important}
+  #side #tabs button[hidden]{display:none}
+  #side #tabs button svg{flex:none;width:16px;height:16px;opacity:.75}
+  #side #tabs button:hover{background:var(--hover,rgba(255,255,255,.04))!important;color:var(--text)!important}
+  #side #tabs button[aria-selected="true"]{background:var(--panel2,rgba(255,255,255,.06))!important;color:var(--text)!important;box-shadow:inset 2px 0 0 var(--gold)!important;font-weight:600}
+  #side #tabs button[aria-selected="true"] svg{opacity:1;color:var(--gold)}
+  #side .navhd{display:block;padding:14px 10px 5px;font-size:.68rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:color-mix(in srgb,var(--muted) 80%,transparent);font-family:var(--body)}
+  #side .navhd.off{display:none}
+  main{max-width:1320px;margin:0 0 0 var(--side-w);margin-left:max(var(--side-w),calc(var(--side-w) + (100vw - var(--side-w) - 1320px)/2));padding:20px 24px}
+  .appfoot{margin-left:var(--side-w);max-width:none}
+  .ws-rail,.ws-insp{top:calc(var(--top-h,53px) + 10px);max-height:calc(100vh - var(--top-h,53px) - 20px)}
+}
 
 /* ---------- PoE style: a little extra polish on top of the original ---------- */
 html[data-theme="poe"] h2 .ico-h{color:var(--gold)}
@@ -140,6 +224,7 @@ html:not(.no-motion) .skel i{animation:ecShimmer 1.4s linear infinite}
 .theme-opt[aria-pressed="true"]{border-color:var(--gold);box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 30%,transparent)}
 .theme-sw{height:54px;border-radius:6px;display:grid;grid-template-columns:1fr 2fr;gap:5px;padding:6px}
 .theme-sw b{border-radius:4px}
+.theme-sw.t-exile{background:#0a0c11}.theme-sw.t-exile b:first-child{background:#11141c;border:1px solid #232836}.theme-sw.t-exile b:last-child{background:#11141c;border:1px solid #232836;box-shadow:inset 0 -6px 0 #5b9cf5}
 .theme-sw.t-minimal{background:#0b0b0c}.theme-sw.t-minimal b:first-child{background:#18181b}.theme-sw.t-minimal b:last-child{background:#131315;box-shadow:inset 0 -6px 0 #d4ae62}
 .theme-sw.t-modern{background:#1a1b1e}.theme-sw.t-modern b:first-child{background:#2a2b30}.theme-sw.t-modern b:last-child{background:#222327;box-shadow:inset 0 -6px 0 #6d9cff}
 .theme-sw.t-poe{background:radial-gradient(circle at 50% 0,#2b1d10,#0a0806)}.theme-sw.t-poe b:first-child{background:linear-gradient(#3e2c17,#1b130b);border:1px solid #8a6c38}.theme-sw.t-poe b:last-child{background:linear-gradient(#21190f,#110d09);border:1px solid #5c4628;box-shadow:inset 0 -6px 0 #d4ae62}

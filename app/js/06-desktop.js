@@ -3,6 +3,10 @@
 "use strict";
 /* ---------------- desktop app integration (Electron) ---------------- */
 const DESK=window.exileDesktop||null;
+// the old in-game overlays (panel, HUD widgets, alerts over the game, pinned browser, media player) are put away
+// unless Settings → Advanced turns them back on (since 1.70); the price check, stash highlight and cheat sheets stay
+const OVL=()=>!!(LIVE.cfg&&LIVE.cfg.legacyOverlays);
+const OVL_KEYS=["overlayHotkey","interactHotkey","widgetHotkey","pageHotkey","copyHotkey","pinHotkey","mediaHotkey","mediaPlayHotkey","mediaClickHotkey"];
 const LIVE={zone:null,map:null,status:null,cfg:null,overlayVisible:true,interactive:false,refreshAt:0,warn:null,detected:null};
 const isMapId=id=>/^Map/i.test(id)&&!/hideout/i.test(id);
 const isCampId=id=>/^\d_\d{1,2}_/.test(id)&&(AREAS[id]?AREAS[id][1]<=10:true);
@@ -25,8 +29,8 @@ function onLiveEvents(evs){
   for(const e of evs){
     if(e.type==="zone"){
       const ar=AREAS[e.id];
-      gameHint("firstZone",`Exile Companion is following your game. ${keyName((LIVE.cfg&&LIVE.cfg.overlayHotkey)||"Ctrl+Shift+O")} hides this overlay, ${keyName((LIVE.cfg&&LIVE.cfg.interactHotkey)||"Ctrl+Shift+I")} makes it clickable.`);
-      if(isMapId(e.id))gameHint("firstMap",`Price an item: hover it, Ctrl+C, then ${keyName((LIVE.cfg&&LIVE.cfg.priceHotkey)||"Ctrl+D")}. ${keyName((LIVE.cfg&&LIVE.cfg.widgetHotkey)||"Ctrl+Shift+Space")} opens stash searches, a stopwatch and notes.`);
+      if(OVL())gameHint("firstZone",`Exile Companion is following your game. ${keyName((LIVE.cfg&&LIVE.cfg.overlayHotkey)||"Ctrl+Shift+O")} hides this overlay, ${keyName((LIVE.cfg&&LIVE.cfg.interactHotkey)||"Ctrl+Shift+I")} makes it clickable.`);
+      if(isMapId(e.id))gameHint("firstMap",`Price an item: hover it, Ctrl+C, then ${keyName((LIVE.cfg&&LIVE.cfg.priceHotkey)||"Ctrl+D")}.${OVL()?` ${keyName((LIVE.cfg&&LIVE.cfg.widgetHotkey)||"Ctrl+Shift+Space")} opens stash searches, a stopwatch and notes.`:""}`);
       LIVE.zone={id:e.id,lvl:e.lvl,seed:e.seed,t:e.t,name:ar?ar[0]:(isMapId(e.id)?mapNameFromId(e.id):e.id),act:ar&&/^\d_/.test(e.id)?ar[1]:0};
       if(isMapId(e.id)){const key=e.id+"#"+e.seed;if(!LIVE.map||LIVE.map.key!==key){LIVE.map={key,name:LIVE.zone.name,tier:e.lvl>=68?Math.min(17,e.lvl-67):null,start:e.t,deaths:0};if(typeof lootOnNewMap==="function")lootOnNewMap(LIVE.map)}if(markMapDone(e.id,e.t)){save();renderMapCompletion();DESK.notify({kind:"milestones",title:`New map: ${LIVE.zone.name}`,body:MAP_POOL.length?`${MAP_POOL.filter(m=>S.mapsDone[m.key]).length}/${MAP_POOL.length} maps towards atlas completion.`:"Added to your atlas completion."})}}
       else if(isCampId(e.id)) LIVE.map=null;
@@ -130,7 +134,7 @@ function renderDesktop(){
     <div class="row small"><span class="muted">${gameShort(other)}:</span><span class="muted" style="word-break:break-all">${otherPath?esc(otherPath):"not found yet"}</span><button class="btn ghost small" id="dkChooseOther">Choose…</button></div>
     <label class="row small"><input type="checkbox" id="dkGameAuto"${c.gameAuto!==false?" checked":""}> Switch to the game I launch (watches both games' Client.txt)</label>
     ${LIVE.detected?`<ul class="clean small">${LIVE.detected.length?LIVE.detected.map(d=>`<li class="row" style="justify-content:space-between"><span style="word-break:break-all">${esc(d.path)}</span><button class="btn ghost small" data-uselog="${esc(d.path)}">Use</button></li>`).join(""):"<li class='muted'>No Client.txt found in the usual places. Use Choose file.</li>"}</ul>`:""}
-    <p class="small" style="margin:0">The app follows the log as you play: zone changes move the overlay to the right act, level-ups update your level, and finished maps land in your map log automatically.</p>
+    <p class="small" style="margin:0">The app follows the log as you play: zone changes move the campaign route to the right act, level-ups update your level, and finished maps land in your map log automatically.</p>
     ${LIVE.zone?`<p class="small muted" style="margin:0">Now in: ${esc(LIVE.zone.name)} (area level ${LIVE.zone.lvl})</p>`:""}`;
   $("dkDetect").onclick=async()=>{LIVE.detected=await DESK.detectLogs(curGame());renderDesktop()};
   $("dkChoose").onclick=async()=>{await DESK.chooseLog(curGame())};
@@ -138,6 +142,8 @@ function renderDesktop(){
   $("dkGameAuto").onchange=async e=>{LIVE.cfg=await DESK.setConfig({gameAuto:e.target.checked});renderDesktop()};
   document.querySelectorAll("[data-uselog]").forEach(b=>b.onclick=async()=>{const k=isP2()?"logPath2":"logPath";LIVE.cfg=await DESK.setConfig({[k]:b.dataset.uselog});LIVE.detected=null;renderDesktop()});
   const hk=(id,label,key)=>`<label class="f" for="${id}">${label}<input type="text" id="${id}" value="${esc(c[key]||"")}" data-cfg="${key}" placeholder="e.g. Ctrl+Shift+O"></label>`;
+  {const ov=$("deskOverlay");ov.hidden=!OVL();}
+  if(OVL()){
   $("deskOverlay").innerHTML=`<h2>Overlay</h2>
     <div class="row small"><span>Style</span><div class="seg" role="group" aria-label="Overlay style">${[["hud","Widgets"],["panel","Panel"],["both","Both"]].map(([k,l])=>`<button aria-pressed="${(c.overlayStyle||"hud")===k}" data-ost="${k}">${l}</button>`).join("")}</div>
       <span class="muted">${(c.overlayStyle||"hud")==="panel"?"The classic side panel with pages.":"Small widgets you place anywhere over the game; the Panel button on the menu widget opens the full panel."}</span></div>
@@ -160,6 +166,7 @@ function renderDesktop(){
   $("dkHover").onchange=async e=>{LIVE.cfg=await DESK.setConfig({overlayHover:e.target.checked});renderDesktop()};
   $("dkAlerts").onchange=async e=>{LIVE.cfg=await DESK.setConfig({alertStyle:e.target.value});renderDesktop()};
   $("dkAlertTest").onclick=()=>{if(DESK.testAlert)DESK.testAlert({title:"BuyerGuy wants your Headhunter",body:"100 divine · stash tab \"Sell\", left 3, top 5",kind:"trades"})};
+  } else $("deskOverlay").innerHTML="";
   $("deskPrice").innerHTML=`<h2>Price check</h2>
     <p class="small" style="margin:0">Hover an item in game, press <b>Ctrl+C</b> (the game's own copy), then <b>${esc(keyName(c.priceHotkey||"Ctrl+D"))}</b>. A price window pops up next to your cursor with poe.ninja values and the cheapest live listings. For rares and magic items it searches for items with similar mods, and you can tick mods on or off and search again.</p>
     <p class="small muted" style="margin:0">The app reads the clipboard only when you press <b>${esc(keyName(c.priceHotkey||"Ctrl+D"))}</b>, once per press, as GGG's rules ask. League ${esc(c.league||"detected automatically")}. <a href="#settings">Change in Settings</a>.</p>
@@ -172,7 +179,7 @@ function renderDesktop(){
     <ul class="small" style="margin:0;padding-left:18px">
       <li>The app only <b>reads</b> your log file and clipboard. It never presses keys, clicks, or reads game memory.</li>
       <li>Price checks read the clipboard once, only when you press the price hotkey. The app never presses keys in the game for you.</li>
-      <li>Hotkeys only affect this app (show the overlay, copy a search). You paste searches yourself.</li>
+      <li>Hotkeys only affect this app (open the price check, a cheat sheet, the wiki). You paste searches yourself.</li>
     </ul>
     <p class="note" style="margin:0">GGG doesn't certify third-party tools and can change its policy. This app follows the same approach as long-standing tools like PoE Overlay and Exile UI.</p>
     ${LIVE.warn?`<p class="small" style="margin:0;color:var(--warn)">${esc(LIVE.warn)}</p>`:""}`;
@@ -183,7 +190,7 @@ async function initDesktop(){
   if(DESK.onGameWin)DESK.onGameWin(g=>{const was=LIVE.gamewin;LIVE.gamewin=g;if(!was||was.active!==g.active||was.seen!==g.seen){if(CUR_TAB==="desktop")renderDesktop()}});
   if(DESK.onGoto)DESK.onGoto(t=>{if(typeof t==="string")showTab(t)});
   if(DESK.onHudEditing)DESK.onHudEditing(on=>{LIVE.hudEditing=!!on;if(CUR_TAB==="desktop")renderDesktop()});
-  $("deskTabBtn").hidden=false;if(DESK.mediaToggle)$("mediaTabBtn").hidden=false;syncNav();
+  $("deskTabBtn").hidden=false;$("mediaTabBtn").hidden=!(DESK.mediaToggle&&OVL());syncNav();
   {const lt=$("liveTrading");if(lt)lt.hidden=false}
   LIVE.cfg=await DESK.getConfig();
   LIVE.overlayVisible=LIVE.cfg.overlayVisible!==false;
@@ -806,7 +813,7 @@ function renderChatCard(){
     <label class="small" for="chWords">Keywords, one per line. <span class="muted">Text matches anywhere, any case. Add <code>-word</code> to skip messages with that word, or write <code>/regex/</code>.</span></label>
     <textarea id="chWords" rows="4" placeholder="Mageblood -wtb&#10;carry&#10;/\\bmirror (service|tier)\\b/">${esc(c.words.join("\n"))}</textarea>
     <div class="row small" role="group" aria-label="Channels">${CHAT_CH.map(([k,l])=>`<label class="row" style="gap:4px"><input type="checkbox" data-chch="${k}"${c.ch[k]?" checked":""}> ${l}</label>`).join("")}</div>
-    <div class="row small" role="group" aria-label="Alerts"><label class="row" style="gap:4px"><input type="checkbox" id="chOv"${c.overlay?" checked":""}> On the overlay</label><label class="row" style="gap:4px"><input type="checkbox" id="chNt"${c.notify?" checked":""}> Windows notification</label><label class="row" style="gap:4px"><input type="checkbox" id="chSd"${c.sound?" checked":""}> Sound</label></div>
+    <div class="row small" role="group" aria-label="Alerts"><label class="row" style="gap:4px"${OVL()?"":" hidden"}><input type="checkbox" id="chOv"${c.overlay?" checked":""}> On the overlay</label><label class="row" style="gap:4px"><input type="checkbox" id="chNt"${c.notify?" checked":""}> Windows notification</label><label class="row" style="gap:4px"><input type="checkbox" id="chSd"${c.sound?" checked":""}> Sound</label></div>
     ${c.ignore.length?`<p class="small muted" style="margin:0">Ignoring: ${c.ignore.map((n,i)=>`${esc(n)} <button class="btn ghost small" data-chun="${i}" aria-label="Stop ignoring ${esc(n)}">×</button>`).join(" ")}</p>`:""}
     ${c.hits.length?`<h3>Recent matches</h3><ul class="clean small" style="display:grid;gap:6px;max-height:260px;overflow:auto">${c.hits.map((h,i)=>`<li class="sg"><div class="row" style="justify-content:space-between"><b>${esc(h.name)}</b><span class="muted">${esc(h.ch)} · ${new Date(h.t).toLocaleTimeString()}</span></div>
       <div>${esc(h.text)}</div><div class="row" style="margin-top:4px"><button class="btn ghost small" data-chw="${i}">Copy whisper</button><button class="btn ghost small" data-chig="${i}">Ignore ${esc(h.name)}</button></div></li>`).join("")}</ul>
@@ -1274,7 +1281,7 @@ function renderWatch(){
   const el=$("deskWatch");if(!el||!DESK)return;const L=watchList();
   const ago=t=>{if(!t)return "not yet";const d=(Date.now()-t)/6e4;return d<1?"just now":d<60?Math.round(d)+"m ago":Math.round(d/60)+"h ago"};
   el.innerHTML=`<h2>Search watch</h2>
-    <p class="small" style="margin:0">Get an alert (overlay, Windows notification and a sound) when new items appear in a trade search. Press <b>Watch</b> in a price check, or on a saved search below. Each search is checked every few minutes, within the trade site's limits.</p>
+    <p class="small" style="margin:0">Get an alert (${OVL()?"overlay, ":""}Windows notification and a sound) when new items appear in a trade search. Press <b>Watch</b> in a price check, or on a saved search below. Each search is checked every few minutes, within the trade site's limits.</p>
     ${L.length?`<ul class="clean small" style="display:grid;gap:6px">${L.map((w,i)=>`<li class="sg">
       <div class="row" style="justify-content:space-between"><b>${esc(w.name)}</b><span class="muted">${w.game==="poe2"?"PoE 2":"PoE 1"} · ${esc(w.league)}</span></div>
       <div class="row"><label class="row" style="gap:4px"><input type="checkbox" data-won="${i}"${w.on?" checked":""}> On</label>

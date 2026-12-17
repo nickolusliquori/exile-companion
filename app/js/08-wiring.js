@@ -19,6 +19,8 @@ function syncNav(){
   let vis=0;document.querySelectorAll("#tabs button").forEach(b=>{const on=b.dataset.g===g;b.classList.toggle("gx",!on);if(on&&!b.hidden&&!b.classList.contains("starter-hide"))vis++});
   $("tabs").classList.toggle("solo",vis<=1);
   if(typeof applyStarter==="function")applyStarter();
+  // sidebar headings: hidden when none of their pages are showing
+  document.querySelectorAll("#tabs .navhd").forEach(h=>h.classList.toggle("off",![...document.querySelectorAll(`#tabs button[data-g="${h.dataset.hd}"]`)].some(b=>!b.hidden&&!b.classList.contains("starter-hide"))));
 }
 function showTab(name){
   if(!tabVisible(name)) name="home";
@@ -129,21 +131,21 @@ function renderHome(){
     const li=(ok,label,detail)=>`<li class="row" style="justify-content:space-between"><span><span class="pill ${ok===true?"good":ok===false?"warn":""}">${label}</span></span><span class="small muted" style="text-align:right">${detail}</span></li>`;
     $("homeLive").innerHTML=`<h2>Live status</h2><ul class="clean" style="display:grid;gap:6px">
       ${li(!!(st&&st.ok),st&&st.ok?"Game log connected":"Game log not found",LIVE.zone?`In ${esc(LIVE.zone.name)} (level ${LIVE.zone.lvl})`:st&&st.ok?"Waiting for a zone change":'<a href="#desktop">Find Client.txt</a>')}
-      ${li(LIVE.overlayVisible?true:null,LIVE.overlayVisible?"Overlay on":"Overlay hidden",esc(keyName((LIVE.cfg||{}).overlayHotkey||"Ctrl+Shift+O"))+" to toggle")}
+      ${OVL()?li(LIVE.overlayVisible?true:null,LIVE.overlayVisible?"Overlay on":"Overlay hidden",esc(keyName((LIVE.cfg||{}).overlayHotkey||"Ctrl+Shift+O"))+" to toggle"):li(null,"Price check",esc(keyName((LIVE.cfg||{}).priceHotkey||"Ctrl+D"))+" after Ctrl+C in game")}
       ${li(tr?true:null,tr?`${tr} trade request${tr>1?"s":""}`:"No trade requests",tr?'<a href="#desktop">Open</a>':"")}
       ${L?li(null,"Net worth",`${L.div?(L.total/L.div).toFixed(1)+" div":fmt(L.total)+"c"} · ${new Date(L.t).toLocaleDateString()}`):""}
       ${li(u.state==="ready"?true:u.state==="error"?false:null,u.state==="ready"?`Update ${esc(u.version||"")} ready`:`Version ${esc(u.current||(LIVE.cfg&&LIVE.cfg.version)||"?")}`,u.state==="ready"?'<button class="btn primary small" id="hUp">Restart & update</button>':u.state==="current"?"Up to date":"")}
     </ul>`;
     const hu=$("hUp");if(hu)hu.onclick=()=>DESK.installUpdate();
   } else {
-    $("homeLive").innerHTML=`<h2>Desktop app</h2><p class="small" style="margin:0">The Windows app adds a live game log, an in-game overlay, price checks (Ctrl+C then Ctrl+D), stash net worth and trade alerts, and updates itself.</p>
+    $("homeLive").innerHTML=`<h2>Desktop app</h2><p class="small" style="margin:0">The Windows app adds a live game log, price checks (Ctrl+C then Ctrl+D), stash net worth and trade alerts, and updates itself.</p>
       <div class="row"><a class="btn" href="https://github.com/nickolusliquori/exile-companion/releases/latest" target="_blank" rel="noopener">Download for Windows</a></div>`;
   }
 
   // quick actions
   const p2q=typeof isP2==="function"&&isP2();
   const q=[p2q?["Import a PoE 2 build","Path of Building for PoE 2 code or pobb.in link",()=>showTab("build")]:["Import a build","Paste a PoB code or pobb.in link",()=>openImport()],["Search","Find any page or card · Ctrl+K",()=>openSearch()]];
-  if(DESK){q.push([LIVE.overlayVisible?"Hide overlay":"Show overlay","Shows on top of the game",()=>{DESK.toggleOverlay(!LIVE.overlayVisible);setTimeout(renderHome,300)}]);
+  if(DESK&&OVL()){q.push([LIVE.overlayVisible?"Hide overlay":"Show overlay","Shows on top of the game",()=>{DESK.toggleOverlay(!LIVE.overlayVisible);setTimeout(renderHome,300)}]);
     if($("nwSnap"))q.push(["Net worth snapshot","Price your chosen stash tabs",()=>{showTab("account");$("nwSnap").click()}]);
     if($("csNow"))q.push(["Sync character","Pull gear and tree from your account",()=>{showTab("account");$("csNow").click()}]);
     q.push(["Settings & hotkeys","Hotkeys, account, Discord, updates",()=>showTab("settings")]);}
@@ -182,7 +184,7 @@ function cmdkIndex(){
   {const cl=charList();if(cl){for(const x of cl.list)if(x.id!==cl.active)acts.push([`Switch to ${x.name}`,()=>switchChar(x.id)])}acts.push(["New character",()=>{ensureChars();promptNewChar()}])}
   if(DESK)acts.push(["Change hotkeys",()=>{showTab("settings");scrollToCard("setHotkeys")}]);
   if($("sessToggle"))acts.push([S.session.start?"Pause session timer":"Start session timer",()=>$("sessToggle").click()]);
-  if(DESK){acts.push([LIVE.overlayVisible?"Hide overlay":"Show overlay",()=>DESK.toggleOverlay(!LIVE.overlayVisible)]);
+  if(DESK&&OVL()){acts.push([LIVE.overlayVisible?"Hide overlay":"Show overlay",()=>DESK.toggleOverlay(!LIVE.overlayVisible)]);
     if($("upCheck"))acts.push(["Check for app updates",()=>{showTab("desktop");$("upCheck").click()}]);
     if($("nwSnap"))acts.push(["Take net worth snapshot",()=>{showTab("account");$("nwSnap").click()}]);
     if($("csNow"))acts.push(["Sync character now",()=>{showTab("account");$("csNow").click()}]);

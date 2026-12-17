@@ -7,8 +7,8 @@
 <title>Exile Companion 3.30</title>
 <script>
 /* apply the saved theme and motion setting before the page paints */
-(function(){try{const st=JSON.parse(localStorage.getItem("ec330.state")||"{}");const ui=st.ui||{};const t=["minimal","modern","poe"].includes(ui.theme)?ui.theme:"minimal";
-document.documentElement.dataset.theme=t;if(ui.motion===false||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("no-motion")}catch(e){document.documentElement.dataset.theme="minimal"}})();
+(function(){try{const st=JSON.parse(localStorage.getItem("ec330.state")||"{}");const ui=st.ui||{};const t=["exile","minimal","modern","poe"].includes(ui.theme)&&ui.v170?ui.theme:"exile";
+document.documentElement.dataset.theme=t;if(ui.motion===false||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("no-motion")}catch(e){document.documentElement.dataset.theme="exile"}})();
 </script>
 <script>
 /* keep the last few errors for "Report a problem" (memory only, never sent anywhere automatically) */
@@ -38,6 +38,8 @@ A();addEventListener("storage",function(e){if(!e.key||e.key==="ec330.state")A()}
     <div class="buildchip chips" id="buildchip">No build loaded</div>
     <button class="btn primary" id="openImport">Import PoB</button>
   </div>
+</header>
+<aside id="side">
   <nav id="groups" aria-label="Sections">
     <button data-group="home">Home</button>
     <button data-group="char">Character</button>
@@ -48,28 +50,32 @@ A();addEventListener("storage",function(e){if(!e.key||e.key==="ec330.state")A()}
   </nav>
   <nav role="tablist" id="tabs" aria-label="Pages">
     <button role="tab" data-tab="home" data-g="home" aria-selected="true">Home</button>
+    <div class="navhd" data-hd="char" aria-hidden="true">Character</div>
     <button role="tab" data-tab="build" data-g="char" aria-selected="false">Build</button>
     <button role="tab" data-tab="progress" data-g="char" aria-selected="false">Progress</button>
     <button role="tab" data-tab="shop" data-g="char" aria-selected="false">Shopping list</button>
     <button role="tab" data-tab="trees" data-g="char" aria-selected="false">Trees</button>
     <button role="tab" data-tab="buildtools" data-g="char" aria-selected="false">Build tools</button>
+    <div class="navhd" data-hd="play" aria-hidden="true">Play</div>
     <button role="tab" data-tab="campaign" data-g="play" aria-selected="false">Campaign</button>
     <button role="tab" data-tab="maps" data-g="play" aria-selected="false">Maps</button>
     <button role="tab" data-tab="atlas" data-g="play" aria-selected="false">Atlas</button>
     <button role="tab" data-tab="session" data-g="play" aria-selected="false">Session</button>
     <button role="tab" data-tab="league" data-g="play" aria-selected="false">League</button>
     <button role="tab" data-tab="guide2" data-g="play" aria-selected="false" hidden>PoE 2 guide</button>
+    <div class="navhd" data-hd="trade" aria-hidden="true">Economy</div>
     <button role="tab" data-tab="craft" data-g="trade" aria-selected="false">Crafting</button>
     <button role="tab" data-tab="craftlab" data-g="trade" aria-selected="false">Craft lab</button>
     <button role="tab" data-tab="filter" data-g="trade" aria-selected="false">Loot filter</button>
     <button role="tab" data-tab="trading" data-g="trade" aria-selected="false">Trading</button>
     <button role="tab" data-tab="browser" data-g="trade" aria-selected="false">Browser</button>
     <button role="tab" data-tab="account" data-g="trade" aria-selected="false" id="acctTabBtn" hidden>Account &amp; stash</button>
+    <div class="navhd" data-hd="app" aria-hidden="true">Settings</div>
     <button role="tab" data-tab="settings" data-g="app" aria-selected="false">General</button>
     <button role="tab" data-tab="desktop" data-g="app" aria-selected="false" id="deskTabBtn" hidden>Desktop tools</button>
     <button role="tab" data-tab="media" data-g="app" aria-selected="false" id="mediaTabBtn" hidden>Media player</button>
   </nav>
-</header>
+</aside>
 
 <main id="main" tabindex="-1">
   <div class="banner" id="updateBanner" hidden></div>

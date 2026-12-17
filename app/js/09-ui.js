@@ -38,7 +38,7 @@ const HELP={
   mediaNow:"Shows what's playing anywhere in Windows (Spotify, Apple Music, a Netflix or YouTube tab in your browser, Stremio…) through Windows' own media controls, with play/pause and skip. The overlay shows it too; its buttons work in click mode.",
   mediaPlayer:"A small always-on-top player over the game for YouTube, YouTube Music, Twitch, Kick and SoundCloud. Click-through lets your clicks pass to the game. Netflix, Hulu, Disney+, Apple Music and similar can't play in it: they need copy protection the app doesn't have.",
   btUpg:"Each slot gets a score: the sum of its stats times your weights. Searches ask the trade site for items scoring at least 10% higher, cheapest first, and rank them by score gained per divine. Searches are paced to stay within the trade site's limits.",
-  sessGoal:"Set a target for this session: divines or chaos earned (maps you log plus sales), maps run, or hours played. Progress shows on Home and the overlay, and you get a notification when you reach it.",
+  sessGoal:"Set a target for this session: divines or chaos earned (maps you log plus sales), maps run, or hours played. Progress shows on Home, and you get a notification when you reach it.",
   btTimeless:"Pick a timeless jewel, seed, conqueror and socket to see what each notable in its radius becomes. Find seeds ranks every seed by how many notables get the results you tick. Data from Path of Building.",
   btGems:"Uncorrupted gem prices from poe.ninja: what a gem costs at low level and what it sells for levelled (and with 20% quality). Listings filter out thin markets.",
   lgThreads:"Set how many of each Thread you put in the map device. Prices come from poe.ninja; free Threads from a Shaped Region of the same type are taken off the cost.",
@@ -46,7 +46,7 @@ const HELP={
   homeChar:"Your character at a glance. The percentage compares your current character with the goal build: passive tree, gear, gems and level.",
   homeNext:"The most useful things to do right now: the next campaign steps (or atlas milestone) and the biggest gaps between your character and the guide.",
   homeSession:"Time, maps and earnings for the current play session. The timer starts and pauses from here or the Session page.",
-  homeLive:"What the desktop app is connected to right now: the game log, the overlay, trade requests, your stash value and app updates.",
+  homeLive:"What the desktop app is connected to right now: the game log, the price check, trade requests, your stash value and app updates.",
   buildSummary:"The build from your Path of Building code. Switch between the goal build and your current character at the top.",
   buildDefence:"Resistances and defences as Path of Building calculated them, with whatever config (flasks, charges, buffs) was on when you exported.",
   buildSkills:"Every skill group in the build with its gem levels and quality. The main skill is listed first.",
@@ -192,7 +192,7 @@ function renderSettings(){
     <div class="theme-pick" role="group" aria-label="Theme">${THEMES.map(([k,l,d])=>`<button class="theme-opt" data-theme-pick="${k}" aria-pressed="${UI.theme===k}"><span class="theme-sw t-${k}"><b></b><b></b></span><span><b>${l}</b><br><span class="small muted">${d}</span></span></button>`).join("")}</div>
     <div class="row small" role="group" aria-label="Accessibility"><label for="stScale">Text size</label><select id="stScale">${[90,100,110,125,150].map(v=>`<option value="${v}"${(+UI.scale||100)===v?" selected":""}>${v}%</option>`).join("")}</select><span class="muted">Ctrl + plus / minus / 0</span>${DESK?`<label for="stOvScale" style="margin-left:12px">Overlay text size</label><select id="stOvScale">${[90,100,110,125,150].map(v=>`<option value="${v}"${(+UI.overlayScale||100)===v?" selected":""}>${v}%</option>`).join("")}</select>`:""}</div>
     <label class="row small"><input type="checkbox" id="stContrast"${UI.contrast?" checked":""}> Higher contrast (brighter secondary text and borders, stronger focus outline)</label>
-    <label class="row small"><input type="checkbox" id="stCb"${UI.cb?" checked":""}> Colorblind-friendly colors (blue for good, orange for bad, here and in the overlay and price check)</label>
+    <label class="row small"><input type="checkbox" id="stCb"${UI.cb?" checked":""}> Colorblind-friendly colors (blue for good, orange for bad, here and in the price check)</label>
     <label class="row small"><input type="checkbox" id="stStarter"${UI.mode==="starter"?" checked":""}> Starter mode: show only the main pages (others unlock when you open them)</label>
     <div class="row"><button class="btn ghost small" id="stTour" type="button">Take the tour</button><button class="btn ghost small" id="stHints" type="button">Show in-game hints again</button></div>
     <label class="row small"><input type="checkbox" id="stMotion"${UI.motion!==false?" checked":""}> Animations (menus, loading and buttons)${REDUCED_MOTION?' <span class="muted">· Windows "reduce motion" is on, so they stay off</span>':""}</label>
@@ -232,12 +232,15 @@ function renderSettings(){
   if(!DESK){hkEl.innerHTML="";return}
   if(document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.hk) return;
   const cur=k=>c[k]||(HOTKEYS.find(x=>x[0]===k)||[])[2]||"";
-  const counts={};HOTKEYS.forEach(([k])=>{const v=cur(k).toLowerCase();if(v)counts[v]=(counts[v]||0)+1});
+  const HK=HOTKEYS.filter(([k])=>OVL()||!OVL_KEYS.includes(k));   // the put-away overlays' keys aren't shown
+  const counts={};HK.forEach(([k])=>{const v=cur(k).toLowerCase();if(v)counts[v]=(counts[v]||0)+1});
   hkEl.innerHTML=`<h2>Hotkeys</h2>
-    <div>${HOTKEYS.map(([k,l,d])=>`<div class="hk"><label for="hk_${k}" class="small">${esc(l)}${cur(k)&&counts[cur(k).toLowerCase()]>1?' <span class="dup">· used twice</span>':""}</label><input id="hk_${k}" readonly data-hk="${k}" value="${esc(keyName(cur(k)))}"><button class="btn ghost small" data-hkdef="${k}"${cur(k)===d?" disabled":""}>Default</button></div>`).join("")}</div>
+    <div>${HK.map(([k,l,d])=>`<div class="hk"><label for="hk_${k}" class="small">${esc(l)}${cur(k)&&counts[cur(k).toLowerCase()]>1?' <span class="dup">· used twice</span>':""}</label><input id="hk_${k}" readonly data-hk="${k}" value="${esc(keyName(cur(k)))}"><button class="btn ghost small" data-hkdef="${k}"${cur(k)===d?" disabled":""}>Default</button></div>`).join("")}</div>
     <p class="small muted" style="margin:0" id="hkMsg">Click a box, then press the new combination. Backspace resets it to the default, Esc cancels.</p>
     ${LIVE.warn?`<p class="small" style="margin:0;color:var(--warn)">${esc(LIVE.warn)}</p>`:""}
-    <div><button class="btn ghost small" id="hkReset">Reset all to defaults</button></div>`;
+    <div><button class="btn ghost small" id="hkReset">Reset all to defaults</button></div>
+    <label class="row small muted"><input type="checkbox" id="hkLegacy"${OVL()?" checked":""}> Old in-game overlay (panel, HUD widgets, alerts over the game, pinned browser, media player). Off since 1.70; the price check, stash highlight and cheat sheets don't need it.</label>`;
+  $("hkLegacy").onchange=async e=>{LIVE.cfg=await DESK.setConfig({legacyOverlays:e.target.checked});renderSettings();renderDesktop();if(typeof syncNav==="function")syncNav()};
   const setKey=async(k,v)=>{LIVE.warn=null;LIVE.cfg=await DESK.setConfig({[k]:v});publishOverlay()};
   hkEl.querySelectorAll("[data-hk]").forEach(inp=>{
     inp.onfocus=()=>{inp.classList.add("rec");inp.value="Press keys…";if(DESK.suspendHotkeys)DESK.suspendHotkeys(true)};
@@ -257,8 +260,8 @@ function renderSettings(){
 /* first-run setup wizard */
 const WIZ={i:0,ovl:false,t:null};
 const wizP2=()=>typeof isP2==="function"&&isP2();
-function wizSteps(){return [["game","Your game"],["goal","Goal build"]].concat(wizP2()?[]:[["current","Your character"]]).concat(DESK?[["log","Game log"],["overlay","Overlay & price check"]]:[]).concat([["finish","Done"]])}
-function wizOk(id){return id==="game"?!!S.gamePicked:id==="goal"?(wizP2()?!!store.get("xml.poe2",null):!exG):id==="current"?!!(C&&!exC):id==="log"?!!(LIVE.status&&LIVE.status.ok):id==="overlay"?WIZ.ovl:false}
+function wizSteps(){return [["game","Your game"],["goal","Goal build"]].concat(wizP2()?[]:[["current","Your character"]]).concat(DESK?[["log","Game log"],["overlay",OVL()?"Overlay & price check":"Price check"]]:[]).concat([["finish","Done"]])}
+function wizOk(id){return id==="game"?!!S.gamePicked:id==="goal"?(wizP2()?!!store.get("xml.poe2",null):!exG):id==="current"?!!(C&&!exC):id==="log"?!!(LIVE.status&&LIVE.status.ok):id==="overlay"?(!OVL()||WIZ.ovl):false}
 function openWizard(){WIZ.i=0;WIZ.ovl=false;wizRender();try{$("setup").showModal()}catch(e){$("setup").setAttribute("open","")}}
 function wizImportHtml(slot){
   const p2=wizP2()&&slot==="goal",b=p2?null:slot==="goal"?(!exG&&G):(C&&!exC&&C);
@@ -274,7 +277,7 @@ function wizRender(){
   const body=$("wizBody"),p2=wizP2();
   if(id==="game") body.innerHTML=`<h3>Which game do you play?</h3>
     <p class="small" style="margin:0">Pick the one you'll play first. You can switch any time with <b>PoE 1 / PoE 2</b> at the top${DESK?", and the app switches by itself when you launch a game":""}. Each game keeps its own build and settings.</p>
-    <div class="wzgames">${[["poe1","Path of Exile","Campaign route, atlas, crafting, loot filter editor, trading and every build page"],["poe2","Path of Exile 2","Price checks, trade whispers, overlay, a PoE 2 build page with Path of Building for PoE 2, and the game's Build Planner"]].map(([g,n,d])=>`<button class="wzgame${S.gamePicked&&curGame()===g?" on":""}" data-wzgame="${g}" aria-pressed="${!!S.gamePicked&&curGame()===g}"><b>${n}</b><span class="small muted">${d}</span></button>`).join("")}</div>
+    <div class="wzgames">${[["poe1","Path of Exile","Campaign route, atlas, crafting, loot filter editor, trading and every build page"],["poe2","Path of Exile 2","Price checks, trade whispers, a PoE 2 build page with Path of Building for PoE 2, and the game's Build Planner"]].map(([g,n,d])=>`<button class="wzgame${S.gamePicked&&curGame()===g?" on":""}" data-wzgame="${g}" aria-pressed="${!!S.gamePicked&&curGame()===g}"><b>${n}</b><span class="small muted">${d}</span></button>`).join("")}</div>
     <p class="small muted" style="margin:0">Play both? Pick either: the other is one click away.</p>`;
   else if(id==="goal") body.innerHTML=`<h3>Which build are you following?</h3>
     <p class="small" style="margin:0">Paste the ${p2?"<b>Path of Building for PoE 2</b>":"Path of Building"} code (or pobb.in link) from your build guide. ${p2?"Your PoE 2 Build page, price checks and the PoE 2 upgrade finder use it.":"This is your <b>goal</b>: the shopping list, crafting plans and progress all compare against it."}</p>${wizImportHtml("goal")}
@@ -282,7 +285,7 @@ function wizRender(){
     <details class="nobuild"${!wizOk("goal")?" open":""}><summary><b>No build yet?</b></summary>
       <p class="small" style="margin:6px 0 0">Pick one from a guide site. Every guide links its Path of Building code (often a pobb.in link): copy it and paste it above.</p>
       <div class="row">${(p2?[["Maxroll PoE 2 guides","https://maxroll.gg/poe2/build-guides"],["Mobalytics PoE 2 builds","https://mobalytics.gg/poe-2/builds"],["poe.ninja: what players run","https://poe.ninja/poe2/builds"]]:[["Maxroll build guides","https://maxroll.gg/poe/build-guides"],["Mobalytics builds","https://mobalytics.gg/poe/builds"],["poe.ninja: what players run","https://poe.ninja/poe1/builds"]]).map(([l,u])=>`<button class="btn ghost small" data-wzlink="${u}">${l}</button>`).join("")}</div>
-      <p class="small" style="margin:6px 0 0">Or start without one: ${p2?"price checks, trade whispers and the overlay":"the campaign route, overlay, price checks and maps"} all work without a build, and you can add one any time.</p>
+      <p class="small" style="margin:6px 0 0">Or start without one: ${p2?"price checks and trade whispers":"the campaign route, price checks and maps"} all work without a build, and you can add one any time.</p>
       <div class="row"><button class="btn small" id="wzNoBuild">Just leveling for now</button></div></details>`;
   else if(id==="current") body.innerHTML=`<h3>Where is your character now?</h3>
     <p class="small" style="margin:0">Import your <b>current</b> character the same way to see exactly what's left to do. In Path of Building: Import/Export Build → Import from website → your account → your character, then Generate.</p>${wizImportHtml("current")}
@@ -299,6 +302,12 @@ function wizRender(){
       f.querySelectorAll("[data-wzlog]").forEach(b=>b.onclick=async()=>{LIVE.cfg=await DESK.setConfig({logPath:b.dataset.wzlog});setTimeout(wizRender,800)})};
     $("wzChoose").onclick=async()=>{const p=await DESK.chooseLog();if(p)setTimeout(wizRender,800)};
     WIZ.t=setInterval(()=>{if(LIVE.status&&LIVE.status.ok&&!body.querySelector(".status.ok"))wizRender()},1000);}
+  else if(id==="overlay"&&!OVL()){
+    body.innerHTML=`<h3>Price check</h3>
+    <p class="small" style="margin:0">In game, hover an item and press <kbd>Ctrl+C</kbd>, then <kbd>${esc(keyName(c.priceHotkey||"Ctrl+D"))}</kbd>. A price window opens next to your cursor with poe.ninja values and live listings.</p>
+    <p class="small" style="margin:0">Run the game in <b>Windowed Fullscreen</b> (Options → Graphics) so the price window can show over it. Press <kbd>Esc</kbd> to close it.</p>
+    <div class="row"><a class="small" href="#settings" data-fix="none">Use a different key</a></div>`;
+    body.querySelector('a[href="#settings"]').onclick=e=>{e.preventDefault();$("setup").close();showTab("settings");scrollToCard("setHotkeys")};}
   else if(id==="overlay"){const key=keyName(c.overlayHotkey||"Ctrl+Shift+O");let last=LIVE.overlayVisible;
     body.innerHTML=`<h3>Try the overlay</h3>
     <p class="small" style="margin:0">The overlay sits on top of the game with your act steps, map info and trade requests. Run the game in <b>Windowed Fullscreen</b> (Options → Graphics) so it can show.</p>
@@ -479,8 +488,10 @@ if(matchMedia("(hover:hover)").matches){
 
 /* compact mode */
 /* ---------- look and feel: themes, motion, sounds, busy bar ---------- */
-const THEMES=[["minimal","Dark minimal","Near-black, one gold accent, quiet"],["modern","Modern","Neutral charcoal with a blue accent"],["poe","Path of Exile","Gold-trimmed panels like the game"]];
-const UI=S.ui||(S.ui={theme:"minimal",motion:true,sound:true,vol:0.4});
+const THEMES=[["exile","Exile","Deep slate, crisp panels, a cool blue accent"],["minimal","Dark minimal","Near-black, one gold accent, quiet"],["modern","Modern","Neutral charcoal with a blue accent"],["poe","Path of Exile","Gold-trimmed panels like the game"]];
+const UI=S.ui||(S.ui={theme:"exile",motion:true,sound:true,vol:0.4,v170:1});
+// 1.70: the new look becomes everyone's starting point once; any theme can still be picked in Settings afterwards
+if(!UI.v170){UI.v170=1;UI.theme="exile";save()}
 const REDUCED_MOTION=matchMedia("(prefers-reduced-motion: reduce)").matches;
 function setTheme(t){if(!THEMES.some(x=>x[0]===t))return;UI.theme=t;save();document.documentElement.dataset.theme=t;toast(`Theme: ${THEMES.find(x=>x[0]===t)[1]}`)}
 // accessibility: settings are applied by the early script in <head> (also in the price popup and overlay)
@@ -520,7 +531,9 @@ function labelFields(root){(root||document).querySelectorAll("input:not([type=hi
 document.querySelectorAll("section.tab").forEach(sec=>{const name=sec.id.replace(/^tab-/,""),b=document.querySelector(`#tabs [data-tab="${name}"]`);sec.setAttribute("role","tabpanel");
   if(b){b.id=b.id||"tb-"+name;b.setAttribute("aria-controls",sec.id);sec.setAttribute("aria-labelledby",b.id)}});
 function applyMotion(){document.documentElement.classList.toggle("no-motion",UI.motion===false||REDUCED_MOTION)}
-document.documentElement.dataset.theme=UI.theme||"minimal";applyMotion();
+document.documentElement.dataset.theme=UI.theme||"exile";applyMotion();
+// the sidebar sits under the top bar, whose height changes with the window and text size
+{const h=document.querySelector("header"),set=()=>document.documentElement.style.setProperty("--top-h",h.getBoundingClientRect().height+"px");set();try{new ResizeObserver(set).observe(h)}catch(e){}}
 // tiny synthesized sounds (no audio files): a soft tick for buttons, a low two-note cue for a missing field
 const SND=(()=>{let ctx=null,lastWarn=0;
   const ac=()=>{if(!ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ctx=new C()}if(ctx.state==="suspended")ctx.resume().catch(()=>{});return ctx};
@@ -573,7 +586,7 @@ function unlockTab(t){if(!starterHidden(t))return;S.unlocked={...(S.unlocked||{}
 
 // guided tour: a short spotlight walk through the main parts, replayable from Settings or Ctrl+K
 const TOUR=[
-  {sel:"#groups",title:"Sections",text:"Everything lives in five sections: Home, Character, Play, Economy and Settings. Each has its own pages underneath."},
+  {sel:"#side",title:"Pages",text:"Every page is in the sidebar, grouped under Character, Play, Economy and Settings. In a narrow window they move to the top."},
   {sel:"#openSearch",title:"Search everything",text:"Press Ctrl+K (or /) to jump to any page, card, item or action by typing a few letters."},
   {sel:"#homeChar",tab:"home",title:"Your build at a glance",text:"How close your character is to the build you're following. Import builds in the setup wizard or with Import PoB."},
   {sel:"#homeNext",tab:"home",title:"What to do next",text:"The next campaign steps or atlas milestone, plus the biggest upgrades for your build."},

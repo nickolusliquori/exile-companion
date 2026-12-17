@@ -97,7 +97,7 @@ function renderBrowserBar(){
       <button class="btn ghost small" id="brReload" aria-label="${st.loading?"Stop":"Reload"}">${st.loading?"✕":"⟳"}</button>
       <form id="brForm" class="br-addr"><input id="brAddr" type="text" spellcheck="false" autocomplete="off" aria-label="Address or wiki search" placeholder="Address, or search the wiki" value="${esc(editing?$("brAddr").value:(st.url&&st.url!=="about:blank"?st.url:""))}"></form>
       <button class="btn ghost small" id="brSave" title="Save this trade search"${tradeKey(st.url)?"":" hidden"}>${(S.tradeSaved||[]).some(x=>tradeKey(st.url)&&x.url===tradeKey(st.url).url)?"★ Saved":"☆ Save search"}</button>
-      <button class="btn ghost small" id="brPin" title="Show this page in a window over the game (${esc(keyName((LIVE.cfg&&LIVE.cfg.pinHotkey)||"Ctrl+Shift+B"))})"${DESK.pinToggle?"":" hidden"}>Pin over game</button>
+      <button class="btn ghost small" id="brPin" title="Show this page in a window over the game (${esc(keyName((LIVE.cfg&&LIVE.cfg.pinHotkey)||"Ctrl+Shift+B"))})"${DESK.pinToggle&&OVL()?"":" hidden"}>Pin over game</button>
       <button class="btn ghost small" id="brExt" title="Open this page in your own web browser"${st.url&&/^https:/.test(st.url)?"":" disabled"}>Open in my browser</button>
     </div>
     <div class="br-row br-links">${brLinks().map(([l,u])=>`<button class="btn ghost small" data-brgo="${esc(u)}">${esc(l)}</button>`).join("")}</div>

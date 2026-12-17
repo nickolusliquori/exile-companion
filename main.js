@@ -124,7 +124,16 @@ const DEFAULTS = {
 };
 const cfgPath = () => path.join(app.getPath("userData"), "config.json");
 let cfg = { ...DEFAULTS };
-function loadCfg() { try { cfg = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(cfgPath(), "utf8")) }; } catch (e) { cfg = { ...DEFAULTS }; } }
+function loadCfg() { try { cfg = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(cfgPath(), "utf8")) }; } catch (e) { cfg = { ...DEFAULTS }; } if (SMOKE) cfg.legacyOverlays = true; }
+// The in-game overlay panel, HUD widgets, alerts over the game, the pinned browser and the media player are put away
+// (since 1.70): their code stays, but nothing opens them unless config.json has "legacyOverlays": true. The price check,
+// stash highlight and cheat sheets are not affected. The Windows test turns them on so they keep being tested.
+const overlaysOff = () => !cfg.legacyOverlays;
+// a short message when there's no overlay to show it on: a Windows notification
+function hint(msg) {
+  if (overlayWin && !overlayWin.isDestroyed()) { overlayWin.webContents.send("overlay:toast", msg); return; }
+  try { if (Notification.isSupported()) new Notification({ title: APP_NAME, body: msg, silent: true }).show(); } catch (e) { /* no notifications */ }
+}
 function saveCfg() { try { fs.mkdirSync(path.dirname(cfgPath()), { recursive: true }); fs.writeFileSync(cfgPath(), JSON.stringify(cfg, null, 2)); } catch (e) { console.error(e); } }
 
 /* ---------------- windows ---------------- */
@@ -148,7 +157,7 @@ function createSplash() {
 }
 function createMain() {
   const shownAt = Date.now();
-  mainWin = new BrowserWindow({ width: 1240, height: 900, minWidth: 380, backgroundColor: "#0e0c0a", title: APP_NAME, icon: APP_ICON, show: false, webPreferences: prefs() });
+  mainWin = new BrowserWindow({ width: 1240, height: 900, minWidth: 380, backgroundColor: "#0a0c11", title: APP_NAME, icon: APP_ICON, show: false, webPreferences: prefs() });
   mainWin.loadFile(path.join(__dirname, "app", "index.html"));
   // show the main window once it has painted; keep the splash up at least ~0.9s so it doesn't flash
   const reveal = () => setTimeout(() => {
@@ -245,7 +254,7 @@ function createHud() {
   hudWin.on("closed", () => { hudWin = null; hudEditing = false; });
 }
 function hudSync() {
-  const want = hudOn() && cfg.overlayVisible && (overlaysShouldShow() || hudEditing) && !SAFE;
+  const want = !overlaysOff() && hudOn() && cfg.overlayVisible && (overlaysShouldShow() || hudEditing) && !SAFE;
   if (want && !hudWin) createHud();
   if (!hudWin || hudWin.isDestroyed()) return;
   if (want) { hudFollow(); if (!hudWin.isVisible()) hudWin.showInactive(); } else if (hudWin.isVisible()) hudWin.hide();
@@ -303,7 +312,7 @@ function placeToast() {
   toastWin.setPosition(Math.round(g.x + g.width / 2 - 220), Math.round(g.y + Math.min(80, g.height * 0.08)));
 }
 // alertStyle: "auto" (in game while you play, Windows notification otherwise), "game", "windows"
-function wantGameAlert() { const s = cfg.alertStyle || "auto"; if (s === "windows" || SAFE) return false; if (s === "game") return true; return GAMEWIN.seen && (GAMEWIN.active || GAMEWIN.self); }
+function wantGameAlert() { const s = cfg.alertStyle || "auto"; if (s === "windows" || SAFE || overlaysOff()) return false; if (s === "game") return true; return GAMEWIN.seen && (GAMEWIN.active || GAMEWIN.self); }
 function gameAlert(a) {
   if (!a || (!a.title && !a.body)) return;
   if (!toastWin) createToast();
@@ -328,6 +337,7 @@ function setOverlayInteractive(on) {
 // Tools menu: opens the overlay on its Tools page in click mode; pressing the hotkey again leaves click mode
 let widgetsOpen = false;
 function toggleWidgets() {
+  if (overlaysOff()) return;
   if (widgetsOpen && overlayWin && overlayWin.isVisible() && overlayInteractive) { widgetsOpen = false; setOverlayInteractive(false); if (panelForced && (cfg.overlayStyle || "hud") === "hud") { panelForced = false; overlayWin.hide(); } return; }
   panelForced = true;
   if (!overlayWin || !overlayWin.isVisible()) toggleOverlay(true);
@@ -340,6 +350,7 @@ const panelOn = () => (cfg.overlayStyle || "hud") !== "hud" || panelForced;
 const hudOn = () => (cfg.overlayStyle || "hud") !== "panel";
 let panelForced = false;   // the HUD's Panel button opens the panel even in widget style
 function toggleOverlay(force) {
+  if (overlaysOff()) return;
   if (!overlayWin) createOverlay();
   const vis = overlayWin.isVisible() || !!(hudWin && hudWin.isVisible());
   const show = typeof force === "boolean" ? force : !(cfg.overlayVisible && vis);
@@ -353,7 +364,7 @@ function toggleOverlay(force) {
 function createPrice() {
   priceWin = new BrowserWindow({
     width: 400, height: 520, frame: false, resizable: true, alwaysOnTop: true, skipTaskbar: true, show: false,
-    backgroundColor: "#15110d", webPreferences: prefs(),
+    backgroundColor: "#0c0f15", webPreferences: prefs(),
   });
   priceWin.setAlwaysOnTop(true, "screen-saver");
   priceWin.loadFile(path.join(__dirname, "app", "price.html"));
@@ -425,9 +436,10 @@ function registerHotkeys() {
     try { if (!globalShortcut.register(accel, fn)) sendMain("app:warning", `Hotkey ${accel} (${label}) is in use by another program.`); }
     catch (e) { sendMain("app:warning", `Hotkey "${accel}" (${label}) isn't valid.`); }
   };
-  bind(cfg.overlayHotkey, () => toggleOverlay(), "show/hide overlay");
-  bind(cfg.interactHotkey, () => setOverlayInteractive(!overlayInteractive), "overlay interact");
-  bind(cfg.copyHotkey, () => {
+  const ovl = !overlaysOff();
+  if (ovl) bind(cfg.overlayHotkey, () => toggleOverlay(), "show/hide overlay");
+  if (ovl) bind(cfg.interactHotkey, () => setOverlayInteractive(!overlayInteractive), "overlay interact");
+  if (ovl) bind(cfg.copyHotkey, () => {
     const s = lastOverlayData && lastOverlayData.regex;
     if (s) { ignoreClip(s); clipWrite(s); overlayWin && overlayWin.webContents.send("overlay:toast", "Search copied: paste it with Ctrl+V"); }
   }, "copy search");
@@ -435,25 +447,25 @@ function registerHotkeys() {
     const cur = await clipRead();
     const txt = isItemText(cur) ? cur : lastPriceText;
     const u = txt && wikiUrlFor(txt);
-    if (u) openLink(u); else overlayWin && overlayWin.webContents.send("overlay:toast", "Copy an item in game first (Ctrl+C)");
+    if (u) openLink(u); else hint("Copy an item in game first (Ctrl+C)");
   }, "wiki lookup");
-  bind(cfg.widgetHotkey, () => toggleWidgets(), "tools menu");
-  bind(cfg.pageHotkey, () => { if (!overlayWin) return; if (!overlayWin.isVisible()) { panelForced = true; toggleOverlay(true); } overlayWin.webContents.send("overlay:page", "next"); }, "overlay page");
+  if (ovl) bind(cfg.widgetHotkey, () => toggleWidgets(), "tools menu");
+  if (ovl) bind(cfg.pageHotkey, () => { if (!overlayWin) return; if (!overlayWin.isVisible()) { panelForced = true; toggleOverlay(true); } overlayWin.webContents.send("overlay:page", "next"); }, "overlay page");
   bind(cfg.cheatHotkey, () => cycleCheat(), "cheat sheets");
-  bind(cfg.pinHotkey, () => togglePin(), "pinned browser");
+  if (ovl) bind(cfg.pinHotkey, () => togglePin(), "pinned browser");
   bind(cfg.stashHotkey, () => { if (stashWin && stashWin.isVisible() && !stashCal) stashWin.hide(); else sendMain("stash:hotkey", true); }, "stash highlight");
-  bind(cfg.mediaHotkey, () => toggleMedia(), "media player");
-  bind(cfg.mediaPlayHotkey, () => mediaPlayPause(), "play / pause");
-  bind(cfg.mediaClickHotkey, () => setMediaClickThrough(!mediaClickThrough), "media click-through");
+  if (ovl) bind(cfg.mediaHotkey, () => toggleMedia(), "media player");
+  if (ovl) bind(cfg.mediaPlayHotkey, () => mediaPlayPause(), "play / pause");
+  if (ovl) bind(cfg.mediaClickHotkey, () => setMediaClickThrough(!mediaClickThrough), "media click-through");
   bind(cfg.infoHotkey, async () => {
     const txt = await clipRead();
     if (isItemText(txt)) showPrice(txt, false, "info"); else if (lastPriceText) showPrice(lastPriceText, true, "info");
-    else overlayWin && overlayWin.webContents.send("overlay:toast", "Hover an item in game and press Ctrl+C first");
+    else hint("Hover an item in game and press Ctrl+C first");
   }, "item info");
   bind(cfg.priceHotkey, async () => {
     const txt = await clipRead();
     if (isItemText(txt)) showPrice(txt); else if (lastPriceText) showPrice(lastPriceText, true);
-    else overlayWin && overlayWin.webContents.send("overlay:toast", "Hover an item in game and press Ctrl+C first");
+    else hint("Hover an item in game and press Ctrl+C first");
   }, "price check");
 }
 
@@ -1128,6 +1140,12 @@ ipcMain.handle("cfg:set", (e, patch) => {
   if (before.overlayFollow !== cfg.overlayFollow) { overlaysShown = !overlaysShown; applyOverlayVisibility(); hudSync(); }
   if (overlayWin && before.overlayOpacity !== cfg.overlayOpacity) overlayWin.setOpacity(cfg.overlayOpacity);
   if (before.discordAppId !== cfg.discordAppId || before.discordEnabled !== cfg.discordEnabled) startDiscord();
+  // the old in-game overlays switched back on or put away again (Settings → Advanced)
+  if (!!before.legacyOverlays !== !!cfg.legacyOverlays) {
+    registerHotkeys();
+    if (overlaysOff()) { for (const w of [overlayWin, hudWin, toastWin, pinWin, mediaWin]) if (w && !w.isDestroyed()) w.hide(); }
+    else { if (!overlayWin) createOverlay(); toggleOverlay(!!cfg.overlayVisible); }
+  }
   return { ...cfg };
 });
 ipcMain.handle("log:detect", (e, game) => detectLogPaths(undefined, game === "poe2" || game === "poe1" ? game : cfg.game));
@@ -1330,6 +1348,7 @@ function pinStartUrl(url) {
   return main && webHostAllowed(main) ? main : "https://www.pathofexile.com/trade";
 }
 function togglePin(show, url) {
+  if (overlaysOff()) return;
   if (!pinWin) createPin();
   const want = show === undefined ? !pinWin.isVisible() : !!show;
   if (!want) { pinWin.hide(); return false; }
@@ -1380,6 +1399,7 @@ function createMediaWin() {
   mediaView.webContents.on("did-navigate", (e, url) => { if (mediaHostAllowed(url)) { cfg.mediaUrl = url; saveCfg(); } });
 }
 function toggleMedia(show, url) {
+  if (overlaysOff()) return;
   if (!mediaWin) createMediaWin();
   const want = show === undefined ? !mediaWin.isVisible() : !!show;
   if (!want) { mediaWin.hide(); return false; }
@@ -1446,7 +1466,7 @@ async function pollNow() {
   nowTimer = setTimeout(pollNow, active ? 4000 : 10000);
 }
 ipcMain.handle("media:toggle", (e, a) => toggleMedia(a && a.show, a && a.url));
-ipcMain.handle("media:go", (e, url) => { if (!mediaHostAllowed(String(url || ""))) return false; if (!mediaWin) createMediaWin(); mediaView.webContents.loadURL(String(url)).catch(() => {}); if (!mediaWin.isVisible()) mediaWin.showInactive(); return true; });
+ipcMain.handle("media:go", (e, url) => { if (overlaysOff() || !mediaHostAllowed(String(url || ""))) return false; if (!mediaWin) createMediaWin(); mediaView.webContents.loadURL(String(url)).catch(() => {}); if (!mediaWin.isVisible()) mediaWin.showInactive(); return true; });
 ipcMain.handle("media:player", (e, a) => playerCmd(a && a.cmd, a && a.arg));
 ipcMain.handle("media:playerState", () => playerState());
 ipcMain.handle("media:now", async () => { if (cfg.nowPlaying === false) return { off: true }; const r = await mediaBridge.now(); broadcastNow(r); return r; });
@@ -1466,6 +1486,8 @@ ipcMain.on("price:toCraft", (e, item) => {
 ipcMain.on("overlay:hint", (e, text) => {
   if (typeof text !== "string") return;
   if (wantGameAlert()) { gameAlert({ body: text, kind: /^Watch/.test(text) ? "watch" : /^(Trade|Global|Local|Party|Guild) ·/.test(text) ? "chat" : "" }); return; }
+  // no overlay: watches and chat already raise their own Windows notification; anything else (a hotkey with nothing to do) gets one
+  if (overlaysOff()) { if (!/^Watch|^(Trade|Global|Local|Party|Guild) ·/.test(text)) hint(text.slice(0, 220)); return; }
   if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send("overlay:toast", text.slice(0, 220));
 });
 ipcMain.handle("clip:history", () => clipHistory.map(({ title, rarity, at }) => ({ title, rarity, at })));
@@ -2094,6 +2116,15 @@ async function runSmoke() {
       return { ok: !!b && b.d.life > 0 && b.d.fire > 0 && !!(stats && stats.ok) && !!same,
         info: (empty ? "NOTE: no rings listed yet in this league, so the trade-item compare was skipped · " : "") + (b ? `${b.slot}: life +${Math.round(b.d.life)}, fire +${Math.round(b.d.fire)}%, EHP ${b.ehpPct.toFixed(1)}% · blank build ${tb} ms, compare ${tc} ms · stats ${stats && stats.ok ? `${stats.class || "?"} level ${stats.level} life ${Math.round(stats.now.life)}` : JSON.stringify(stats).slice(0, 120)} · trade item ${same ? "reads the same" : "DIFFERS: " + JSON.stringify(r3).slice(0, 200)} · upgrade search: ${up.total} rings, top one ${r4 && r4.summary && r4.summary.best ? `life ${Math.round(r4.summary.best.d.life)}, EHP ${r4.summary.best.ehpPct.toFixed(1)}%` : "no change"}` : JSON.stringify(r).slice(0, 300)) };
     });
+    await run("1.70: overlays put away by default: no overlay hotkeys, card or media page; price check, cheat sheet and stash keys stay", async () => {
+      cfg.legacyOverlays = false; registerHotkeys();
+      const keys = { overlay: globalShortcut.isRegistered(cfg.overlayHotkey), widgets: globalShortcut.isRegistered(cfg.widgetHotkey), price: globalShortcut.isRegistered(cfg.priceHotkey), cheat: globalShortcut.isRegistered(cfg.cheatHotkey), stash: globalShortcut.isRegistered(cfg.stashHotkey) };
+      const before = overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible(); toggleOverlay(true); const after = !!(overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible() && !before);
+      const ui = await js(mainWin.webContents, `(()=>{LIVE.cfg={...LIVE.cfg,legacyOverlays:false};renderDesktop();const r=[$("deskOverlay").innerHTML.trim()==="",$("mediaTabBtn").hidden,!HOTKEYS.filter(([k])=>OVL()||!OVL_KEYS.includes(k)).some(([k])=>k==="overlayHotkey"),!!document.querySelector("#side #tabs .navhd")];LIVE.cfg={...LIVE.cfg,legacyOverlays:true};renderDesktop();return r})()`);
+      cfg.legacyOverlays = true; registerHotkeys();
+      const ok = !keys.overlay && !keys.widgets && keys.price && keys.cheat && keys.stash && !after && Array.isArray(ui) && ui.every(Boolean);
+      return { ok, info: JSON.stringify({ keys, overlayOpened: after, ui }) };
+    });
     await run("safe-mode state answers", () => ({ info: JSON.stringify({ safe: SAFE }) }));
   } catch (e) { step("test run", false, (e && e.stack) || e); }
   clearTimeout(guard);
@@ -2122,17 +2153,17 @@ else {
     ggg = new GGG({ store: secretStore, userAgent: gggUA, openExternal: (u) => shell.openExternal(u) });
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       { label: "App", submenu: [{ role: "reload" }, { role: "toggleDevTools" }, { type: "separator" }, { role: "quit" }] },
-      { label: "Overlay", submenu: [
+      ...(overlaysOff() ? [] : [{ label: "Overlay", submenu: [
         { label: "Show / hide", click: () => toggleOverlay() },
         { label: "Click mode on / off", click: () => setOverlayInteractive(!overlayInteractive) },
         { label: "Reset position", click: () => { cfg.overlayBounds = null; saveCfg(); overlayWin && overlayWin.setBounds(defaultOverlayBounds()); } },
-      ] },
+      ] }]),
     ]));
     try { fs.rmSync(path.join(app.getPath("userData"), "cheatsheets", ".trash"), { recursive: true, force: true }); } catch (e) { /* ignore */ }
     createSplash();
     createMain();
     if (!SAFE) {
-      createOverlay();
+      if (!overlaysOff()) createOverlay();
       createPrice();
       registerHotkeys();
       if (process.platform === "win32") gameWatch.start();
