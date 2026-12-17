@@ -20,13 +20,13 @@ You import the **build guide you're following** (your goal) and **your character
 | | |
 |---|---|
 | **Your build** | A build-planner layout with GGG's item, gem and passive art, tooltips framed like the game's, a paper doll with sockets and links, a damage breakdown, the passive and ascendancy trees, and **Path of Building numbers** for any item or passive. |
-| **Leveling** | A route for all 10 acts, gem rewards to take, target levels and act splits, on an in-game overlay. |
+| **Leveling** | A route for all 10 acts, gem rewards to take, target levels and act splits, ticked off as you move through zones. |
 | **Gearing** | What to buy, craft or already have in your stash, and an **upgrade finder** that searches the trade site for the best upgrade per divine. |
 | **Price checking** | Ctrl+C on an item, then Ctrl+D: poe.ninja values, live listings with similar mods, mod tiers, a map check and an upgrade check against your gear. |
 | **Trading** | Trade whispers with copy-paste replies, a stash highlight for the sold item, a chat scanner, trade history and profit, market movers, and alerts on your phone or Discord while you're away. |
 | **Mapping and league** | Atlas strategies for your build, map mods to avoid, Thread costs per map, a 3.30 Betrayal board and loot per map. |
 | **Crafting and filters** | Every mod that can roll on a base with real odds, an emulator and simulator, timeless and cluster jewel helpers, NeverSink's filter in one click, and a FilterBlade-style loot filter editor. |
-| **Path of Exile 2** | A PoE 1 / PoE 2 switch (automatic when you launch a game): PoE 2 price checks, trade whispers and overlay, a PoE 2 build page with **Path of Building for PoE 2**, currency trends from GGG's PoE 2 exchange, a PoE 2 loot filter add-on and export to the game's **Build Planner**. |
+| **Path of Exile 2** | A PoE 1 / PoE 2 switch (automatic when you launch a game): PoE 2 price checks, trade whispers, a PoE 2 build page with **Path of Building for PoE 2**, currency trends from GGG's PoE 2 exchange, a PoE 2 loot filter add-on and export to the game's **Build Planner**. |
 
 The app **reads** your game log and, only when you press a hotkey, the clipboard. It **never** presses keys, clicks, reads game memory or touches game files. See [How it follows GGG's rules](#how-it-follows-gggs-rules).
 
@@ -61,7 +61,7 @@ The app **reads** your game log and, only when you press a hotkey, the clipboard
 
 1. Open the [latest release](https://github.com/nickolusliquori/exile-companion/releases/latest) and download **Exile-Companion-Setup-x.y.z.exe**.
 2. Run it. Windows SmartScreen warns that the publisher is unknown because the app isn't code-signed: click **More info → Run anyway**.
-3. In Path of Exile, set **Options → Graphics → Display mode: Windowed Fullscreen**. True fullscreen hides overlays.
+3. In Path of Exile, set **Options → Graphics → Display mode: Windowed Fullscreen**. True fullscreen hides the price window.
 
 **Updates install themselves.** The app checks this repository's releases when it starts and every 6 hours, downloads updates in the background and installs them when you restart (or press **Restart & update**). Every download is checked against the SHA-512 checksum published with the release. Your builds, progress and settings are kept.
 
@@ -73,15 +73,15 @@ A two-minute **setup wizard** walks you through:
 2. **Your goal build:** paste the Path of Building code or pobb.in link from your guide (Path of Building for PoE 2 for a PoE 2 build).
 3. **Your current character** (PoE 1): the same, from Path of Building's "Import from website", or skip and use live character sync later.
 4. **The game log:** the app finds `Client.txt` for you (PoE 1's and PoE 2's, if you have both).
-5. **The overlay and price check:** press the overlay hotkey to confirm it works, then try a price check (Ctrl+C on an item, then Ctrl+D).
+5. **Price check:** try a price check (Ctrl+C on an item, then Ctrl+D).
 
-No build yet? The first step links to guide sites (Maxroll, Mobalytics, poe.ninja) and explains where to find the Path of Building code, or you can choose **Just leveling for now**: the campaign route, overlay, price checks and maps all work without a build.
+No build yet? The first step links to guide sites (Maxroll, Mobalytics, poe.ninja) and explains where to find the Path of Building code, or you can choose **Just leveling for now**: the campaign route, price checks and maps all work without a build.
 
 Long pages have **On this page** chips at the top that jump to each card.
 
 New installs start in **starter mode**, which shows only the main pages (Home, Build, Progress, Campaign, Maps, Session and Settings). Any page you open from Ctrl+K unlocks itself, and **＋ All pages** in the top bar (or Settings → Look and feel) shows everything. Updating from an older version keeps all pages showing.
 
-The wizard ends with an optional **1-minute tour** that points out the sections, search and the Home cards. The first time you enter a zone, and the first time you enter a map, the overlay shows a one-line hint with the relevant hotkeys. Replay the tour or reset the hints in Settings → Look and feel.
+The wizard ends with an optional **1-minute tour** that points out the sections, search and the Home cards. The first time you enter a zone, and the first time you enter a map, the app shows a one-line hint with the relevant hotkeys. Replay the tour or reset the hints in Settings → Look and feel.
 
 You can rerun the wizard any time from **Settings** or with **Ctrl+K → "setup wizard"**.
 
@@ -91,7 +91,7 @@ The app is organised into five groups along the top. **Ctrl+K** (or **/**) searc
 
 ### Home
 
-Your character at a glance: progress toward the goal build, what to do next (campaign steps or atlas milestone, plus the biggest build upgrades), session stats, live status (game log, current zone, overlay, trade requests, net worth, updates) and quick actions.
+Your character at a glance: progress toward the goal build, what to do next (campaign steps or atlas milestone, plus the biggest build upgrades), session stats, live status (game log, current zone, trade requests, net worth, updates) and quick actions.
 
 ### Character
 
@@ -110,7 +110,7 @@ Your character at a glance: progress toward the goal build, what to do next (cam
 | **Campaign** | A speed route for all 10 acts with gem rewards, target levels, act splits from your log, quest-gem reminders and the answers to `/passives`, `/deaths` and `/played`. |
 | **Maps** | Your next atlas step, map mods your build should avoid (with a stash search), map completion from your log, a pinnacle boss checklist and valuable divination cards by map. |
 | **Atlas** | Farming strategies that suit your build, how to grow the atlas tree as you get points, and GGG's 3.30 atlas tree with your farm highlighted. |
-| **Session** | A play-session timer, maps logged from the game log or by hand, chaos per hour by strategy, **session goals** (divines, chaos, maps or hours) with progress on Home and the overlay, session recaps and the game log connection. |
+| **Session** | A play-session timer, maps logged from the game log or by hand, chaos per hour by strategy, **session goals** (divines, chaos, maps or hours) with progress on Home, session recaps and the game log connection. |
 | **League** | Built for 3.30's Threads: the cost of the Threads you put in each map (free Shaped Region Threads, the 8-Thread cap), what each strategy returns for the Threads you spend, a Betrayal board with 3.30 rewards and the moves left to reach your plan, Expedition currency values, and Heist and Labyrinth notes. League data can be corrected between releases from this repository. |
 
 ### Economy
@@ -141,14 +141,14 @@ The campaign route, atlas, crafting and the loot filter editor are PoE 1 only.
 
 ### Settings
 
-General options and your builds, a **hotkey recorder**, **Look and feel** (three themes: Dark minimal, Modern and Path of Exile; animations that respect Windows "reduce motion"; minimal sounds with a volume slider; **text size** from 90% to 150% with Ctrl + plus / minus / 0, plus a separate **overlay text size**; **higher contrast**; **colorblind-friendly colors** that also apply to the overlay and price check; starter mode and the tour), your GGG account, Discord status and notifications, **characters** (several characters, each with its own builds, campaign, atlas, owned gear and map log; switch from the top bar or automatically from the game log), updates, backups (plus automatic daily ones), sync with the web version on your phone, the OBS stream overlay, display options and **Report a problem**.
+General options and your builds, a **hotkey recorder**, **Look and feel** (four themes: **Exile**, the default deep-slate look, plus Dark minimal, Modern and Path of Exile; animations that respect Windows "reduce motion"; minimal sounds with a volume slider; **text size** from 90% to 150% with Ctrl + plus / minus / 0; **higher contrast**; **colorblind-friendly colors** that also apply to the price check; starter mode and the tour), your GGG account, Discord status and notifications, **characters** (several characters, each with its own builds, campaign, atlas, owned gear and map log; switch from the top bar or automatically from the game log), updates, backups (plus automatic daily ones), sync with the web version on your phone, the OBS stream overlay, display options and **Report a problem**.
 
-- **Desktop tools**, in sections: *In game* (game log, overlay, price check, Path of Building numbers, cheat sheets), *Trading* (trade requests, stash highlight, chat scanner, price alerts), *Streaming and phone* (OBS page, phone screen, Twitch) and *News and rules*.
+- **Desktop tools**, in sections: *In game* (game log, price check, Path of Building numbers, cheat sheets), *Trading* (trade requests, stash highlight, chat scanner, price alerts), *Streaming and phone* (OBS page, phone screen, Twitch) and *News and rules*.
 - **Media:** a YouTube / YouTube Music / Twitch / Kick / SoundCloud **mini player** that stays on top of the game (with click-through, volume and see-through), and **Now playing** controls for whatever plays in Windows (Spotify, Apple Music, Netflix or YouTube in your browser, Stremio…). Netflix, Hulu, Disney+, Apple Music and similar can't play inside the app because they need copy protection (Widevine) it doesn't have.
 
 ### In game
 
-- **Overlay:** small **HUD widgets** right on the game window (zone and level with map timer and XP, act steps, next tree notables, trade requests with buttons, session stats, now playing). **Move widgets** lets you drag, size, fade and hide each one, and campaign, maps and town each keep their own layout. The overlay follows the game window, steps aside when you alt-tab, and you can click a widget button just by hovering it. Prefer the classic **panel**? Pick Panel or Both under Desktop tools → Overlay → Style. The panel is a see-through panel over the game. In the campaign it shows the act's next steps, gem rewards and XP range; in maps a timer, deaths, your session rate, map-mod search and cards that drop there. Flip pages for build, gear, atlas, session, trades and **Tools** (saved stash searches to copy, a stopwatch and notes).
+- **In-game overlay (put away since 1.70):** the overlay panel, HUD widgets, alerts over the game, the pinned browser and the media mini player are off and out of the menus. Their code is still in the app; Settings → Hotkeys → *Old in-game overlay* turns them back on. The price check, stash highlight and cheat sheets work without them, and alerts come as Windows notifications.
 - **Price check:** hover an item, press **Ctrl+C** (the game's copy), then **Ctrl+D**. A window opens by your cursor with poe.ninja values and the cheapest live listings. Rares and magic items search for items with **similar prefixes and suffixes** (min and max per mod, "at least N of" or "all", tier and roll badges when you copy with Ctrl+Alt+C, life and resistance totals). Maps get a **map check**: click any mod to mark it as a warning or danger for every map. Plus an upgrade check against what you wear, and **Wiki**, **poedb** and **Craft lab** buttons.
 - **Trade companion:** incoming whispers show with item, price, stash position and a poe.ninja price hint; whispers you send show under "You're buying". Buttons copy `/invite`, `/tradewith`, `/hideout` and your own quick replies for you to paste. Buyers arriving trigger a notification.
 - **Browser over the game:** the in-app browser in an always-on-top window (Ctrl+Shift+B), sharing your trade-site sign-in.
@@ -158,7 +158,7 @@ General options and your builds, a **hotkey recorder**, **Look and feel** (three
 - **Market movers:** what's climbing and falling in your league over 24 hours or 7 days, from poe.ninja, with cheap and thinly traded items left out. Trading → Market.
 - **PoE 2 Build Planner:** send your PoE 2 build (passives, skills and supports, uniques and gear hints) to the game's own Build Planner as a `.build` file in GGG's documented format. The desktop app saves it straight into `Documents\\My Games\\Path of Exile 2\\BuildPlanner`.
 - **Twitch chat commands:** !build, !level, !map, !deaths, !profit, !league and your own, answered in your chat from what the app knows (sign in with a code; mods-only and cooldowns). If your GGG account is linked to Twitch, that channel is used unless you set another.
-- **Phone screen:** the overlay's information on your phone over your home network (QR code; private link; read-only; off by default).
+- **Phone screen:** your zone, level, act steps and session on your phone over your home network (QR code; private link; read-only; off by default).
 - **Cheat sheets:** your own images (Betrayal board, Lab layout) shown over the game with a hotkey, or **automatically** when you enter the Lab, a Heist, Delve, a map or any zone you name.
 
 ### Everywhere
@@ -174,15 +174,8 @@ All of these can be changed in **Settings → Hotkeys**.
 |---|---|
 | **Ctrl+C**, then **Ctrl+D** | Price check: the game copies the item (Ctrl+C), the app reads the clipboard once (Ctrl+D) |
 | **Ctrl+Alt+C**, then **Ctrl+D** | Price check with mod tiers and rolls (the game's advanced copy) |
-| **Ctrl+Shift+O** | Show or hide the overlay |
-| **Ctrl+Shift+I** | Overlay click mode: move it, tick steps, press buttons |
-| **Ctrl+Shift+P** | Next overlay page |
-| **Ctrl+Shift+F** | Copy the overlay's current search, then paste it in game with Ctrl+V |
 | **Ctrl+Alt+W** | Open the wiki page of the item you last copied |
 | **Ctrl+Shift+H** | Show the next cheat sheet |
-| **Ctrl+Shift+Space** | Overlay Tools page: stash searches to copy, a stopwatch and notes (click mode) |
-| **Ctrl+Shift+M** | Show or hide the media mini player |
-| **Ctrl+Shift+B** | Show or hide the browser pinned over the game (Esc hides it too) |
 | **Ctrl+Shift+G** | Outline the latest trade's item on the stash grid (press again to hide) |
 | **Ctrl+K** or **/** (in the app) | Search everything |
 | **Esc** | Close the price window or a dialog |
@@ -193,8 +186,8 @@ Exile Companion is built to stay inside Grinding Gear Games' [Terms of Use](http
 
 | GGG's rule | What the app does |
 |---|---|
-| Apps must not interact with the game or its files. | It never sends key presses, clicks or chat to the game, never reads or changes game memory, and never modifies game files. Its overlays (overlay, price window, pinned browser, media player) are ordinary windows shown on top of the game. |
-| Macros must be manually invoked and do one thing. | Every hotkey does one thing inside the app itself (show the overlay, open a price check, copy a search). Nothing runs on timers, file changes or screen reading to act in the game. |
+| Apps must not interact with the game or its files. | It never sends key presses, clicks or chat to the game, never reads or changes game memory, and never modifies game files. Its price window, cheat sheets and stash highlight are ordinary windows shown on top of the game. |
+| Macros must be manually invoked and do one thing. | Every hotkey does one thing inside the app itself (open a price check, show a cheat sheet, outline a stash item). Nothing runs on timers, file changes or screen reading to act in the game. |
 | Screen, clipboard or log data may be read only if the user knows, and the clipboard only once per manual key press. | It reads `Client.txt` (the game's log), which setup explains and you can turn off. It reads the clipboard **once each time you press the price hotkey** and never watches it in the background (the old automatic mode was removed in 1.22). It never reads the screen. |
 | Follow the API rate limits. | Requests read GGG's `X-Rate-Limit-*` and `Retry-After` headers and wait before a limit is reached; trade searches are queued and paced. Every request identifies the app with a User-Agent. |
 | Keep credentials safe; don't embed keys in code or binaries. | No client IDs, secrets or keys ship in this repository or the installer. Your POESESSID or sign-in tokens are encrypted on your PC with Windows' data protection and never leave it. |
@@ -218,6 +211,7 @@ Recent releases (every one is in the [changelog](CHANGELOG.md)):
 
 | Version | Highlights |
 |---|---|
+| 1.70 | **A new look:** a sidebar with every page, the deep-slate *Exile* theme, and the in-game overlay put away (the price check stays) |
 | 1.61 | **PoE 2 waystone mods** judged for your build, on the guide page and in the price check |
 | 1.60 | The **PoE 2 Build page** gets gear and gem tooltips, a damage breakdown and the passive tree |
 | 1.59 | The PoE 2 route on the **overlay** |
@@ -258,7 +252,7 @@ See [SECURITY.md](SECURITY.md) for how the app is protected.
 
 ## Troubleshooting
 
-- **Overlay not visible over the game:** switch the game to Windowed Fullscreen. Use **Overlay → Reset position** in the menu if it's off screen.
+- **Price window not visible over the game:** switch the game to Windowed Fullscreen.
 - **"Client.txt not found":** Settings → Desktop tools → **Find Client.txt** or **Choose file…**, or rerun the setup wizard. It's in the game folder under `logs`.
 - **Price check doesn't open:** press **Ctrl+C** over the item in game, then **Ctrl+D** (or the hotkey you set). Since 1.22 the app no longer opens price checks on Ctrl+C alone, to follow GGG's clipboard rule.
 - **"Rate-limited" in a price check:** the trade site limits searches; wait the number of seconds shown.
