@@ -1789,6 +1789,15 @@ async function runSmoke() {
       await run(`${name} window loads`, () => ({ ok: win && !win.isDestroyed() && !win.webContents.isCrashed() && !win.webContents.isLoading(), info: win && !win.isDestroyed() ? win.webContents.getURL().split("/").pop() : "missing" }));
     }
     await run("overlay shows the tools page", async () => { toggleWidgets(); await wait(800); const r = await js(overlayWin.webContents, "document.body.innerText.length"); toggleWidgets(); return { ok: r > 20, info: r + " characters of text" }; });
+    await run("1.70: overlays put away by default: no overlay hotkeys, card or media page; price check, cheat sheet and stash keys stay", async () => {
+      cfg.legacyOverlays = false; registerHotkeys();
+      const keys = { overlay: globalShortcut.isRegistered(cfg.overlayHotkey), widgets: globalShortcut.isRegistered(cfg.widgetHotkey), price: globalShortcut.isRegistered(cfg.priceHotkey), cheat: globalShortcut.isRegistered(cfg.cheatHotkey), stash: globalShortcut.isRegistered(cfg.stashHotkey) };
+      const before = overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible(); toggleOverlay(true); const after = !!(overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible() && !before);
+      const ui = await js(mainWin.webContents, `(()=>{LIVE.cfg={...LIVE.cfg,legacyOverlays:false};renderDesktop();const r=[$("deskOverlay").innerHTML.trim()==="",$("mediaTabBtn").hidden,!HOTKEYS.filter(([k])=>OVL()||!OVL_KEYS.includes(k)).some(([k])=>k==="overlayHotkey"),!!document.querySelector("#side #tabs .navhd")];LIVE.cfg={...LIVE.cfg,legacyOverlays:true};renderDesktop();return r})()`);
+      cfg.legacyOverlays = true; registerHotkeys();
+      const ok = !keys.overlay && !keys.widgets && keys.price && keys.cheat && keys.stash && !after && Array.isArray(ui) && ui.every(Boolean);
+      return { ok, info: JSON.stringify({ keys, overlayOpened: after, ui }) };
+    });
     // reading the game log: a stand-in Client.txt in the throwaway profile
     await run("game log: a new zone reaches the app", async () => {
       const f = path.join(app.getPath("userData"), "Client.txt");
@@ -2115,15 +2124,6 @@ async function runSmoke() {
       const same = b && b3 && Math.abs((b3.d.life || 0) - ((r.summary.all.find((x) => x.slot === "Ring 1") || {}).d || {}).life) < 0.5;
       return { ok: !!b && b.d.life > 0 && b.d.fire > 0 && !!(stats && stats.ok) && !!same,
         info: (empty ? "NOTE: no rings listed yet in this league, so the trade-item compare was skipped · " : "") + (b ? `${b.slot}: life +${Math.round(b.d.life)}, fire +${Math.round(b.d.fire)}%, EHP ${b.ehpPct.toFixed(1)}% · blank build ${tb} ms, compare ${tc} ms · stats ${stats && stats.ok ? `${stats.class || "?"} level ${stats.level} life ${Math.round(stats.now.life)}` : JSON.stringify(stats).slice(0, 120)} · trade item ${same ? "reads the same" : "DIFFERS: " + JSON.stringify(r3).slice(0, 200)} · upgrade search: ${up.total} rings, top one ${r4 && r4.summary && r4.summary.best ? `life ${Math.round(r4.summary.best.d.life)}, EHP ${r4.summary.best.ehpPct.toFixed(1)}%` : "no change"}` : JSON.stringify(r).slice(0, 300)) };
-    });
-    await run("1.70: overlays put away by default: no overlay hotkeys, card or media page; price check, cheat sheet and stash keys stay", async () => {
-      cfg.legacyOverlays = false; registerHotkeys();
-      const keys = { overlay: globalShortcut.isRegistered(cfg.overlayHotkey), widgets: globalShortcut.isRegistered(cfg.widgetHotkey), price: globalShortcut.isRegistered(cfg.priceHotkey), cheat: globalShortcut.isRegistered(cfg.cheatHotkey), stash: globalShortcut.isRegistered(cfg.stashHotkey) };
-      const before = overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible(); toggleOverlay(true); const after = !!(overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible() && !before);
-      const ui = await js(mainWin.webContents, `(()=>{LIVE.cfg={...LIVE.cfg,legacyOverlays:false};renderDesktop();const r=[$("deskOverlay").innerHTML.trim()==="",$("mediaTabBtn").hidden,!HOTKEYS.filter(([k])=>OVL()||!OVL_KEYS.includes(k)).some(([k])=>k==="overlayHotkey"),!!document.querySelector("#side #tabs .navhd")];LIVE.cfg={...LIVE.cfg,legacyOverlays:true};renderDesktop();return r})()`);
-      cfg.legacyOverlays = true; registerHotkeys();
-      const ok = !keys.overlay && !keys.widgets && keys.price && keys.cheat && keys.stash && !after && Array.isArray(ui) && ui.every(Boolean);
-      return { ok, info: JSON.stringify({ keys, overlayOpened: after, ui }) };
     });
     await run("safe-mode state answers", () => ({ info: JSON.stringify({ safe: SAFE }) }));
   } catch (e) { step("test run", false, (e && e.stack) || e); }
