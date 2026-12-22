@@ -21,7 +21,8 @@ def lst(v):  # Lua arrays arrive as lists or {1: …, 2: …}
 
 C = T["constants"]
 radii = lst(C["orbitRadii"])
-angles = {int(o): lst(a) for o, a in C["orbitAnglesByOrbit"].items()}
+_ab = C["orbitAnglesByOrbit"]   # Lua {[1]=…,[2]=…}: a list or a dict depending on the file (PoB-PoE2 0.27 gives a list)
+angles = {i + 1: lst(a) for i, a in enumerate(_ab)} if isinstance(_ab, list) else {int(o): lst(a) for o, a in _ab.items()}
 groups = T["groups"]
 nodes = T["nodes"]
 
