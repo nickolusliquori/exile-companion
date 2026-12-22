@@ -1299,6 +1299,16 @@ try {
   ok("1.70: in-game overlays put away (price check, stash highlight, cheat sheets kept); sidebar layout and new look");
 } catch (e) { fail("1.70 overlays / layout: " + e.message); }
 
+// 1.71: a .build file from the game's own Build Planner opens on the PoE 2 Build page; 1.0.0c reset notes
+try {
+  const p2 = fs.readFileSync(path.join(root, "app/poe2.js"), "utf8");
+  assert(/function planToPob\(text,ids\)/.test(p2) && /if\(\/\^\\\{\/\.test\(input\)\)/.test(p2), "planner files go through planToPob");
+  assert(/xml:planner\(\)\?"":xml\(\)/.test(p2) && /\|\|planner\(\)\)return;/.test(p2), "Path of Building isn't given a planner build");
+  assert(/id="p2File" accept="\.build/.test(p2), "a file picker for .build files");
+  assert(/ids\.has\("16433"\)/.test(p2) && /ids\.has\("10048"\)/.test(p2), "1.0.0c reset notes");
+  ok("1.71: Build Planner files open on the PoE 2 Build page; 1.0.0c reset notes");
+} catch (e) { fail("1.71 planner import: " + e.message); }
+
 Promise.all(pending).then(() => {
   if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
   console.log("\nAll checks passed");

@@ -1863,8 +1863,11 @@ async function runSmoke() {
       let back = null; try { back = JSON.parse(fs.readFileSync(path.join(tmp, "Smoke Deadeye.build"), "utf8")); } catch (e) {}
       delete process.env.EC_SMOKE_PLANNER;
       const f = back || {};
+      // and back: the same file opened on the Build page (1.71)
+      const rt = back ? await js(w, `(()=>{const r=window.Poe2._test.planToPob(${JSON.stringify(JSON.stringify(back))},window.POE2IDS);if(!r)return null;const b=parsePob(r.xml.replace(/<(\\/?)PathOfBuilding2\\b/g,"<$1PathOfBuilding"));return {p:r.passives,s:r.skills,u:r.uniques,asc:/ascendClassName="Deadeye"/.test(r.xml),ids:b&&b.specs&&b.specs[0]&&b.specs[0].ids.map(String),bad:window.Poe2._test.planToPob("not json",window.POE2IDS)}})()`) : null;
+      const rtOk = !!(rt && rt.p === 2 && rt.s === 1 && rt.u === 1 && rt.asc && rt.ids && rt.ids.join() === "4,30" && rt.bad === null);
       const fileOk = f.ascendancy === "Ranger1" && JSON.stringify(f.passives) === JSON.stringify(["lightning14", "AscendancyRanger1Notable3"]) && f.skills && f.skills[0].support_skills[0] === "Metadata/Items/Gems/SupportGemConcentratedEffect"
-        && f.inventory_slots && f.inventory_slots.some((x) => x.inventory_id === "Amulet1" && x.unique_name === "Choir of the Storm") && f.inventory_slots.some((x) => x.inventory_id === "Ring1" && /Gold Ring/.test(x.additional_text)) && bf.r.missing === 1;
+        && f.inventory_slots && f.inventory_slots.some((x) => x.inventory_id === "Amulet1" && x.unique_name === "Choir of the Storm") && f.inventory_slots.some((x) => x.inventory_id === "Ring1" && /Gold Ring/.test(x.additional_text)) && bf.r.missing === 1 && rtOk;
       return { ok: art && art.n > 0 && art.ok === art.n && art.gems > 5 && art.port === 2 && tree.sheets >= 3 && !tree.failed && fileOk,
         info: `gear rows ${art && art.rows}, pictures ${art && art.ok}/${art && art.n} (gems ${art && art.gems}), portraits ${art && art.port} · tree sheets ${tree.sheets} loaded, ${tree.failed} failed · build file ${fileOk ? "ok" : JSON.stringify(f).slice(0, 300)}` };
     });

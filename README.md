@@ -155,7 +155,7 @@ General options and your builds, a **hotkey recorder**, **Look and feel** (four 
 - **Loot per map:** what each map added to your loot tabs, priced with poe.ninja, and which maps pay best per hour.
 - **Away alerts:** trade requests, sales, price alerts and new listings sent to your own Discord channel (webhook) or phone (ntfy app) while you're away from the game, or always. Trading → History and alerts.
 - **Market movers:** what's climbing and falling in your league over 24 hours or 7 days, from poe.ninja, with cheap and thinly traded items left out. Trading → Market.
-- **PoE 2 Build Planner:** send your PoE 2 build (passives, skills and supports, uniques and gear hints) to the game's own Build Planner as a `.build` file in GGG's documented format. The desktop app saves it straight into `Documents\\My Games\\Path of Exile 2\\BuildPlanner`.
+- **PoE 2 Build Planner:** send your PoE 2 build (passives, skills and supports, uniques and gear hints) to the game's own Build Planner as a `.build` file in GGG's documented format. The desktop app saves it straight into `Documents\\My Games\\Path of Exile 2\\BuildPlanner`. It works the other way too: *Open a Build Planner file…* on the PoE 2 Build page shows a `.build` file's passives, skills and uniques (no Path of Building needed; damage and defence numbers still come from Path of Building for PoE 2, which opens `.build` files from 0.27).
 - **Twitch chat commands:** !build, !level, !map, !deaths, !profit, !league and your own, answered in your chat from what the app knows (sign in with a code; mods-only and cooldowns). If your GGG account is linked to Twitch, that channel is used unless you set another.
 - **Phone screen:** your zone, level, act steps and session on your phone over your home network (QR code; private link; read-only; off by default).
 - **Cheat sheets:** your own images (Betrayal board, Lab layout) shown over the game with a hotkey, or **automatically** when you enter the Lab, a Heist, Delve, a map or any zone you name.
@@ -210,6 +210,7 @@ Recent releases (every one is in the [changelog](CHANGELOG.md)):
 
 | Version | Highlights |
 |---|---|
+| 1.71 | **Open the game's Build Planner files** on the PoE 2 Build page; 1.0.0c data and reset notes |
 | 1.70 | **A new look:** a sidebar with every page, the deep-slate *Exile* theme, and the in-game overlay put away (the price check stays) |
 | 1.61 | **PoE 2 waystone mods** judged for your build, on the guide page and in the price check |
 | 1.60 | The **PoE 2 Build page** gets gear and gem tooltips, a damage breakdown and the passive tree |

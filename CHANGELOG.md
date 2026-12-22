@@ -2,6 +2,20 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.71.0] - 2026-12-22
+
+### Added
+- **Open a build from the game's own Build Planner.** The PoE 2 Build page has an *Open a Build Planner file…* button (pasting the file's text works too). It reads a `.build` file from `Documents\My Games\Path of Exile 2\BuildPlanner` and shows its passives on the tree, its skills with their supports, and its uniques, with no Path of Building needed. A Build Planner file has no damage or defence numbers, so the page says to open it in Path of Building for PoE 2 for those (0.27 and newer open `.build` files).
+- **Patch 1.0.0c reset notes.** If your PoE 2 build takes Path Seeker, the Build page says 1.0.0c cleared every Path Seeker choice. If it uses the Greatsword notable, it says trees using that wheel connection were reset. Dismiss with *Got it*.
+
+### Changed
+- **PoE 2 1.0.0c game data** (RePoE 1.0.0.5.3) and the passive tree from Path of Building for PoE 2 0.27.0, plus Path of Building's latest gem data.
+- Sending a build to the game's Build Planner now mentions that Path of Building for PoE 2 0.27+ opens the same file.
+- The PoE 2 mode note no longer mentions the overlay (put away in 1.70).
+
+### Fixed
+- The weekly game-data update failed on Dec 21: Path of Building for PoE 2 0.27.0 stores the tree's orbit angles as a list. `scripts/tree2.py` reads both forms.
+
 ## [1.70.0] - 2026-12-16
 
 ### Changed
