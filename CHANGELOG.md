@@ -2,7 +2,9 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
-## [1.71.1] - 2026-12-23
+## [1.71.2] - 2026-12-23
+
+(1.71.1 was never released: its Windows test ran while GGG's PoE 2 trade site was down for patch 1.0.1. The test now allows for that.)
 
 ### Added
 - **Patch 1.0.1 notes on the PoE 2 Build page**, shown once for builds they affect (dismiss with *Got it*):

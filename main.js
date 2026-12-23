@@ -1976,6 +1976,8 @@ async function runSmoke() {
       for (let i = 0; i < 20; i++) { await wait(500); ui = await js(mainWin.webContents, "document.documentElement.dataset.game+'|'+$('brandSub').textContent+'|'+tabBtn('atlas').hidden"); if (/^poe2\|PoE 2 · .+\|true$/.test(ui)) break; }
       if (cfg.game !== "poe2" || !/^poe2\|PoE 2 · .+\|true$/.test(ui)) {
         let lg = ""; try { const r = await http({ url: "https://www.pathofexile.com/api/trade2/data/leagues" }); lg = `leagues ${r.status}: ${JSON.stringify((r.data && r.data.result) || r.data).slice(0, 300)}`; } catch (e) { lg = "leagues error " + e.message; }
+        // GGG takes the PoE 2 trade leagues away during a patch (seen at 1.0.1): the switch worked, there's just no league to show
+        if (cfg.game === "poe2" && /^poe2\|PoE 2\|true$/.test(ui) && /^leagues 200: \[\]$/.test(lg)) return { ok: true, info: `switched to PoE 2; GGG's trade site lists no PoE 2 leagues right now (patch or maintenance), so the rest of this step is skipped` };
         return { ok: false, info: `game ${cfg.game}, window ${ui}, cfg league ${cfg.league} · ${lg}` };
       }
       // the overlay follows PoE 2's route: Clearfell is Act 1, step 2 (the game writes the area line, then the name)
