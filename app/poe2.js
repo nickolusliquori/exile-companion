@@ -83,7 +83,7 @@ function renderBuild(){
     <div class="row"><button class="btn small" id="p2Plan"${planner()?" hidden":""} title="Writes a .build file the game's own Build Planner reads: your passives, skills and gear hints, shown in game">Send to the game's Build Planner</button><button class="btn ghost small" id="p2Replace">Replace</button><button class="btn ghost small" id="p2Remove">Remove</button>${DESK&&DESK.pobStats?`<button class="btn ghost small" id="p2Refresh">Recalculate</button>`:""}</div>
     <p id="p2PlanMsg" class="small muted" style="margin:0"${planner()?" hidden":""}>The game's Build Planner (passive tree screen) can show this build's passives, skills and gear while you play.</p>`;
   {const n=patchNotes(),box=$("p2Patch");if(box){box.hidden=!n.length;box.innerHTML=n.length?`${n.map(t=>`<div>${t}</div>`).join("")}<button class="btn ghost small" id="p2PatchOk">Got it</button>`:"";
-    const ok=$("p2PatchOk");if(ok)ok.onclick=()=>{st().seen100c=1;save();box.hidden=true}}}
+    const ok=$("p2PatchOk");if(ok)ok.onclick=()=>{const q=st();q.seen100c=1;q.seen101=1;save();box.hidden=true}}}
   $("p2Replace").onclick=()=>{store.set(KEY,null);render()};
   $("p2Plan").onclick=exportPlanner;
   $("p2Remove").onclick=()=>{store.set(KEY,null);const q=st();q.stats=null;q.link=null;save();push();render()};
@@ -233,10 +233,21 @@ function buildFile(x,ids,opt){
 /* ---------- what a patch reset for this build (shown once, until "Got it") ----------
    1.0.0c (Dec 17 2026) cleared every Path Seeker choice and reset trees that used the Greatsword notable's wheel connection. */
 function patchNotes(){
-  if(st().seen100c||Date.now()>Date.parse("2027-03-01"))return [];
-  const b=pb(),sp=b&&currentSpec(b),ids=new Set((sp&&sp.ids||[]).map(String)),out=[];
-  if(ids.has("16433"))out.push("<b>Patch 1.0.0c cleared your Path Seeker choice.</b> Every Pathfinder has to pick the Path Seeker starting point again in the ascendancy tree.");
-  if(ids.has("10048"))out.push("<b>Patch 1.0.0c reset passive trees that used the Greatsword notable's wheel connection.</b> If this character had it, respend its points in game; this build still shows the old tree.");
+  const p=st(),now=Date.now(),b=pb();if(!b)return [];
+  const sp=currentSpec(b),ids=new Set((sp&&sp.ids||[]).map(String)),out=[];
+  const gems=new Set();try{currentSkills(b).forEach(g=>(g.gems||[]).forEach(x=>gems.add(String(x.nameSpec||x.name||"").toLowerCase())))}catch(e){}
+  const has=n=>gems.has(n.toLowerCase());
+  if(!p.seen100c&&now<Date.parse("2027-03-01")){
+    if(ids.has("16433"))out.push("<b>Patch 1.0.0c cleared your Path Seeker choice.</b> Every Pathfinder has to pick the Path Seeker starting point again in the ascendancy tree.");
+    if(ids.has("10048"))out.push("<b>Patch 1.0.0c reset passive trees that used the Greatsword notable's wheel connection.</b> If this character had it, respend its points in game; this build still shows the old tree.");
+  }
+  if(!p.seen101&&now<Date.parse("2027-03-15")){
+    if(ids.has("18849")||ids.has("39640"))out.push("<b>Patch 1.0.1 merged Shaper of Winter into Shaper of Storms.</b> Stormweavers with either one have to respend their ascendancy points.");
+    if(has("Multitrap")||has("Multitrap Support"))out.push("<b>Patch 1.0.1 changed Multitrap.</b> It now takes one cooldown away from the skill it supports; a skill left with no cooldowns can't be used. Check your trap skills still work.");
+    if(has("Cobra Lash"))out.push("<b>Patch 1.0.1: Cobra Lash no longer inflicts necrotic poison.</b> Its poison now moves on from the first poisoned enemy to the next ones instead.");
+    const sl=currentSlots(b)||[],rareJew=sl.some(x=>/^(Ring|Amulet)/.test(x.name)&&b.items[x.itemId]&&/RARE|MAGIC/i.test(b.items[x.itemId].rarity||""));
+    if(rareJew)out.push("<b>Patch 1.0.1 raised many damage ring and spell damage amulet modifiers.</b> Rings and amulets you already have only get the new values after a Divine Orb.");
+  }
   return out;
 }
 /* ---------- the game's own Build Planner: open a .build file ----------

@@ -1306,6 +1306,7 @@ try {
   assert(/xml:planner\(\)\?"":xml\(\)/.test(p2) && /\|\|planner\(\)\)return;/.test(p2), "Path of Building isn't given a planner build");
   assert(/id="p2File" accept="\.build/.test(p2), "a file picker for .build files");
   assert(/ids\.has\("16433"\)/.test(p2) && /ids\.has\("10048"\)/.test(p2), "1.0.0c reset notes");
+  assert(/ids\.has\("18849"\)\|\|ids\.has\("39640"\)/.test(p2) && /has\("Multitrap"\)/.test(p2) && /has\("Cobra Lash"\)/.test(p2), "1.0.1 notes");
   ok("1.71: Build Planner files open on the PoE 2 Build page; 1.0.0c reset notes");
 } catch (e) { fail("1.71 planner import: " + e.message); }
 

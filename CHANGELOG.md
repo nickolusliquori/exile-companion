@@ -2,6 +2,17 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.71.1] - 2026-12-23
+
+### Added
+- **Patch 1.0.1 notes on the PoE 2 Build page**, shown once for builds they affect (dismiss with *Got it*):
+  - Stormweavers with Shaper of Winter or Shaper of Storms: the two were merged, so ascendancy points need respending.
+  - Builds using Multitrap: it now takes a cooldown away from the supported skill, and a skill left with none can't be used.
+  - Builds using Cobra Lash: it no longer inflicts necrotic poison.
+  - Builds with rare or magic rings and amulets: damage and spell damage modifiers roll higher now, but items you already have need a Divine Orb to get the new values.
+
+PoE 2 1.0.1's new gems, uniques and passive tree changes will follow as soon as RePoE and Path of Building for PoE 2 have them.
+
 ## [1.71.0] - 2026-12-22
 
 ### Added
