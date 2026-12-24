@@ -2,6 +2,11 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.71.3] - 2026-12-24
+
+### Changed
+- **PoE 2 1.0.1 game data** (RePoE 1.0.1.2.2) and the passive tree from Path of Building for PoE 2 0.28.1. Covers the new support gems Toxic Residue and Scattered Fragments, the new notables Infinite Incantation and Harmony of Elements, Shaper of Winter merged into Shaper of Storms, and the new Enriched Breachstones and soul cores.
+
 ## [1.71.2] - 2026-12-23
 
 (1.71.1 was never released: its Windows test ran while GGG's PoE 2 trade site was down for patch 1.0.1. The test now allows for that.)
