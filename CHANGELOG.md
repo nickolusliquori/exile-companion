@@ -10,6 +10,7 @@ What changed in each release, newest first. Installed copies update themselves; 
 
 ### Changed
 - **PoE 2 price checks compare against every slot an item fits.** Weapons and off-hands are checked against both weapon sets, and charms against all three charm slots. The best one leads, and an empty weapon swap is skipped.
+- **Currency price checks when GGG's bulk exchange needs a sign-in.** Since Dec 29, GGG's bulk exchange API only answers if you're signed in to the trade site (Exiled Exchange 2 reports the same, and GGG plans to remove it). The price window now says so, keeps the poe.ninja value and the *Open bulk exchange* link, and doesn't ask again for a day.
 - **Electron 45.8.2** (Chromium 156.0.8078.159 with upstream security fixes).
 - PoE 2 game data refreshed (Dec 28).
 

@@ -1319,7 +1319,9 @@ try {
   assert(pob.slotsFor("Item Class: Charms\n", "poe2").length === 3 && pob.slotsFor("Item Class: Crossbows\n", "poe2").join() === "Weapon 1,Weapon 1 Swap", "every slot an item fits");
   const sm = pob.summarize({ ok: true, now: { dps: 100, ehp: 100 }, slots: [{ slot: "Weapon 1", current: "A", with: { dps: 110, ehp: 100 } }, { slot: "Weapon 1 Swap", current: "", with: { dps: 300, ehp: 100 } }] });
   assert(sm && sm.all.length === 1 && sm.best.slot === "Weapon 1", "an empty weapon swap isn't compared against");
-  ok("1.72: PoE 2 weapon sets, passive power, weapons and charms compared against every slot");
+  const pr = fs.readFileSync(path.join(root, "app/price.html"), "utf8");
+  assert(/if\(r\.status===401\)/.test(pr) && /if\(bulkNeedsAuth\(\)\)/.test(pr), "a bulk exchange that needs a sign-in is explained, then left alone for a day");
+  ok("1.72: PoE 2 weapon sets, passive power, weapons and charms compared against every slot; bulk exchange sign-in handled");
 } catch (e) { fail("1.72: " + e.message); }
 
 Promise.all(pending).then(() => {

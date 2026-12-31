@@ -2003,8 +2003,10 @@ async function runSmoke() {
       // currency: the live bulk exchange (ratio, stock, sellers)
       showPrice("Item Class: Stackable Currency\r\nRarity: Currency\r\nOrb of Alchemy\r\n--------\r\nStack Size: 10/20\r\n--------\r\n");
       let bulk = "";
-      for (let i = 0; i < 40; i++) { await wait(1000); bulk = await js(priceWin.webContents, "document.getElementById('main').innerText"); if (/Best ratio|Nobody online|doesn't list|failed|rate-limiting/i.test(bulk)) break; }
-      if (!/Best ratio/i.test(bulk)) {
+      for (let i = 0; i < 40; i++) { await wait(1000); bulk = await js(priceWin.webContents, "document.getElementById('main').innerText"); if (/Best ratio|Nobody online|doesn't list|failed|rate-limiting|needs you signed in/i.test(bulk)) break; }
+      // since Dec 29 2026 GGG's bulk exchange API needs a trade-site sign-in: the window has to say so and point to the site
+      const bulkAuth = /needs you signed in/i.test(bulk) && /Open bulk exchange/i.test(bulk);
+      if (!/Best ratio/i.test(bulk) && !bulkAuth) {
         // what the trade site actually answers, for both address forms and both status options
         const lgE = encodeURIComponent(cfg.league || "Standard"), dbg = [];
         for (const u of [`https://www.pathofexile.com/api/trade2/exchange/poe2/${lgE}`, `https://www.pathofexile.com/api/trade2/exchange/${lgE}`]) {
@@ -2022,7 +2024,7 @@ async function runSmoke() {
       // a brand-new league (launch day) can have nothing listed yet: the search still has to reach PoE 2's trade site
       const fresh = /No listings|No matches/i.test(out) && /PoE2 · League/.test(out);
       const ok2 = fresh || (/Cheapest listed/i.test(out) && / ex\b/.test(out) && /exalted/i.test(out) && /PoE2 · League/.test(out));
-      return { ok: ok2 && back && cfg.game === "poe1", info: `${ui} · overlay: Act 1 route, here at Clearfell${fresh ? " · NOTE: nothing listed yet in this league" : ""} · back to ${cfg.game} · price window: ${out.replace(/\s+/g, " ").slice(-700)} · bulk: ${(bulk.match(/Best ratio[\s\S]{0,40}/) || [""])[0].replace(/\s+/g, " ")}` };
+      return { ok: ok2 && back && cfg.game === "poe1", info: `${ui} · overlay: Act 1 route, here at Clearfell${fresh ? " · NOTE: nothing listed yet in this league" : ""} · back to ${cfg.game} · price window: ${out.replace(/\s+/g, " ").slice(-700)} · bulk: ${bulkAuth ? "NOTE: GGG's bulk exchange needs a trade-site sign-in now; the window says so · " : ""}${(bulk.match(/Best ratio[\s\S]{0,40}/) || [""])[0].replace(/\s+/g, " ")}` };
     });
     // Windows media controls ("now playing"): must answer; nothing playing is fine
     await run("Windows media bridge answers", async () => {

@@ -525,6 +525,9 @@ async function loadStatic(){
   if(m.size){STATIC=m;STATIC_FOR=api}return m;
 }
 const coin=(id,label)=>{const u=ICON.get(String(id||"").toLowerCase());return u&&/^https:\/\/web\.poecdn\.com\//.test(u)?`<img class="coin" src="${esc(u)}" alt="${esc(label||id)}" title="${esc(label||id)}">`:esc(label||id)};
+const BULK_AUTH_KEY=()=>"ec.bulkAuth."+(P2()?"poe2":"poe1");
+const BULK_AUTH_MSG="GGG's bulk exchange now needs you signed in to the trade site, so the app can't search it any more. The poe.ninja value is above; Open bulk exchange shows the live offers in your browser.";
+const bulkNeedsAuth=()=>{try{return Date.now()-(+localStorage.getItem(BULK_AUTH_KEY())||0)<864e5}catch(e){return false}};
 async function bulkSearch(name){
   const g=GEN;const m=await loadStatic();const want=m.get(String(name).toLowerCase());if(!want)return null;
   const opts=HAVE().map(x=>x[0]);let have=PC[pcKey("have")]||opts[0];if(have===want)have=opts.find(x=>x!==want);
@@ -539,6 +542,9 @@ async function bulkSearch(name){
   let anyStatus=false;
   if(r.status===200&&r.data&&!r.data.total){const w2=await tradeWaitMs(url);if(g!==GEN)throw new Error(STALE);if(w2<4000){if(w2>1500)setWait(Math.ceil(w2/1000));body.query.status.option="any";const r2=await post(url,body);setWait(0);if(g!==GEN)throw new Error(STALE);if(r2.status===200&&r2.data&&r2.data.total){r=r2;anyStatus=true}}}
   if(r.status===429)throw new Error(`The trade site is rate-limiting requests. Try again in ${r.retryAfter||10}s.`);
+  // since Dec 29 2026 GGG's bulk exchange API answers 401 unless you're signed in to the trade site (and is to be removed);
+  // the app doesn't sign in to it, so it stops asking for a day and points to the trade site instead
+  if(r.status===401){try{localStorage.setItem(BULK_AUTH_KEY(),String(Date.now()))}catch(e){}throw Object.assign(new Error(BULK_AUTH_MSG),{auth:true})}
   if(r.status>=400||!r.data)throw new Error((r.data&&r.data.error&&r.data.error.message)||`Bulk exchange search failed (${r.status}).`);
   const res=r.data.result;const arr=Array.isArray(res)?res:Object.values(res||{});
   // the whisper the trade site would copy: the listing's template filled with the item's and the payment's wording
@@ -813,10 +819,11 @@ async function runSearch(auto){
 const searchRare=(mods,auto)=>{MODS=mods;return runSearch(auto)};
 async function runBulk(){
   const g=GEN,keep={ninja:NINJA_V,exchange:true};
+  if(bulkNeedsAuth()){renderIf(g,{...keep,bulk:null,status:BULK_AUTH_MSG,statusCls:"warn"});return}
   renderIf(g,{...keep,bulk:null,status:(BULK_NOTE?BULK_NOTE+" ":"")+"Checking the bulk exchange…"});
   try{const b=await bulkSearch(item.name);
     renderIf(g,{...keep,bulk:b||null,status:b?BULK_NOTE:(BULK_NOTE?BULK_NOTE+" ":"")+"The bulk exchange doesn't list this item.",statusCls:b?"":"warn"})}
-  catch(e){if(e.message!==STALE)renderIf(g,{...keep,bulk:null,status:e.message,statusCls:"err"})}
+  catch(e){if(e.message!==STALE)renderIf(g,{...keep,bulk:null,status:e.message,statusCls:e.auth?"warn":"err"})}
 }
 
 const UNIQUE_TYPE2=c=>/Ring|Amulet|Belt/i.test(c)?"UniqueAccessories":/Flask/i.test(c)?"UniqueFlasks":/Charm/i.test(c)?"UniqueCharms":/Jewel/i.test(c)?"UniqueJewels":/Relic/i.test(c)?"UniqueSanctumRelics":/Tablet/i.test(c)?"UniqueTablets":/Body Armour|Helmet|Gloves|Boots|Shield|Buckler|Focus|Quiver/i.test(c)?"UniqueArmours":"UniqueWeapons";
