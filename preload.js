@@ -182,7 +182,7 @@ contextBridge.exposeInMainWorld("exileDesktop", {
   pobBuild: (xml) => ipcRenderer.send("pob:build", xml), // a string (PoE 1) or {game, xml}
   pobCompare: (text, slots, game) => ipcRenderer.invoke("pob:compare", text, slots, game),
   pobStatus: (game) => ipcRenderer.invoke("pob:status", game),
-  pobPower: () => ipcRenderer.invoke("pob:power"),
+  pobPower: (game) => ipcRenderer.invoke("pob:power", game),
   pobStats: (game) => ipcRenderer.invoke("pob:stats", game),
   pobGems: () => ipcRenderer.invoke("pob:gems"),
   pobPick: (game) => ipcRenderer.invoke("pob:pick", game),

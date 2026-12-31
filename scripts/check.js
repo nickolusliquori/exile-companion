@@ -1310,6 +1310,18 @@ try {
   ok("1.71: Build Planner files open on the PoE 2 Build page; 1.0.0c reset notes");
 } catch (e) { fail("1.71 planner import: " + e.message); }
 
+// 1.72: PoE 2 weapon sets on the tree, passive power for PoE 2, weapons/charms compared against every slot they fit
+try {
+  const p2 = fs.readFileSync(path.join(root, "app/poe2.js"), "utf8"), m = fs.readFileSync(path.join(root, "main.js"), "utf8"), pre = fs.readFileSync(path.join(root, "preload.js"), "utf8");
+  assert(/WeaponSet\(\\d\)/.test(p2) && /data-ws2/.test(p2), "weapon set passives and their switch");
+  assert(/DESK\.pobPower\("poe2"\)/.test(p2) && /async function pobPower\(game\)/.test(m) && /pobPower: \(game\) =>/.test(pre), "PoE 2 passive power");
+  const pob = require(path.join(root, "lib/pob.js"));
+  assert(pob.slotsFor("Item Class: Charms\n", "poe2").length === 3 && pob.slotsFor("Item Class: Crossbows\n", "poe2").join() === "Weapon 1,Weapon 1 Swap", "every slot an item fits");
+  const sm = pob.summarize({ ok: true, now: { dps: 100, ehp: 100 }, slots: [{ slot: "Weapon 1", current: "A", with: { dps: 110, ehp: 100 } }, { slot: "Weapon 1 Swap", current: "", with: { dps: 300, ehp: 100 } }] });
+  assert(sm && sm.all.length === 1 && sm.best.slot === "Weapon 1", "an empty weapon swap isn't compared against");
+  ok("1.72: PoE 2 weapon sets, passive power, weapons and charms compared against every slot");
+} catch (e) { fail("1.72: " + e.message); }
+
 Promise.all(pending).then(() => {
   if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
   console.log("\nAll checks passed");

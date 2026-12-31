@@ -117,12 +117,23 @@ function skillsHtml(b){
   return gs||`<p class="small muted" style="margin:0">This build has no skills in it.</p>`;
 }
 // the passive tree: Path of Building for PoE 2's layout (app/tree2data.js), your passives lit up
-let T2=null;const TV2={scale:0,ox:0,oy:0};
+let T2=null;const TV2={scale:0,ox:0,oy:0,ws:0,power:null,powerM:"dps",powerBusy:false,powerErr:null};
+// PoE 2 weapon sets: Path of Building for PoE 2 lists passives that only count with weapon set 1, 2 (or 3) under
+// <WeaponSet1 nodes="…"/> inside the Spec. Everything else is shared by every set.
+const WS_COL={1:"#ef8a6a",2:"#6aa8f8",3:"#7fd39a"};
+function weaponSets(){
+  const x=xml();if(!x)return {};
+  try{const d=new DOMParser().parseFromString(x.replace(/<(\/?)PathOfBuilding2\b/g,"<$1PathOfBuilding"),"text/xml");
+    const t=d.querySelector("Tree"),specs=t?[...t.children].filter(e=>e.tagName==="Spec"):[],sp=specs[(+(t&&t.getAttribute("activeSpec"))||1)-1]||specs[0],m={};
+    if(sp)[...sp.children].forEach(e=>{const k=/^WeaponSet(\d)$/.exec(e.tagName);if(k)String(e.getAttribute("nodes")||"").split(",").forEach(id=>{if(id.trim())m[id.trim()]=+k[1]})});
+    return m}catch(e){return {}}
+}
 function treeModel(b){
   if(!window.TREE2||!b)return null;const sp=currentSpec(b);const ids=new Set((sp&&sp.ids||[]).map(Number));
   if(T2&&T2.b===b)return T2;
-  const N=TREE2.nodes,on=N.map(n=>ids.has(n[0]));
-  T2={b,on,main:N.map((n,i)=>i).filter(i=>!N[i][6]),asc:N.map((n,i)=>i).filter(i=>N[i][6]&&on[i]),
+  const N=TREE2.nodes,on=N.map(n=>ids.has(n[0])),wm=weaponSets(),ws=N.map(n=>wm[n[0]]||0);
+  if(T2&&T2.b!==b)TV2.power=null;
+  T2={b,on,ws,sets:[1,2,3].filter(k=>ws.some((v,i)=>v===k&&on[i])),main:N.map((n,i)=>i).filter(i=>!N[i][6]),asc:N.map((n,i)=>i).filter(i=>N[i][6]&&on[i]),
     pts:N.filter((n,i)=>on[i]&&!n[6]).length,nk:N.filter((n,i)=>on[i]&&!n[6]&&n[3]==="n").length,ks:N.filter((n,i)=>on[i]&&n[3]==="k")};
   return T2;
 }
@@ -133,13 +144,38 @@ function drawTree(){
   const c=cv.getContext("2d"),k=TV2.scale,X=n=>n[1]*k+TV2.ox,Y=n=>n[2]*k+TV2.oy;
   c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
   c.lineWidth=Math.max(0.6,2.2*k*10);
-  for(const lit of [false,true]){c.strokeStyle=lit?"#d7b46a":"rgba(140,130,115,.28)";c.beginPath();
-    for(const [a,b2] of TREE2.edges){const A=N[a],B=N[b2];if(A[6])continue;if((T2.on[a]&&T2.on[b2])!==lit)continue;c.moveTo(X(A),Y(A));c.lineTo(X(B),Y(B))}c.stroke()}
+  const sh=i=>T2.on[i]&&(!TV2.ws||!T2.ws[i]||T2.ws[i]===TV2.ws);   // allocated and in the weapon set being looked at
+  const col=i=>T2.ws[i]?WS_COL[T2.ws[i]]:"#d7b46a";
+  c.strokeStyle="rgba(140,130,115,.28)";c.beginPath();
+  for(const [a,b2] of TREE2.edges){const A=N[a],B=N[b2];if(A[6])continue;if(sh(a)&&sh(b2))continue;c.moveTo(X(A),Y(A));c.lineTo(X(B),Y(B))}c.stroke();
+  for(const k of [0,1,2,3]){c.strokeStyle=k?WS_COL[k]:"#d7b46a";c.beginPath();
+    for(const [a,b2] of TREE2.edges){const A=N[a],B=N[b2];if(A[6]||!sh(a)||!sh(b2))continue;if(Math.max(T2.ws[a],T2.ws[b2])!==k)continue;c.moveTo(X(A),Y(A));c.lineTo(X(B),Y(B))}c.stroke()}
   const R={s:28,n:48,k:72,j:44,c:60,m:40};
-  for(const i of T2.main){const n=N[i],r=Math.max(1.2,R[n[3]]*k),on=T2.on[i];
+  for(const i of T2.main){const n=N[i],r=Math.max(1.2,R[n[3]]*k),on=sh(i);
     c.beginPath();c.arc(X(n),Y(n),r,0,Math.PI*2);
-    c.fillStyle=on?(n[3]==="k"?"#ffd98a":n[3]==="n"?"#e8c06a":"#c9a45c"):(n[3]==="k"?"#4a4336":n[3]==="n"?"#3b352c":"#2a2722");c.fill();
+    c.fillStyle=on?(T2.ws[i]?col(i):n[3]==="k"?"#ffd98a":n[3]==="n"?"#e8c06a":"#c9a45c"):(n[3]==="k"?"#4a4336":n[3]==="n"?"#3b352c":"#2a2722");c.fill();
     if(n[3]==="j"){c.strokeStyle=on?"#9fd3ff":"#53687a";c.lineWidth=Math.max(1,6*k);c.stroke()}}
+  drawPower(c,X,Y,k);
+}
+/* passive power: what each reachable notable or keystone would add, from your own Path of Building for PoE 2 (desktop) */
+function powerGain(p){const P=TV2.power,m=TV2.powerM,now=P&&P.now&&P.now[m];return now&&p?(p[m]-now)/now*100:null}
+function powerTop(n){const P=TV2.power;if(!P)return [];return Object.values(P.nodes).map(p=>({p,g:powerGain(p)})).filter(x=>x.g>0.05).sort((a,b)=>b.g/b.p.dist-a.g/a.p.dist).slice(0,n)}
+function drawPower(c,X,Y,k){
+  if(!TV2.power||!window.TREE2)return;const top=powerTop(300),max=Math.max(0.1,...top.map(x=>x.g)),N=TREE2.nodes;
+  if(!TV2.idx){TV2.idx={};N.forEach((n,i)=>TV2.idx[n[0]]=i)}
+  top.forEach(({p,g},j)=>{const i=TV2.idx[p.id];if(i==null)return;const n=N[i],x=X(n),y=Y(n),t=Math.sqrt(g/max),r=Math.max(8,(n[3]==="k"?110:80)*k);
+    const gr=c.createRadialGradient(x,y,r*.25,x,y,r);gr.addColorStop(0,`rgba(255,${Math.round(205-150*t)},60,${.3+.5*t})`);gr.addColorStop(1,"rgba(255,140,60,0)");
+    c.fillStyle=gr;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+    if(j<10){c.fillStyle="#ffd38a";c.font="600 11px "+getComputedStyle(document.body).fontFamily;c.textAlign="center";c.fillText(`+${g.toFixed(g<10?1:0)}%`,x,y+r*.6+10)}});
+}
+async function loadPower(){
+  if(TV2.powerBusy||!DESK||!DESK.pobPower)return;TV2.powerBusy=true;TV2.powerErr=null;renderDetails();
+  try{const r=await DESK.pobPower("poe2");
+    if(r&&r.ok){const m={};(r.nodes||[]).forEach(n=>m[n.id]=n);TV2.power={now:r.now,nodes:m,tried:r.tried};
+      if(!TV2.idx&&window.TREE2){TV2.idx={};TREE2.nodes.forEach((n,i)=>TV2.idx[n[0]]=i)}}
+    else TV2.powerErr=r&&(r.off?"Path of Building is turned off in Settings.":r.unavailable||r.missing?"Set up Path of Building for PoE 2 in Build tools first.":r.error)||"Couldn't work it out."}
+  catch(e){TV2.powerErr=e.message}
+  TV2.powerBusy=false;renderDetails();
 }
 function treeHit(mx,my){if(!T2)return -1;const N=TREE2.nodes,k=TV2.scale;let best=-1,bd=1e9;
   for(const i of T2.main){const n=N[i],dx=n[1]*k+TV2.ox-mx,dy=n[2]*k+TV2.oy-my,d=dx*dx+dy*dy;if(d<bd){bd=d;best=i}}
@@ -147,12 +183,23 @@ function treeHit(mx,my){if(!T2)return -1;const N=TREE2.nodes,k=TV2.scale;let bes
 function treeHtml(b){
   const m=treeModel(b);if(!m)return `<p class="small muted" style="margin:0">Loading the PoE 2 passive tree…</p>`;
   const N=TREE2.nodes;
-  return `<div class="row small"><span class="pill gold">${m.pts} passives</span><span class="pill">${m.nk} notables</span>${m.ks.map(n=>`<span class="pill">${esc(n[4])}</span>`).join("")}<span class="muted">Drag to move, scroll to zoom, point at a passive for what it does.</span></div>
+  const cnt=k=>m.on.filter((o,i)=>o&&m.ws[i]===k&&!N[i][6]).length;
+  const wsSeg=m.sets.length?`<div class="seg" role="group" aria-label="Weapon set">${[[0,"All"],...m.sets.map(k=>[k,`Set ${k} · ${cnt(k)}`])].map(([k,l])=>`<button aria-pressed="${TV2.ws===k}" data-ws2="${k}"${k?` style="box-shadow:inset 0 -2px 0 ${WS_COL[k]}"`:""}>${l}</button>`).join("")}</div>`:"";
+  const canPow=!!(DESK&&DESK.pobPower)&&!planner(),P=TV2.power;
+  const pow=canPow?`<span class="row" style="gap:6px">${P?`<div class="seg" role="group" aria-label="Power shows">${[["dps","Damage"],["life","Life"],["ehp","Effective HP"]].map(([k,l])=>`<button aria-pressed="${TV2.powerM===k}" data-pm2="${k}">${l}</button>`).join("")}</div><button class="btn ghost small" id="p2PowOff">Hide power</button>`
+    :`<button class="btn small" id="p2Pow"${TV2.powerBusy?" disabled":""} title="Path of Building for PoE 2 works out what each reachable notable and keystone would add">${TV2.powerBusy?"Working it out…":"Show passive power"}</button>`}${TV2.powerErr?`<span class="small err">${esc(TV2.powerErr)}</span>`:""}</span>`:"";
+  const best=P?powerTop(5):[];
+  return `<div class="row small"><span class="pill gold">${m.pts} passives</span><span class="pill">${m.nk} notables</span>${m.ks.map(n=>`<span class="pill">${esc(n[4])}</span>`).join("")}${wsSeg}${pow}<span class="muted">Drag to move, scroll to zoom, point at a passive for what it does.</span></div>
+    ${m.sets.length?`<p class="small muted" style="margin:0">Coloured passives only count with their weapon set: <span style="color:${WS_COL[1]}">set 1</span>, <span style="color:${WS_COL[2]}">set 2</span>${m.sets.includes(3)?`, <span style="color:${WS_COL[3]}">set 3</span>`:""}. Gold ones count for every set.</p>`:""}
+    ${best.length?`<p class="small" style="margin:0"><b>Best next passives</b> (${TV2.powerM==="dps"?"damage":TV2.powerM==="life"?"life":"effective HP"} per point): ${best.map(({p,g})=>{const i=TV2.idx&&TV2.idx[p.id],n=i!=null&&TREE2.nodes[i];return n?`<span class="g2gem" data-p2tip="p:${i}" tabindex="0"><span>${esc(n[4])} <b style="color:var(--good)">+${g.toFixed(1)}%</b> <span class="muted">${p.dist} pt</span></span></span>`:""}).join("")}</p>`:P?`<p class="small muted" style="margin:0">None of the ${P.tried} notables within reach would raise that.</p>`:""}
     <canvas id="p2TreeCv" class="p2tree" aria-label="Your PoE 2 passive tree"></canvas>
     ${m.asc.length?`<div class="row small"><b>Ascendancy:</b>${m.asc.filter(i=>N[i][3]==="n").map(i=>`<span class="g2gem" data-p2tip="p:${i}" tabindex="0"><span>${esc(N[i][4])}</span></span>`).join("")||'<span class="muted">small passives only</span>'}</div>`:""}`;
 }
 let T2RO=null;
 function bindTree(){
+  document.querySelectorAll("[data-ws2]").forEach(b=>b.onclick=()=>{TV2.ws=+b.dataset.ws2;renderDetails()});
+  document.querySelectorAll("[data-pm2]").forEach(b=>b.onclick=()=>{TV2.powerM=b.dataset.pm2;renderDetails()});
+  {const a=$("p2Pow");if(a)a.onclick=loadPower;const o=$("p2PowOff");if(o)o.onclick=()=>{TV2.power=null;renderDetails()}}
   const cv=$("p2TreeCv");if(!cv)return;drawTree();let drag=null;
   // drawn again whenever it gets its size (the page may be hidden when it's built)
   if(T2RO)T2RO.disconnect();if(window.ResizeObserver){T2RO=new ResizeObserver(()=>drawTree());T2RO.observe(cv)}
@@ -163,7 +210,8 @@ function bindTree(){
   cv.onpointermove=e=>{if(drag){TV2.ox=drag.ox+e.clientX-drag.x;TV2.oy=drag.oy+e.clientY-drag.y;drawTree();return}
     const r=cv.getBoundingClientRect(),i=treeHit(e.clientX-r.left,e.clientY-r.top);
     if(i<0){if(typeof hideTip==="function")hideTip();return}
-    tipEl.innerHTML=passiveTipHtml(TREE2.nodes[i],T2.on[i]?"Allocated":"",T2.on[i]?"var(--good)":"");tipEl.hidden=false;placeTip(e.clientX,e.clientY)};
+    const pw=TV2.power&&TV2.power.nodes[TREE2.nodes[i][0]],g=pw&&powerGain(pw);
+    tipEl.innerHTML=passiveTipHtml(TREE2.nodes[i],T2.on[i]?(T2.ws[i]?`Allocated · weapon set ${T2.ws[i]}`:"Allocated"):g!=null?`${g>=0?"+":""}${g.toFixed(1)}% ${TV2.powerM==="dps"?"damage":TV2.powerM==="life"?"life":"effective HP"} for ${pw.dist} point${pw.dist===1?"":"s"}`:"",T2.on[i]?(T2.ws[i]?WS_COL[T2.ws[i]]:"var(--good)"):g>0?"var(--good)":"");tipEl.hidden=false;placeTip(e.clientX,e.clientY)};
   cv.onpointerleave=()=>{if(typeof hideTip==="function")hideTip()};
 }
 // the tooltip for anything on these cards (the shared tooltip calls this for [data-p2tip])
@@ -652,5 +700,5 @@ function renderGuide(){
   const d=$("g2Dir");if(d)d.onclick=async()=>{const r=await DESK.openFilters2();if(!r||!r.ok)toast("That folder doesn't exist yet: start PoE 2 once and it's created.")};
 }
 P2.renderGuide=renderGuide;
-P2._test={planToPob,pb,treeModel,traits2,waystoneAvoid,W2RULES,CAMP2,ZONE2ACT,campHere,campOverlay,goalBases,summary,apiItemText,weightsFor,importBuild,search,buildFile};
+P2._test={TV2,weaponSets,powerTop,planToPob,pb,treeModel,traits2,waystoneAvoid,W2RULES,CAMP2,ZONE2ACT,campHere,campOverlay,goalBases,summary,apiItemText,weightsFor,importBuild,search,buildFile};
 })();

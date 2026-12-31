@@ -2,6 +2,17 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.72.0] - 2026-12-31
+
+### Added
+- **Weapon sets on the PoE 2 tree.** Passives that only count with one weapon set are coloured by set (set 1 orange, set 2 blue, set 3 green), and a switch above the tree shows *All* or one set at a time with how many passives it has. They come from Path of Building for PoE 2's export.
+- **Passive power on the PoE 2 tree** (Windows app). *Show passive power* has your own Path of Building for PoE 2 work out what each notable and keystone within reach would add. They glow on the tree, the best five per point are listed, and you can switch between damage, life and effective HP. Pointing at a passive shows its gain.
+
+### Changed
+- **PoE 2 price checks compare against every slot an item fits.** Weapons and off-hands are checked against both weapon sets, and charms against all three charm slots. The best one leads, and an empty weapon swap is skipped.
+- **Electron 45.8.2** (Chromium 156.0.8078.159 with upstream security fixes).
+- PoE 2 game data refreshed (Dec 28).
+
 ## [1.71.3] - 2026-12-24
 
 ### Changed

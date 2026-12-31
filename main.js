@@ -681,11 +681,11 @@ function pobStatus(g) {
   const one = (x) => ({ available: pobAvailable(x), dir: pobDir(x), picked: cfg[pathKey(x)] || "", running: !!(PB[x].runner && PB[x].runner.proc), skill: PB[x].runner ? PB[x].runner.skill : "", hasBuild: !!PB[x].xml });
   return { game: g, enabled: cfg.pobEnabled !== false, ...one(g), poe1: one("poe1"), poe2: one("poe2"), hasBuild: !!st.xml };
 }
-const POB_SLOTS = ["Helmet", "Body Armour", "Gloves", "Boots", "Belt", "Amulet", "Ring 1", "Ring 2", "Weapon 1", "Weapon 2", "Charm 1"];
+const POB_SLOTS = ["Helmet", "Body Armour", "Gloves", "Boots", "Belt", "Amulet", "Ring 1", "Ring 2", "Weapon 1", "Weapon 2", "Weapon 1 Swap", "Weapon 2 Swap", "Charm 1", "Charm 2", "Charm 3"];
 async function pobCompare(text, want, game) {
   const g = pbGame(game || cfg.game), st = PB[g];
   if (cfg.pobEnabled === false) return { ok: false, off: true };
-  const slots = Array.isArray(want) && want.length ? want.filter((x) => POB_SLOTS.includes(x)).slice(0, 2) : pobLib.slotsFor(text, g);
+  const slots = Array.isArray(want) && want.length ? want.filter((x) => POB_SLOTS.includes(x)).slice(0, 3) : pobLib.slotsFor(text, g);
   if (!slots.length) return { ok: false, skip: true };
   if (!pobAvailable(g)) return { ok: false, unavailable: true };
   const r0 = pobGetRunner(g); if (!r0) return { ok: false, missing: true, game: g };
@@ -733,16 +733,17 @@ async function pobGems() {
 }
 ipcMain.handle("pob:gems", () => pobGems());
 // node power on the tree (PoE 1): Path of Building tries each reachable notable and keystone
-ipcMain.handle("pob:power", () => pobPower());
-async function pobPower() {
-  const st = PB.poe1;
+ipcMain.handle("pob:power", (e, game) => pobPower(game));
+// node power for either game (PoE 2 since 1.72): the same report, worked out by that game's Path of Building
+async function pobPower(game) {
+  const g = game === "poe2" ? "poe2" : "poe1", st = PB[g];
   if (cfg.pobEnabled === false) return { ok: false, off: true };
-  if (!pobAvailable("poe1")) return { ok: false, unavailable: true };
-  const r0 = pobGetRunner("poe1"); if (!r0) return { ok: false, missing: true };
-  if (!st.xml) return { ok: false, error: "Import your build first (Build page)." };
-  pobTouch("poe1");
+  if (!pobAvailable(g)) return { ok: false, unavailable: true };
+  const r0 = pobGetRunner(g); if (!r0) return { ok: false, missing: true, game: g };
+  if (!st.xml) return { ok: false, error: g === "poe2" ? "Import your PoE 2 build first (Build page, in PoE 2 mode)." : "Import your build first (Build page)." };
+  pobTouch(g);
   try {
-    const lb = await r0.ensureBuild(st.xml); if (!lb.ok) return { ok: false, error: "Path of Building couldn't load your build: " + (lb.error || "") };
+    const lb = await r0.ensureBuild(st.xml); if (!lb.ok) return { ok: false, error: `${pbName(g)} couldn't load your build: ` + (lb.error || "") };
     return await r0.request({ op: "power", maxDist: 12, limit: 300 }, 240000);
   } catch (e) { return { ok: false, error: e.message }; }
 }
@@ -1798,6 +1799,13 @@ async function runSmoke() {
       const ok = !keys.overlay && !keys.widgets && keys.price && keys.cheat && keys.stash && !after && Array.isArray(ui) && ui.every(Boolean);
       return { ok, info: JSON.stringify({ keys, overlayOpened: after, ui }) };
     });
+    await run("1.72: PoE 2 weapon set passives read from the export and shown with a switch", async () => {
+      const x = '<PathOfBuilding2><Build level="80" className="Witch" ascendClassName="Infernalist"/><Tree activeSpec="1"><Spec nodes="4,11578,48833,5564,44345"><WeaponSet1 nodes="5564"/><WeaponSet2 nodes="44345"/></Spec></Tree></PathOfBuilding2>';
+      const r = await js(mainWin.webContents, `(async()=>{const P=await loadScriptOnce("poe2.js","Poe2");await loadScriptOnce("tree2data.js","TREE2");const old=store.get("xml.poe2");store.set("xml.poe2",${JSON.stringify(x)});
+        const m=P._test.weaponSets();P.render();await new Promise(r=>setTimeout(r,300));const segs=[...document.querySelectorAll("[data-ws2]")].map(b=>b.textContent);store.set("xml.poe2",old||null);P.render();return {m,segs}})()`);
+      const ok = !!(r && r.m && r.m["5564"] === 1 && r.m["44345"] === 2 && !r.m["4"] && r.segs.length === 3);
+      return { ok, info: JSON.stringify(r).slice(0, 300) };
+    });
     // reading the game log: a stand-in Client.txt in the throwaway profile
     await run("game log: a new zone reaches the app", async () => {
       const f = path.join(app.getPath("userData"), "Client.txt");
@@ -2117,6 +2125,10 @@ async function runSmoke() {
       // a trade-site item (PoE 2 JSON with [Tag|Text] markup) converted by the upgrade finder
       const tradeText = await js(mainWin.webContents, `Poe2._test.apiItemText({frameType:2,rarity:"Rare",name:"Smoke Loop",typeLine:"Gold Ring",ilvl:80,explicitMods:[{description:"+80 to maximum [Life|Life]"},{description:"+30% to [Resistances|Fire Resistance]"}]},"Ring 1")`);
       const r3 = await pobCompare(tradeText, ["Ring 1"], "poe2");
+      // passive power (1.72): Path of Building for PoE 2 rates the notables within reach of the class start
+      const tp = Date.now(), pw = await pobPower("poe2"), tpw = Date.now() - tp;
+      const powOk = !!(pw && pw.ok && pw.tried > 0 && Array.isArray(pw.nodes) && pw.nodes.length > 0);
+      if (!powOk) { pobStop("poe2"); return { ok: false, info: "passive power: " + JSON.stringify(pw).slice(0, 300) }; }
       // the upgrade finder's real search on PoE 2's trade site, and Path of Building reading what came back
       setGame("poe2", "smoke"); await wait(3000);
       const up = await js(mainWin.webContents, `Poe2._test.search("Ring 1",20,null).then(r=>({ok:true,total:r.sr.data.total,ids:r.ids,n:r.list.length,text:r.list[0]?Poe2._test.apiItemText(r.list[0].item,"Ring 1"):""})).catch(e=>({ok:false,error:String(e.message||e)}))`);
@@ -2128,7 +2140,7 @@ async function runSmoke() {
       const b = r.ok && r.summary && r.summary.best, b3 = r3.ok && r3.summary && r3.summary.best;
       const same = b && b3 && Math.abs((b3.d.life || 0) - ((r.summary.all.find((x) => x.slot === "Ring 1") || {}).d || {}).life) < 0.5;
       return { ok: !!b && b.d.life > 0 && b.d.fire > 0 && !!(stats && stats.ok) && !!same,
-        info: (empty ? "NOTE: no rings listed yet in this league, so the trade-item compare was skipped · " : "") + (b ? `${b.slot}: life +${Math.round(b.d.life)}, fire +${Math.round(b.d.fire)}%, EHP ${b.ehpPct.toFixed(1)}% · blank build ${tb} ms, compare ${tc} ms · stats ${stats && stats.ok ? `${stats.class || "?"} level ${stats.level} life ${Math.round(stats.now.life)}` : JSON.stringify(stats).slice(0, 120)} · trade item ${same ? "reads the same" : "DIFFERS: " + JSON.stringify(r3).slice(0, 200)} · upgrade search: ${up.total} rings, top one ${r4 && r4.summary && r4.summary.best ? `life ${Math.round(r4.summary.best.d.life)}, EHP ${r4.summary.best.ehpPct.toFixed(1)}%` : "no change"}` : JSON.stringify(r).slice(0, 300)) };
+        info: `power: ${pw.nodes.length} of ${pw.tried} notables rated in ${tpw} ms · ` + (empty ? "NOTE: no rings listed yet in this league, so the trade-item compare was skipped · " : "") + (b ? `${b.slot}: life +${Math.round(b.d.life)}, fire +${Math.round(b.d.fire)}%, EHP ${b.ehpPct.toFixed(1)}% · blank build ${tb} ms, compare ${tc} ms · stats ${stats && stats.ok ? `${stats.class || "?"} level ${stats.level} life ${Math.round(stats.now.life)}` : JSON.stringify(stats).slice(0, 120)} · trade item ${same ? "reads the same" : "DIFFERS: " + JSON.stringify(r3).slice(0, 200)} · upgrade search: ${up.total} rings, top one ${r4 && r4.summary && r4.summary.best ? `life ${Math.round(r4.summary.best.d.life)}, EHP ${r4.summary.best.ehpPct.toFixed(1)}%` : "no change"}` : JSON.stringify(r).slice(0, 300)) };
     });
     await run("safe-mode state answers", () => ({ info: JSON.stringify({ safe: SAFE }) }));
   } catch (e) { step("test run", false, (e && e.stack) || e); }
