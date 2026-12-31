@@ -5,7 +5,7 @@ What changed in each release, newest first. Installed copies update themselves; 
 ## [1.73.0] - 2026-12-31
 
 ### Added
-- **Panels: several pages side by side.** Click **Panels** in the top bar (or press Ctrl+Shift+P) to turn the page area into panels, up to three columns of up to three panels each.
+- **Panels: several pages side by side.** Click **Panels** in the top bar (or press Ctrl+Shift+L) to turn the page area into panels, up to three columns of up to three panels each.
   - Each panel holds pages as tabs. Drag a page's tab, or a page from the sidebar, onto a panel: the middle adds it there, an edge splits the panel.
   - Drag the dividers to resize (double-click one to even it out). The split buttons on each panel add an empty panel with a page picker.
   - Ready-made layouts: *Build and tree*, *Levelling* (campaign, build, session), *Mapping*, *Trading* and, in PoE 2 mode, *PoE 2* (guide, build, session).

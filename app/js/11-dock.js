@@ -191,7 +191,7 @@ function dockSet(on,preset){
 }
 function dockButton(){
   const b=$("dockBtn");if(!b)return;const on=dockOn();
-  b.setAttribute("aria-pressed",String(on));b.title=on?"Panels on: drag pages between panels. Click for layouts or to turn Panels off.":"Panels: show several pages side by side";
+  b.setAttribute("aria-pressed",String(on));b.title=on?"Panels on: drag pages between panels. Click for layouts or to turn Panels off (Ctrl+Shift+L).":"Panels: show several pages side by side (Ctrl+Shift+L)";
 }
 function dockMenu(){
   let m=$("dockMenu");if(m){m.remove();return}
@@ -227,7 +227,7 @@ function dockInit(){
   window.addEventListener("resize",()=>{if(!dockWanted())return;const n=innerWidth<DOCK_MIN_W;if(n===narrow)return;narrow=n;
     if(n){document.body.classList.remove("docked");document.querySelectorAll("section.tab").forEach(dockPark);const h=$("dock");if(h)h.remove();showTab(CUR_TAB)}
     else{DOCK=dockClean(store.get("dock",null));document.body.classList.add("docked");dockRender();dockShowActive()}});
-  document.addEventListener("keydown",e=>{if(e.ctrlKey&&e.shiftKey&&!e.altKey&&(e.key==="P"||e.key==="p")&&!/input|textarea|select/i.test((e.target&&e.target.tagName)||"")){e.preventDefault();dockSet(!dockOn())}});
+  document.addEventListener("keydown",e=>{if(e.ctrlKey&&e.shiftKey&&!e.altKey&&(e.key==="L"||e.key==="l")&&!/input|textarea|select/i.test((e.target&&e.target.tagName)||"")){e.preventDefault();dockSet(!dockOn())}});
   dockButton();
   // back to the panels at start (the window's width may only be known once it has laid out)
   const boot=()=>{if(dockWanted()&&!dockOn()&&innerWidth>=DOCK_MIN_W){narrow=false;dockSet(true)}};
