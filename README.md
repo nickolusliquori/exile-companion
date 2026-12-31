@@ -210,6 +210,7 @@ Recent releases (every one is in the [changelog](CHANGELOG.md)):
 
 | Version | Highlights |
 |---|---|
+| 1.73 | **Panels:** several pages side by side, dragged and resized like an editor, with ready-made layouts; pop a page out to a second monitor |
 | 1.72 | **PoE 2 weapon sets and passive power** on the Build page tree; price checks compare against both weapon sets and every charm slot |
 | 1.71 | **Open the game's Build Planner files** on the PoE 2 Build page; 1.0.0c data and reset notes |
 | 1.70 | **A new look:** a sidebar with every page, the deep-slate *Exile* theme, and the in-game overlay put away (the price check stays) |

@@ -170,6 +170,23 @@ function createMain() {
   mainWin.on("closed", () => { mainWin = null; app.quit(); });
 }
 
+/* ---------------- Panels: a page popped out into its own window (1.73) ----------------
+   The same app page with ?solo=<page>: just that page, no sidebar. Saved data is shared with the main window, so
+   changes show up in both; live game events still go to the main window only (it saves what they change). */
+const popWins = new Map();
+ipcMain.handle("win:popout", (e, tab) => {
+  const t = String(tab || "");
+  if (!/^[a-z0-9]{2,20}$/.test(t) || !mainWin || e.sender !== mainWin.webContents) return false;
+  const old = popWins.get(t);
+  if (old && !old.isDestroyed()) { old.show(); old.focus(); return true; }
+  const b = mainWin.getBounds();
+  const w = new BrowserWindow({ width: Math.min(960, b.width), height: Math.min(900, b.height), x: b.x + 48, y: b.y + 48, minWidth: 380, minHeight: 300, backgroundColor: "#0a0c11", title: APP_NAME, icon: APP_ICON, autoHideMenuBar: true, webPreferences: prefs() });
+  w.loadFile(path.join(__dirname, "app", "index.html"), { query: { solo: t }, hash: t });
+  externalLinks(w); popWins.set(t, w);
+  w.on("closed", () => popWins.delete(t));
+  return true;
+});
+
 function defaultOverlayBounds() {
   const wa = screen.getPrimaryDisplay().workArea;
   const k = Math.min(2, Math.max(0.75, (+cfg.overlayScale || 100) / 100)), width = Math.round(340 * k), height = Math.min(wa.height - 160, Math.round(460 * k));
@@ -1805,6 +1822,27 @@ async function runSmoke() {
         const m=P._test.weaponSets();P.render();await new Promise(r=>setTimeout(r,300));const segs=[...document.querySelectorAll("[data-ws2]")].map(b=>b.textContent);store.set("xml.poe2",old||null);P.render();return {m,segs}})()`);
       const ok = !!(r && r.m && r.m["5564"] === 1 && r.m["44345"] === 2 && !r.m["4"] && r.segs.length === 3);
       return { ok, info: JSON.stringify(r).slice(0, 300) };
+    });
+    await run("1.73: Panels: two pages side by side, one popped out into its own window that shares saved data", async () => {
+      const w = mainWin.webContents;
+      const a = await js(w, `(()=>{dockSet(true,{cols:[{w:.5,rows:[{h:1,tabs:["build"],act:"build"}]},{w:.5,rows:[{h:1,tabs:["session"],act:"session"}]}]});
+        return {on:dockOn(),secs:[...document.querySelectorAll("#dock section.tab.on")].map(s=>s.id),shown:tabShown("build")&&tabShown("session"),w:innerWidth}})()`);
+      if (!a || !a.on || a.secs.length !== 2) { await js(w, "dockSet(false)"); return { ok: false, info: "panels: " + JSON.stringify(a) }; }
+      // drop a page onto the right edge of the first panel: a new column
+      const b = await js(w, `(()=>{dockPlace("progress",0,0,"right");dockRender();return DOCK.cols.map(c=>c.rows.map(r=>r.tabs.join("+")).join("/")).join("|")})()`);
+      const popped = await js(w, `DESK.popOut("session")`); await wait(4000);
+      const pw = popWins.get("session");
+      let solo = null, sync = null;
+      if (pw && !pw.isDestroyed()) {
+        solo = await js(pw.webContents, `({solo:window.EC_SOLO,body:document.body.classList.contains("solo"),on:[...document.querySelectorAll("section.tab.on")].map(s=>s.id),side:getComputedStyle(document.getElementById("side")).display})`);
+        await js(w, `S.smokeSync=${Date.now() % 100000};save()`); await wait(1200);
+        sync = await js(pw.webContents, `S.smokeSync`) === await js(w, `S.smokeSync`);
+        pw.close();
+      }
+      await js(w, "delete S.smokeSync;save();dockSet(false)"); await wait(400);
+      const off = await js(w, `({on:dockOn(),dock:!!document.getElementById("dock"),inMain:document.querySelectorAll("main>section.tab").length})`);
+      const ok = popped === true && b === "build|progress|session" && !!solo && solo.solo === "session" && solo.body && solo.on.join() === "tab-session" && solo.side === "none" && sync === true && !off.on && !off.dock;
+      return { ok, info: JSON.stringify({ a, b, popped, solo, sync, off }).slice(0, 500) };
     });
     // reading the game log: a stand-in Client.txt in the throwaway profile
     await run("game log: a new zone reaches the app", async () => {

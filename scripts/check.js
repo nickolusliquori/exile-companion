@@ -1324,6 +1324,18 @@ try {
   ok("1.72: PoE 2 weapon sets, passive power, weapons and charms compared against every slot; bulk exchange sign-in handled");
 } catch (e) { fail("1.72: " + e.message); }
 
+// 1.73: Panels (a dockable layout) and pop-out windows
+try {
+  const d = fs.readFileSync(path.join(root, "app/js/11-dock.js"), "utf8"), html = fs.readFileSync(path.join(root, "app/index.html"), "utf8"), w = fs.readFileSync(path.join(root, "app/js/08-wiring.js"), "utf8"), m = fs.readFileSync(path.join(root, "main.js"), "utf8");
+  assert(/<script src="js\/11-dock\.js"><\/script>/.test(html), "the panels script is loaded");
+  assert(/if\(typeof dockOn==="function"&&dockOn\(\)\)\{if\(dockOpen\(name\)\)return\}/.test(w) && /function renderPage\(name\)/.test(w), "pages open in panels and draw on their own");
+  assert(/host\.querySelectorAll\("section\.tab"\)\.forEach\(dockPark\);\s*host\.innerHTML="";/.test(d), "pages are moved out before the panels are rebuilt");
+  assert(/const DOCK_OFF=\["browser","media"\]/.test(d) && /DOCK_MAX_COLS=3,DOCK_MAX_ROWS=3/.test(d), "limits");
+  assert(/ipcMain\.handle\("win:popout"/.test(m) && /\/\^\[a-z0-9\]\{2,20\}\$\/\.test\(t\)/.test(m) && /e\.sender !== mainWin\.webContents/.test(m), "pop-outs: a page name only, from the main window only");
+  assert(/renderAll\(\)\{if\(window\.exileDesktop&&!window\.EC_SOLO\)/.test(w), "a pop-out doesn't publish to the overlay, Discord or the phone");
+  ok("1.73: Panels and pop-out windows");
+} catch (e) { fail("1.73 panels: " + e.message); }
+
 Promise.all(pending).then(() => {
   if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
   console.log("\nAll checks passed");

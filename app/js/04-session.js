@@ -39,7 +39,7 @@ function renderGoal(){
   const c=$("goalClear");if(c)c.onclick=()=>{const prev=S.goal;S.goal=null;save();renderGoal();renderHome();publishOverlay();toast("Goal cleared.",()=>{S.goal=prev;save();renderGoal();renderHome();publishOverlay()})};
   const nw=$("goalNew");if(nw)nw.onclick=()=>{S.goal=null;save();renderGoal();const i=$("goalN");if(i)i.focus()};
 }
-setInterval(()=>{if(S.goal&&!S.goal.hit){checkGoal();if(CUR_TAB==="session")renderGoal();if(CUR_TAB==="home")renderHome()}},60000);
+setInterval(()=>{if(S.goal&&!S.goal.hit){checkGoal();if(tabShown("session"))renderGoal();if(tabShown("home"))renderHome()}},60000);
 
 /* ---------- recent price checks (desktop; kept in memory by the main process) ---------- */
 let CLIP=[];

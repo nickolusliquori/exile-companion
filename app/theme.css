@@ -180,6 +180,52 @@ html[data-theme="exile"][data-contrast="high"]{--muted:#c3cadb;--line:#3e4659;--
   .ws-rail,.ws-insp{top:calc(var(--top-h,53px) + 10px);max-height:calc(100vh - var(--top-h,53px) - 20px)}
 }
 
+/* ---------- Panels: a dockable layout (1.73) ---------- */
+.dk-btn{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
+.dk-btn[aria-pressed="true"]{color:var(--text);border-color:var(--gold)!important;box-shadow:inset 0 -2px 0 var(--gold)}
+@media (max-width:899px){.dk-btn{display:none}}
+body.docked main{max-width:none!important;margin-left:var(--side-w)!important;padding:10px!important;height:calc(100vh - var(--top-h,53px));display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
+body.docked main>section.tab{display:none!important}
+body.docked .appfoot{display:none}
+#dock{flex:1;min-height:0;display:flex;gap:0}
+.dk-col{display:flex;flex-direction:column;min-width:220px;min-height:0}
+.dk-pane{position:relative;display:flex;flex-direction:column;min-height:120px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-s,3px);overflow:hidden}
+.dk-pane.focus{border-color:var(--line-hi);box-shadow:inset 0 2px 0 var(--gold)}
+.dk-head{display:flex;align-items:stretch;gap:6px;background:var(--bg);border-bottom:1px solid var(--line);min-height:32px}
+.dk-tabs{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+.dk-tab{display:inline-flex;align-items:center;gap:6px;padding:0 6px 0 12px;font-size:.82rem;font-weight:550;color:var(--muted);cursor:pointer;white-space:nowrap;border-right:1px solid var(--line);user-select:none}
+.dk-tab:hover{color:var(--text);background:var(--hover,rgba(255,255,255,.03))}
+.dk-tab.on{color:var(--text);background:var(--panel);box-shadow:inset 0 -2px 0 var(--gold)}
+.dk-x{background:none;border:0;color:inherit;opacity:.5;cursor:pointer;font-size:.95rem;line-height:1;padding:2px 4px;border-radius:2px}
+.dk-x:hover{opacity:1;background:var(--panel2)}
+.dk-acts{display:flex;align-items:center;gap:2px;padding:0 4px}
+.dk-b{background:none;border:0;color:var(--muted);cursor:pointer;font-size:.9rem;width:26px;height:24px;border-radius:2px}
+.dk-b:hover{color:var(--text);background:var(--panel2)}
+.dk-body{flex:1;min-height:0;overflow:auto;padding:12px;container-type:inline-size;scrollbar-width:thin}
+.dk-body>section.tab.on{display:grid}
+.dk-body .ws-rail,.dk-body .ws-insp{top:0;max-height:none;position:static}
+@container (max-width:1100px){.ws{grid-template-columns:220px minmax(0,1fr)!important}.ws-insp{grid-column:2!important}}
+@container (max-width:700px){.ws,.ws.two,.emu,.cl-cols{grid-template-columns:1fr!important}.ws-insp,.ws-rail{grid-column:auto!important}}
+.dk-empty{display:grid;place-content:center;gap:10px;min-height:100%;text-align:center;padding:20px}
+.dk-empty .row{justify-content:center;flex-wrap:wrap}
+.dk-split{flex:none;background:transparent;position:relative;z-index:2}
+.dk-split.dk-v{width:8px;cursor:col-resize}.dk-split.dk-h{height:8px;cursor:row-resize}
+.dk-split::after{content:"";position:absolute;border-radius:2px;background:var(--line);transition:background .1s}
+.dk-split.dk-v::after{left:3px;top:0;bottom:0;width:2px}.dk-split.dk-h::after{top:3px;left:0;right:0;height:2px}
+.dk-split:hover::after,.dk-split.drag::after{background:var(--gold)}
+.dk-zone{position:absolute;pointer-events:none;background:color-mix(in srgb,var(--gold) 18%,transparent);border:2px solid var(--gold);border-radius:3px;z-index:5;transition:all .08s}
+.dk-zone[data-z="center"]{inset:34px 6px 6px 6px}.dk-zone[data-z="left"]{left:0;top:32px;bottom:0;width:45%}.dk-zone[data-z="right"]{right:0;top:32px;bottom:0;width:45%}
+.dk-zone[data-z="top"]{left:0;right:0;top:32px;height:45%}.dk-zone[data-z="bottom"]{left:0;right:0;bottom:0;height:45%}
+body.dk-dragging .dk-body{pointer-events:none}
+#tabs button.indock{box-shadow:inset 2px 0 0 color-mix(in srgb,var(--gold) 45%,transparent)!important;color:var(--text)!important}
+.dk-menu{position:fixed;z-index:50;min-width:260px;max-width:320px;background:var(--panel);border:1px solid var(--line-hi);border-radius:4px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:6px;display:flex;flex-direction:column}
+.dk-menu button{background:none;border:0;color:var(--text);text-align:left;padding:7px 8px;border-radius:2px;cursor:pointer;font:inherit;font-size:.88rem}
+.dk-menu button:hover,.dk-menu button:focus-visible{background:var(--panel2)}
+/* a page popped out into its own window */
+body.solo #side,body.solo .appfoot,body.solo #groups{display:none!important}
+body.solo main{margin-left:0!important;max-width:none!important}
+body.solo header .bar>*:not(.brand){display:none}
+
 /* ---------- PoE style: a little extra polish on top of the original ---------- */
 html[data-theme="poe"] h2 .ico-h{color:var(--gold)}
 

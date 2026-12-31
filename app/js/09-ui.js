@@ -578,7 +578,7 @@ function applyStarter(){
       more.textContent="＋ All pages";more.onclick=()=>setMode("full");const k=$("openSearch");k.parentNode.insertBefore(more,k)}
   }else if(more)more.remove();
 }
-function setMode(m){UI.mode=m;save();applyStarter();syncNav();if(CUR_TAB==="settings")renderSettings();
+function setMode(m){UI.mode=m;save();applyStarter();syncNav();if(tabShown("settings"))renderSettings();
   toast(m==="full"?"All pages are showing. Switch back to starter mode in Settings → Look and feel.":"Starter mode: only the main pages show. Anything you open from Ctrl+K stays unlocked.")}
 // opening a hidden page (Ctrl+K, a link, a button) unlocks it instead of refusing
 function unlockTab(t){if(!starterHidden(t))return;S.unlocked={...(S.unlocked||{}),[t]:Date.now()};save();applyStarter();

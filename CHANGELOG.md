@@ -2,6 +2,18 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.73.0] - 2026-12-31
+
+### Added
+- **Panels: several pages side by side.** Click **Panels** in the top bar (or press Ctrl+Shift+P) to turn the page area into panels, up to three columns of up to three panels each.
+  - Each panel holds pages as tabs. Drag a page's tab, or a page from the sidebar, onto a panel: the middle adds it there, an edge splits the panel.
+  - Drag the dividers to resize (double-click one to even it out). The split buttons on each panel add an empty panel with a page picker.
+  - Ready-made layouts: *Build and tree*, *Levelling* (campaign, build, session), *Mapping*, *Trading* and, in PoE 2 mode, *PoE 2* (guide, build, session).
+  - The layout is remembered. Narrow windows go back to one page at a time, and wide ones return to the panels.
+- **Pop a page out into its own window** (Windows app), for a second monitor: the ⧉ button on a panel. The pop-out and the main window share saved data, so a change in one shows up in the other. Live game events still arrive in the main window.
+
+The in-app browser and media pages need the whole window, so opening one turns Panels off for the moment.
+
 ## [1.72.0] - 2026-12-31
 
 ### Added

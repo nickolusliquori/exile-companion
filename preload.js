@@ -183,6 +183,7 @@ contextBridge.exposeInMainWorld("exileDesktop", {
   pobCompare: (text, slots, game) => ipcRenderer.invoke("pob:compare", text, slots, game),
   pobStatus: (game) => ipcRenderer.invoke("pob:status", game),
   pobPower: (game) => ipcRenderer.invoke("pob:power", game),
+  popOut: (tab) => ipcRenderer.invoke("win:popout", tab),
   pobStats: (game) => ipcRenderer.invoke("pob:stats", game),
   pobGems: () => ipcRenderer.invoke("pob:gems"),
   pobPick: (game) => ipcRenderer.invoke("pob:pick", game),

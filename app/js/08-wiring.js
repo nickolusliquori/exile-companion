@@ -2,13 +2,15 @@
 // Classic scripts loaded in order by index.html; they share one global scope, so order matters.
 "use strict";
 /* ---------------- wiring ---------------- */
-function renderAll(){if(window.exileDesktop){publishOverlay();setTimeout(()=>{renderDesktop();renderAccount();publishGear();publishDiscord()},0)}renderHeader();renderBuild();renderProgress();renderShop();renderCampaign();renderMaps();renderAtlas();renderCraft();renderSession();bindItems();try{renderHome();renderSettings();renderNotices();renderNewLeague();renderDataHealth();showGameLabel();renderChars()}catch(e){console.error(e)}}
+function renderAll(){if(window.exileDesktop&&!window.EC_SOLO){publishOverlay();setTimeout(()=>{renderDesktop();renderAccount();publishGear();publishDiscord()},0)}renderHeader();renderBuild();renderProgress();renderShop();renderCampaign();renderMaps();renderAtlas();renderCraft();renderSession();bindItems();try{renderHome();renderSettings();renderNotices();renderNewLeague();renderDataHealth();showGameLabel();renderChars()}catch(e){console.error(e)}}
 {const wrap=(f,pick)=>function(){return withBuild(pick(),()=>f.apply(this,arguments))};
  renderBuild=wrap(renderBuild,viewB);renderShop=wrap(renderShop,()=>G);renderCraft=wrap(renderCraft,()=>G);renderCampaign=wrap(renderCampaign,()=>G);
  renderMaps=wrap(renderMaps,liveB);renderAtlas=wrap(renderAtlas,liveB);renderSession=wrap(renderSession,liveB);
  bindItems=wrap(bindItems,viewB);}
 function bindItems(){document.querySelectorAll("[data-item]").forEach(b=>b.onclick=()=>{selectedItem=b.dataset.item;selectedSlot=b.dataset.slot;renderBuild();renderCraft();bindItems();showTab("craft")})}
 let CUR_TAB="home";
+// on screen now: the page being looked at, or any page showing in a panel
+const tabShown=t=>CUR_TAB===t||(typeof dockShows==="function"&&dockShows(t));
 const TAB_LIST=()=>[...document.querySelectorAll("#tabs [data-tab]")].map(b=>b.dataset.tab);
 const tabBtn=t=>document.querySelector(`#tabs [data-tab="${t}"]`);
 const tabVisible=t=>{const b=tabBtn(t);return !!b&&!b.hidden};
@@ -25,12 +27,20 @@ function syncNav(){
 function showTab(name){
   if(!tabVisible(name)) name="home";
   if(typeof starterHidden==="function"&&starterHidden(name))unlockTab(name);
+  // Panels (1.73): with panels on, a page opens in a panel instead of replacing the whole window
+  if(typeof dockOn==="function"&&dockOn()){if(dockOpen(name))return}
   CUR_TAB=name;if(typeof hideTip==="function")hideTip();
   document.documentElement.dataset.group=groupOf(name);document.documentElement.dataset.tab=name;
   document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===name));
   document.querySelectorAll("section.tab").forEach(s=>s.classList.toggle("on",s.id==="tab-"+name));
   try{store.set("tab",name);const L=store.get("navLast",{})||{};L[groupOf(name)]=name;store.set("navLast",L)}catch(e){}
   syncNav();
+  renderPage(name);
+  if(location.hash!=="#"+name) history.replaceState(null,"","#"+name);
+  window.scrollTo({top:0});
+}
+// what a page needs drawn when it comes into view (on its own, or in a panel)
+function renderPage(name){
   if(name==="home") setTimeout(renderHome,0);
   if(name==="settings") setTimeout(renderSettings,0);
   if(name==="craftlab") setTimeout(openCraftLab,0);
@@ -45,14 +55,12 @@ function showTab(name){
   if(typeof brSync==="function") setTimeout(brSync,0);
   if(name==="trees") setTimeout(renderTrees,0);
   if(name==="maps"&&!$("mapsCards").dataset.loaded){$("mapsCards").dataset.loaded="1";setTimeout(()=>renderCards(false),0)}
-  if(location.hash!=="#"+name) history.replaceState(null,"","#"+name);
-  window.scrollTo({top:0});
   if(AUTO_SECNAV.includes(name)){setTimeout(()=>autoSecnav(name),600);setTimeout(()=>autoSecnav(name),2500)}
 }
 /* long pages get "On this page" chips built from their cards' titles, so nothing is buried at the bottom */
 const AUTO_SECNAV=["progress","shop","buildtools","campaign","maps","atlas","session","league","craft"];
 function autoSecnav(name){
-  const sec=$("tab-"+name);if(!sec||CUR_TAB!==name||sec.querySelector("nav.secnav:not(.auto)"))return;
+  const sec=$("tab-"+name);if(!sec||!tabShown(name)||sec.querySelector("nav.secnav:not(.auto)"))return;
   const cards=[...sec.querySelectorAll(".card[id]")].filter(c=>c.offsetParent&&c.querySelector("h2"));
   let nav=sec.querySelector("nav.secnav.auto");
   if(cards.length<4||document.documentElement.scrollHeight<innerHeight*1.8){if(nav)nav.remove();return}
@@ -163,7 +171,7 @@ function renderNews(){
   const official=g==="poe2"?"https://www.pathofexile.com/forum/view-forum/2212":"https://www.pathofexile.com/forum/view-forum/366";
   if(!DESK){el.innerHTML=`<h2>${svgIcon("bell","ico-h")}News and patch notes</h2><p class="small muted" style="margin:0">The desktop app shows GGG's latest announcements and patch notes here.</p><div class="row"><button class="btn ghost small" data-nwo="${official}">Patch notes forum</button><button class="btn ghost small" data-nwo="https://www.pathofexile.com/news">News</button></div>`;}
   else{
-    if(!n||(!n.busy&&Date.now()-n.t>30*60e3)){NEWS[g]={...(n||{}),busy:true,t:n?n.t:0};DESK.news(g).then(r=>{NEWS[g]={t:Date.now(),items:r.ok?r.data:(n&&n.items)||[],err:r.ok?null:r.error};if(CUR_TAB==="home")renderNews()}).catch(()=>{NEWS[g]={t:Date.now(),items:[],err:"Couldn't reach Steam's news."}})}
+    if(!n||(!n.busy&&Date.now()-n.t>30*60e3)){NEWS[g]={...(n||{}),busy:true,t:n?n.t:0};DESK.news(g).then(r=>{NEWS[g]={t:Date.now(),items:r.ok?r.data:(n&&n.items)||[],err:r.ok?null:r.error};if(tabShown("home"))renderNews()}).catch(()=>{NEWS[g]={t:Date.now(),items:[],err:"Couldn't reach Steam's news."}})}
     const it=(n&&n.items)||[],fresh=x=>Date.now()-x.date<3*864e5;
     el.innerHTML=`<h2>${svgIcon("bell","ico-h")}News and patch notes<span class="muted small" style="font-weight:400;margin-left:auto">${g==="poe2"?"Path of Exile 2":"Path of Exile"}</span></h2>
       ${it.length?`<ul class="newsl">${it.slice(0,5).map((x,i)=>`<li><button class="linklike" data-nw="${i}">${esc(x.title)}</button> ${x.patch?'<span class="pill sm">Patch notes</span> ':""}${fresh(x)?'<span class="pill sm good">New</span> ':""}<span class="muted small">${new Date(x.date).toLocaleDateString(undefined,{month:"short",day:"numeric"})}</span></li>`).join("")}</ul>`
@@ -174,7 +182,7 @@ function renderNews(){
   }
   el.querySelectorAll("[data-nwo]").forEach(b=>b.onclick=()=>open(b.dataset.nwo));
 }
-setInterval(()=>{if(CUR_TAB==="home"&&!document.hidden)renderHome()},10000);
+setInterval(()=>{if(tabShown("home")&&!document.hidden)renderHome()},10000);
 
 /* ---------------- Ctrl+K search ---------------- */
 const cmdk=$("cmdk");let CMDK=[],CMDK_SEL=0,CMDK_ITEMS=[];

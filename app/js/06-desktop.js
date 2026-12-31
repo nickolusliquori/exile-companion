@@ -46,7 +46,7 @@ function onLiveEvents(evs){
   if(levelChanged){save();renderCampaign();reminderOnLevel(S.logInfo.level)}
   if(S.campAct!==actBefore&&S.campAct>(actBefore||0)) reminderOnAct(S.campAct);
   if(evs.some(e=>e.type==="zone"||e.type==="level")) publishDiscord();
-  if(CUR_TAB==="guide2"&&window.Poe2&&Poe2.renderGuide&&evs.some(e=>e.type==="zone"||e.type==="level"||e.type==="scene"))Poe2.renderGuide();
+  if(tabShown("guide2")&&window.Poe2&&Poe2.renderGuide&&evs.some(e=>e.type==="zone"||e.type==="level"||e.type==="scene"))Poe2.renderGuide();
   publishOverlay();
   scheduleRefresh();
 }
@@ -187,9 +187,9 @@ function renderDesktop(){
 }
 async function initDesktop(){
   if(!DESK) return;
-  if(DESK.onGameWin)DESK.onGameWin(g=>{const was=LIVE.gamewin;LIVE.gamewin=g;if(!was||was.active!==g.active||was.seen!==g.seen){if(CUR_TAB==="desktop")renderDesktop()}});
+  if(DESK.onGameWin)DESK.onGameWin(g=>{const was=LIVE.gamewin;LIVE.gamewin=g;if(!was||was.active!==g.active||was.seen!==g.seen){if(tabShown("desktop"))renderDesktop()}});
   if(DESK.onGoto)DESK.onGoto(t=>{if(typeof t==="string")showTab(t)});
-  if(DESK.onHudEditing)DESK.onHudEditing(on=>{LIVE.hudEditing=!!on;if(CUR_TAB==="desktop")renderDesktop()});
+  if(DESK.onHudEditing)DESK.onHudEditing(on=>{LIVE.hudEditing=!!on;if(tabShown("desktop"))renderDesktop()});
   $("deskTabBtn").hidden=false;$("mediaTabBtn").hidden=!(DESK.mediaToggle&&OVL());syncNav();
   {const lt=$("liveTrading");if(lt)lt.hidden=false}
   LIVE.cfg=await DESK.getConfig();
@@ -206,7 +206,7 @@ async function initDesktop(){
   DESK.onOverlayVisible(v=>{LIVE.overlayVisible=v;renderDesktop()});
   DESK.onOverlayAction(a=>{
     if(a&&a.type==="tick"&&a.key){
-      if(a.key.startsWith("p2:")){S.p2=S.p2||{};S.p2.camp=S.p2.camp||{};S.p2.camp[a.key.slice(3)]=true;save();if(window.Poe2&&CUR_TAB==="guide2")Poe2.renderGuide()}
+      if(a.key.startsWith("p2:")){S.p2=S.p2||{};S.p2.camp=S.p2.camp||{};S.p2.camp[a.key.slice(3)]=true;save();if(window.Poe2&&tabShown("guide2"))Poe2.renderGuide()}
       else{S.camp=S.camp||{};S.camp[a.key]=true;save();renderCampaign()}
       publishOverlay()}
   });
@@ -1092,7 +1092,7 @@ function applyGameMode(){
   const hp=$("homeP2");if(hp)hp.hidden=!p2;
   if(p2)loadScriptOnce("poe2.js","Poe2").then(P=>{P.render();P.renderHome();P.renderGuide();publishOverlay()}).catch(e=>{const r=$("p2Build");if(r)r.innerHTML=`<div class="card">${esc("Couldn't load the PoE 2 build page: "+(e.message||e))}</div>`});
   if(!tabVisible(CUR_TAB))showTab("home");else syncNav();
-  if(CUR_TAB==="home"&&typeof renderHome==="function")setTimeout(renderHome,0);
+  if(tabShown("home")&&typeof renderHome==="function")setTimeout(renderHome,0);
   showGameLabel();
 }
 async function chooseGame(g,quiet){
