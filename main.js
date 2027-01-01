@@ -1855,7 +1855,7 @@ async function runSmoke() {
         store.set("dockSaved",[{name:"Smoke",L:{cols:[{w:1,rows:[{h:1,tabs:["build"],act:"build"}]}]}}]);const mine=dockMine().map(x=>x.name);
         setTheme("contrast");const th=getComputedStyle(document.documentElement).getPropertyValue("--gold").trim();setTheme(keep.t||"exile");
         store.set("xml.poe2",keep.x||null);store.set("xml.poe2cmp",keep.c||null);store.set("hist.poe2",keep.h||[]);store.set("dockSaved",keep.d||[]);
-        return {stats:h&&h.diff&&h.diff.stats,ring:h&&h.diff&&h.diff.gear,cmp:/−23%/.test(cmp)&&/Comet|Fireball/.test(cmp)&&/Ming/.test(cmp),mine,th}})()`);
+        return {stats:h&&h.diff&&h.diff.stats,ring:h&&h.diff&&h.diff.gear,cmp:/−23%/.test(cmp)&&/Blackflame/.test(cmp)&&/Ming/.test(cmp),mine,th}})()`);
       const st = r && r.stats || [], dps = st.find((x) => x[0] === "DPS"), life = st.find((x) => x[0] === "Life");
       const ok = !!(dps && dps[1] === 100000 && dps[2] === 130000 && life && life[2] === 2700 && r.ring && r.ring.length === 1 && r.cmp && r.mine.join() === "Smoke" && /^#ffd400$/i.test(r.th));
       return { ok, info: JSON.stringify(r).slice(0, 400) };
