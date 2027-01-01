@@ -2,6 +2,15 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.74.0] - 2026-12-31
+
+### Added
+- **What each import did to your numbers.** The build history now shows the change in DPS, life, energy shield, effective HP, mana, armour, evasion and Spirit for every re-import or sync, from Path of Building's own figures (for example "+12% DPS, −300 life"). A new import also says so as it lands.
+- **Build history for PoE 2.** The PoE 2 Build page keeps the same history: stat changes, passives, gear, gems and level, with *Go back to this* for the last few versions.
+- **Compare two PoE 2 builds.** *Compare with another build* on the PoE 2 Build page takes a Path of Building for PoE 2 code, a pobb.in link, a Build Planner file or an earlier version, and shows both side by side: damage and defences with the difference, the passives only one of them takes, gear per slot and gems. *Swap* makes the other build yours.
+- **Your own panel layouts.** With Panels on, name and save the current layout from the Panels menu (up to 12), switch to one with a click, and delete with ×.
+- **Contrast theme** (Settings → Look and feel): pure black, white text and bright yellow, with thicker borders and strong focus outlines.
+
 ## [1.73.0] - 2026-12-31
 
 ### Added

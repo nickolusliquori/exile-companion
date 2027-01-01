@@ -196,20 +196,28 @@ function dockButton(){
 function dockMenu(){
   let m=$("dockMenu");if(m){m.remove();return}
   m=document.createElement("div");m.id="dockMenu";m.className="dk-menu";m.setAttribute("role","menu");
-  const on=dockOn();
+  const on=dockOn(),mine=dockMine();
   m.innerHTML=`<div class="small muted" style="padding:4px 8px">Panels: several pages side by side. Drag a page's tab, or a page from the sidebar, onto a panel: the middle adds it, an edge splits the panel. Drag the dividers to resize.</div>
     <button role="menuitem" data-dm="toggle">${on?"Turn Panels off":"Turn Panels on"}</button>
     <div class="small muted" style="padding:6px 8px 2px">Layouts</div>
     ${DOCK_PRESETS.filter(p=>p[2].cols.every(c=>c.rows.every(r=>r.tabs.some(dockable)))).map(p=>`<button role="menuitem" data-dm="p:${p[0]}">${esc(p[1])}</button>`).join("")}
-    ${on?`<button role="menuitem" data-dm="reset">One panel</button>`:""}`;
+    ${on?`<button role="menuitem" data-dm="reset">One panel</button>`:""}
+    ${mine.length?`<div class="small muted" style="padding:6px 8px 2px">Your layouts</div>${mine.map((x,i)=>`<div class="dk-mine"><button role="menuitem" data-dm="m:${i}">${esc(x.name)}</button><button class="dk-x" data-dmx="${i}" title="Delete ${esc(x.name)}" aria-label="Delete ${esc(x.name)}">×</button></div>`).join("")}`:""}
+    ${on?`<form class="dk-save" id="dkSave"><input id="dkSaveName" maxlength="40" placeholder="Name this layout" aria-label="Name for this layout"><button class="btn small" type="submit">Save</button></form>`:""}`;
   document.body.appendChild(m);
   const r=$("dockBtn").getBoundingClientRect();m.style.top=(r.bottom+6)+"px";m.style.right=Math.max(8,innerWidth-r.right)+"px";
   m.querySelectorAll("[data-dm]").forEach(x=>x.onclick=()=>{const a=x.dataset.dm;m.remove();
     if(a==="toggle")dockSet(!on);
     else if(a==="reset")dockSet(true,{cols:[{w:1,rows:[{h:1,tabs:[CUR_TAB],act:CUR_TAB}]}]});
-    else if(a.startsWith("p:")){const p=DOCK_PRESETS.find(q=>q[0]===a.slice(2));if(p)dockSet(true,JSON.parse(JSON.stringify(p[2])))}});
+    else if(a.startsWith("p:")){const p=DOCK_PRESETS.find(q=>q[0]===a.slice(2));if(p)dockSet(true,JSON.parse(JSON.stringify(p[2])))}
+    else if(a.startsWith("m:")){const x=mine[+a.slice(2)];if(x){dockSet(true,JSON.parse(JSON.stringify(x.L)));const miss=x.L.cols.flatMap(c=>c.rows.flatMap(r=>r.tabs)).filter(t=>!dockable(t));if(miss.length)toast(`Some of its pages aren't in ${typeof isP2==="function"&&isP2()?"PoE 2":"PoE 1"} mode, so they were left out.`)}}});
+  m.querySelectorAll("[data-dmx]").forEach(x=>x.onclick=e=>{e.stopPropagation();const l=dockMine();const gone=l.splice(+x.dataset.dmx,1)[0];store.set("dockSaved",l);m.remove();dockMenu();if(gone)toast(`Deleted the layout “${gone.name}”.`)});
+  const f=$("dkSave");if(f)f.onsubmit=e=>{e.preventDefault();const n=$("dkSaveName").value.trim().slice(0,40);if(!n){$("dkSaveName").focus();return}
+    const l=dockMine().filter(x=>x.name.toLowerCase()!==n.toLowerCase());l.unshift({name:n,L:{cols:JSON.parse(JSON.stringify(DOCK.cols))}});store.set("dockSaved",l.slice(0,12));m.remove();toast(`Saved the layout “${n}”. It's in the Panels menu.`)};
   setTimeout(()=>document.addEventListener("pointerdown",function off(e){if(!m.contains(e.target)&&e.target!==$("dockBtn")){m.remove();document.removeEventListener("pointerdown",off)}}),0);
 }
+// your own layouts (1.74): up to 12, named, newest first
+function dockMine(){const l=store.get("dockSaved",[]);return Array.isArray(l)?l.filter(x=>x&&typeof x.name==="string"&&x.L&&Array.isArray(x.L.cols)).slice(0,12):[]}
 function dockInit(){
   if(window.EC_SOLO)return;
   // the button in the top bar

@@ -1844,6 +1844,22 @@ async function runSmoke() {
       const ok = popped === true && b === "build|progress|session" && !!solo && solo.solo === "session" && solo.body && solo.on.join() === "tab-session" && solo.side === "none" && sync === true && !off.on && !off.dock;
       return { ok, info: JSON.stringify({ a, b, popped, solo, sync, off }).slice(0, 500) };
     });
+    await run("1.74: build history with stat impact, PoE 2 compare, saved panel layouts, Contrast theme", async () => {
+      const mk = (lvl, dps, life, nodes, ring, gem) => `<PathOfBuilding2><Build level="${lvl}" className="Witch" ascendClassName="Infernalist"><PlayerStat stat="CombinedDPS" value="${dps}"/><PlayerStat stat="Life" value="${life}"/></Build><Tree activeSpec="1"><Spec nodes="${nodes}"/></Tree><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true"><Gem nameSpec="${gem}" enabled="true" level="20"/></Skill></SkillSet></Skills><Items activeItemSet="1"><Item id="1">Rarity: UNIQUE\\n${ring}\\nGold Ring</Item><ItemSet id="1"><Slot name="Ring 1" itemId="1"/></ItemSet></Items></PathOfBuilding2>`;
+      const r = await js(mainWin.webContents, `(async()=>{const P=await loadScriptOnce("poe2.js","Poe2");await loadScriptOnce("tree2data.js","TREE2");
+        const keep={x:store.get("xml.poe2"),c:store.get("xml.poe2cmp"),h:store.get("hist.poe2"),d:store.get("dockSaved"),t:UI.theme};
+        store.set("xml.poe2",${JSON.stringify(mk(70, 100000, 3000, "4,11578", "Blackflame", "Fireball"))});const a=P._test.pb();
+        store.set("xml.poe2",${JSON.stringify(mk(75, 130000, 2700, "4,11578,48833", "Ming's Heart", "Fireball"))});const b=P._test.pb();
+        store.set("hist.poe2",[]);recordHistory("poe2",a,b,store.get("xml.poe2"),"imported");const h=store.get("hist.poe2",[])[0];
+        const cmp=P._test.cmpHtml(b,a);
+        store.set("dockSaved",[{name:"Smoke",L:{cols:[{w:1,rows:[{h:1,tabs:["build"],act:"build"}]}]}}]);const mine=dockMine().map(x=>x.name);
+        setTheme("contrast");const th=getComputedStyle(document.documentElement).getPropertyValue("--gold").trim();setTheme(keep.t||"exile");
+        store.set("xml.poe2",keep.x||null);store.set("xml.poe2cmp",keep.c||null);store.set("hist.poe2",keep.h||[]);store.set("dockSaved",keep.d||[]);
+        return {stats:h&&h.diff&&h.diff.stats,ring:h&&h.diff&&h.diff.gear,cmp:/−23%/.test(cmp)&&/Comet|Fireball/.test(cmp)&&/Ming/.test(cmp),mine,th}})()`);
+      const st = r && r.stats || [], dps = st.find((x) => x[0] === "DPS"), life = st.find((x) => x[0] === "Life");
+      const ok = !!(dps && dps[1] === 100000 && dps[2] === 130000 && life && life[2] === 2700 && r.ring && r.ring.length === 1 && r.cmp && r.mine.join() === "Smoke" && /^#ffd400$/i.test(r.th));
+      return { ok, info: JSON.stringify(r).slice(0, 400) };
+    });
     // reading the game log: a stand-in Client.txt in the throwaway profile
     await run("game log: a new zone reaches the app", async () => {
       const f = path.join(app.getPath("userData"), "Client.txt");

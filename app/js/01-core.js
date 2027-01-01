@@ -387,14 +387,27 @@ function buildDiff(a,b){
   const ga=gear(a),gb=gear(b);Object.keys({...ga,...gb}).forEach(k=>{if((ga[k]||null)!==(gb[k]||null))d.gear.push([k,ga[k]||null,gb[k]||null])});
   const gm=x=>{const m=new Map();currentSkills(x).forEach(g=>g.gems.forEach(e=>{if(!m.has(e.name))m.set(e.name,e.level)}));return m};
   const ma=gm(a),mb=gm(b);mb.forEach((l,n)=>{if(!ma.has(n))d.gemAdd.push(n);else if(ma.get(n)!==l)d.gemLvl.push([n,ma.get(n),l])});ma.forEach((l,n)=>{if(!mb.has(n))d.gemRem.push(n)});
+  // what the change did to the numbers (1.74): Path of Building's own figures from the two exports
+  d.stats=(typeof STAT_IMPACT!=="undefined"?STAT_IMPACT:[]).map(([k,f])=>{const x=f(a),y=f(b);return x!=null&&y!=null&&Math.abs(y-x)>=Math.max(1,Math.abs(x)*.001)?[k,x,y]:null}).filter(Boolean);
   return d;
 }
-const diffEmpty=d=>!d||(!d.level&&!d.passAdd.length&&!d.passRem.length&&!d.gear.length&&!d.gemAdd.length&&!d.gemRem.length&&!d.gemLvl.length);
+const bigDps=b=>{const st=b.stats||{},v=Math.max(st.FullDPS||0,st.CombinedDPS||0,st.TotalDPS||0,st.TotalDotDPS||0,(b.minionStats&&(b.minionStats.TotalDPS||b.minionStats.CombinedDPS))||0);return v||null};
+const stOf=k=>b=>{const v=b.stats&&b.stats[k];return v==null||isNaN(+v)?null:+v};
+const STAT_IMPACT=[["DPS",bigDps],["Life",stOf("Life")],["Energy shield",stOf("EnergyShield")],["Effective HP",stOf("TotalEHP")],["Mana",stOf("Mana")],["Armour",stOf("Armour")],["Evasion",stOf("Evasion")],["Spirit",stOf("Spirit")]];
+// "+12% DPS, −300 life": the stat changes of one history entry, as chips
+function statImpactHtml(st){
+  if(!st||!st.length)return "";
+  return `<div class="row" style="gap:4px;flex-wrap:wrap;margin:2px 0">${st.map(([k,x,y])=>{const d=y-x,pct=x?d/Math.abs(x)*100:null,up=d>0;
+    return `<span class="pill ${up?"good":"bad"}" title="${esc(k)}: ${fmt(x)} → ${fmt(y)}">${up?"+":"−"}${pct!=null&&Math.abs(pct)<1000?`${Math.abs(pct).toFixed(Math.abs(pct)<10?1:0)}%`:fmt(Math.abs(d))} ${esc(k)}</span>`}).join("")}</div>`;
+}
+const diffEmpty=d=>!d||(!(d.stats&&d.stats.length)&&!d.level&&!d.passAdd.length&&!d.passRem.length&&!d.gear.length&&!d.gemAdd.length&&!d.gemRem.length&&!d.gemLvl.length);
 function recordHistory(slot,prev,next,xml,how){
   try{
     const key="hist."+slot;let h=store.get(key,[]);if(!Array.isArray(h))h=[];
     const diff=prev?buildDiff(prev,next):null;
     if(prev&&diffEmpty(diff)&&how!=="restored")return;
+    // say what the new import did to the numbers, once, as it lands
+    if(diff&&diff.stats&&diff.stats.length&&how!=="restored"&&typeof toast==="function")setTimeout(()=>toast("Since the last import: "+diff.stats.slice(0,4).map(([k,x,y])=>{const d=y-x,p=x?d/Math.abs(x)*100:null;return `${d>0?"+":"−"}${p!=null&&Math.abs(p)<1000?Math.abs(p).toFixed(Math.abs(p)<10?1:0)+"%":fmt(Math.abs(d))} ${k==="DPS"?k:k.toLowerCase()}`}).join(", ")),400);
     h.unshift({at:Date.now(),how,level:next.level,asc:next.ascend||next.className,main:mainSkillName(next),diff,xml:xml||null});
     // keep 12 entries; the exports themselves only for the last 5 (they're large)
     let kept=0;h=h.slice(0,12).map(e=>{if(e.xml){kept++;if(kept>5)e={...e,xml:null}}return e});

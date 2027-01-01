@@ -7,7 +7,7 @@
 <title>Exile Companion 3.30</title>
 <script>
 /* apply the saved theme and motion setting before the page paints */
-(function(){try{const st=JSON.parse(localStorage.getItem("ec330.state")||"{}");const ui=st.ui||{};const t=["exile","minimal","modern","poe"].includes(ui.theme)&&ui.v170?ui.theme:"exile";
+(function(){try{const st=JSON.parse(localStorage.getItem("ec330.state")||"{}");const ui=st.ui||{};const t=["exile","contrast","minimal","modern","poe"].includes(ui.theme)&&ui.v170?ui.theme:"exile";
 document.documentElement.dataset.theme=t;if(ui.motion===false||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("no-motion")}catch(e){document.documentElement.dataset.theme="exile"}})();
 </script>
 <script>

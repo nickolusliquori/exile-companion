@@ -32,20 +32,31 @@ const pl=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
 const planner=()=>!!(S.p2&&S.p2.src==="planner"&&xml());
 P2.push=push;
 P2.importBuild=(x)=>importBuild(x);
+// the history of PoE 2 imports (1.74): the same list as PoE 1's, with what each import did to the numbers
+function hist2(before,how){try{const after=pb();if(after&&typeof recordHistory==="function")recordHistory("poe2",before,after,xml(),how)}catch(e){}}
+// a code, link or Build Planner file turned into a PoE 2 export, without keeping it (for comparing)
+async function decodeAny(input){
+  input=String(input||"").trim();if(!input)throw new Error("Paste a Path of Building for PoE 2 code or a pobb.in link first.");
+  if(/^\{/.test(input)){const ids=await loadScriptOnce("poe2ids.js","POE2IDS"),r=planToPob(input,ids);if(!r)throw new Error("That file isn't a Build Planner build (.build).");return r.xml}
+  if(DESK&&/^https?:\/\//i.test(input))input=await fetchPobLink(input);
+  const x=await decodePob(input);
+  if(!/<PathOfBuilding2/.test(x))throw new Error("That's a PoE 1 build. Compare it with another PoE 2 build.");
+  return x;
+}
 async function importBuild(input){
   input=String(input||"").trim();if(!input)throw new Error("Paste a Path of Building for PoE 2 code or a pobb.in link first.");
   if(/^\{/.test(input)){   // a .build file from the game's own Build Planner (GGG's JSON)
     const ids=await loadScriptOnce("poe2ids.js","POE2IDS"),r=planToPob(input,ids);
     if(!r)throw new Error("That file isn't a Build Planner build (.build).");
     if(!r.passives&&!r.skills)throw new Error("That Build Planner file has no passives or skills the app knows.");
-    store.set(KEY,r.xml);const p=st();p.src="planner";p.plan={name:r.name,missing:r.missing,passives:r.passives,skills:r.skills,uniques:r.uniques};
+    const before=pb();store.set(KEY,r.xml);hist2(before,"Build Planner file");const p=st();p.src="planner";p.plan={name:r.name,missing:r.missing,passives:r.passives,skills:r.skills,uniques:r.uniques};
     p.link=r.link;p.stats=null;save();push();if(typeof P2.renderHome==="function")P2.renderHome();return r;
   }
   let link=null;
   if(DESK&&/^https?:\/\//i.test(input)){link=input.slice(0,200);input=await fetchPobLink(input)}
   const x=await decodePob(input);
   if(!/<PathOfBuilding2/.test(x))throw new Error("That's a PoE 1 build (from Path of Building Community). Export from Path of Building for PoE 2 instead.");
-  store.set(KEY,x);const p=st();p.link=link;p.stats=null;p.src=null;p.plan=null;save();push();if(typeof P2.renderHome==="function")P2.renderHome();
+  const before=pb();store.set(KEY,x);hist2(before,link?"from a link":"imported");const p=st();p.link=link;p.stats=null;p.src=null;p.plan=null;save();push();if(typeof P2.renderHome==="function")P2.renderHome();
 }
 let STATS_BUSY=false;
 async function loadStats(){
@@ -221,13 +232,16 @@ P2.tipHtml=key=>{const b=pb();if(!b)return "";const [t,a,c]=String(key).split(":
   if(t==="p"&&window.TREE2){const n=TREE2.nodes[+a];return n?passiveTipHtml(n,"Allocated","var(--good)"):""}
   return ""};
 function renderDetails(){
-  const b=xml()?pb():null,ids=["p2Gear","p2Skills","p2Dmg","p2Tree"];
+  const b=xml()?pb():null,ids=["p2Gear","p2Skills","p2Dmg","p2Tree","p2Cmp","p2Hist"];
   if(!b){ids.forEach(id=>{const e=$(id);if(e){e.innerHTML="";e.hidden=true}});return}
   ids.forEach(id=>{const e=$(id);if(e)e.hidden=false});
   needArt();
   const ic=n=>typeof svgIcon==="function"?svgIcon(n,"ico-h"):"";
   const g=$("p2Gear");if(g)g.innerHTML=`<h2>${ic("helmet")}Gear</h2>${gearHtml(b)}`;
   const s=$("p2Skills");if(s)s.innerHTML=`<h2>${ic("gem")}Skills</h2>${skillsHtml(b)}`;
+  renderCmp(b);
+  const hi=$("p2Hist");if(hi&&typeof histHtml==="function"){hi.innerHTML=`<h2>${ic("clock")}Build history</h2>${histHtml("poe2")}`;
+    hi.querySelectorAll("[data-hr]").forEach(x=>x.onclick=()=>{const e=store.get("hist.poe2",[])[+x.dataset.hr];if(!e||!e.xml)return;const before=pb();store.set(KEY,e.xml);const p=st();p.stats=null;p.src=null;p.plan=null;save();push();hist2(before,"restored");toast("Went back to the version from "+new Date(e.at).toLocaleString());render();loadStats()})}
   const d=$("p2Dmg");if(d)d.innerHTML=planner()?`<h2>Damage breakdown</h2><p class="small muted" style="margin:0">A Build Planner file has no damage numbers. Open it in Path of Building for PoE 2 and import that instead.</p>`:typeof damageHtml==="function"?damageHtml(b):"";
   const t=$("p2Tree");if(t){t.innerHTML=`<h2>${ic("tree")}Passive tree</h2>${treeHtml(b)}`;bindTree()}
 }
@@ -278,6 +292,50 @@ function buildFile(x,ids,opt){
   if(inv.length)out.inventory_slots=inv;
   return {file:out,missing:miss.length,passives:pas.length,skills:skills.length,slots:inv.length};
 }
+/* ---------- compare with another PoE 2 build (1.74) ----------
+   Side by side: Path of Building's numbers, passives only one of them takes, gear per slot and gems. The other build
+   comes from a code, a link, a Build Planner file or an earlier version in the history, and is kept until cleared. */
+const CMP_KEY="xml.poe2cmp";
+let CMPX=null,CMPB=null;
+function cmpBuild(){const x=store.get(CMP_KEY,null);if(!x)return null;if(CMPX===x)return CMPB;CMPX=x;CMPB=null;try{CMPB=parsePob(x.replace(/<(\/?)PathOfBuilding2\b/g,"<$1PathOfBuilding"))}catch(e){}return CMPB}
+function cmpHtml(a,o){
+  const sp=x=>new Set(((currentSpec(x)||{}).ids||[]).map(String)),A=sp(a),O=sp(o),T=window.TREE2;
+  const onlyA=[...A].filter(x=>!O.has(x)),onlyO=[...O].filter(x=>!A.has(x));
+  const named=ids=>{if(!T)return [];const m=new Map(T.nodes.map(n=>[String(n[0]),n]));return ids.map(i=>m.get(i)).filter(n=>n&&(n[3]==="n"||n[3]==="k")).map(n=>n[4])};
+  const gear=x=>Object.fromEntries(currentSlots(x).map(s=>[s.name,x.items[s.itemId]]).filter(([,it])=>it));
+  const ga=gear(a),go=gear(o),slots=[...new Set([...Object.keys(ga),...Object.keys(go)])];
+  const iname=it=>it?(it.name||it.base):"";
+  const gems=x=>new Set(currentSkills(x).flatMap(g=>g.gems.map(e=>e.name)));
+  const gA=gems(a),gO=gems(o);
+  const stRow=([k,f])=>{const x=f(a),y=f(o);if(x==null&&y==null)return "";const d=x!=null&&y!=null?y-x:null;
+    return `<tr><td>${esc(k)}</td><td>${x!=null?fmt(x):"–"}</td><td>${y!=null?fmt(y):"–"}</td><td class="${d>0?"good":d<0?"bad":"muted"}">${d==null||!d?"":`${d>0?"+":"−"}${x?Math.abs(d/x*100).toFixed(Math.abs(d/x*100)<10?1:0)+"%":fmt(Math.abs(d))}`}</td></tr>`};
+  const nm=x=>esc(`${x.ascendClassName&&x.ascendClassName!=="None"?x.ascendClassName:x.className||"PoE 2"} ${x.level||""}`.trim());
+  const list=(arr,cls)=>arr.length?arr.slice(0,8).map(n=>`<span class="pill ${cls}">${esc(n)}</span>`).join("")+(arr.length>8?` <span class="muted small">+${arr.length-8} more</span>`:""):`<span class="muted small">none</span>`;
+  return `<table class="cmp2"><thead><tr><th></th><th>This build · ${nm(a)}</th><th>Other · ${nm(o)}</th><th>Other vs this</th></tr></thead><tbody>${STAT_IMPACT.map(stRow).join("")}
+      <tr><td>Passives</td><td>${A.size}</td><td>${O.size}</td><td></td></tr></tbody></table>
+    <h3>Passives only one of them takes</h3>
+    <div class="small">This build: <b>${onlyA.length}</b> ${list(named(onlyA),"")}</div>
+    <div class="small">Other: <b>${onlyO.length}</b> ${list(named(onlyO),"gold")}</div>
+    <h3>Gear</h3>
+    <table class="cmp2"><tbody>${slots.map(k=>{const x=iname(ga[k]),y=iname(go[k]);return `<tr><td>${esc(k)}</td><td class="${ga[k]&&ga[k].rarity==="UNIQUE"?"uniq":""}">${esc(x)||"–"}</td><td class="${go[k]&&go[k].rarity==="UNIQUE"?"uniq":""}">${esc(y)||"–"}</td><td class="muted small">${x===y?"same":""}</td></tr>`}).join("")}</tbody></table>
+    <h3>Gems</h3>
+    <div class="small">Only in this build: ${list([...gA].filter(x=>!gO.has(x)),"")}</div>
+    <div class="small">Only in the other: ${list([...gO].filter(x=>!gA.has(x)),"gold")}</div>`;
+}
+function renderCmp(b){
+  const el=$("p2Cmp");if(!el)return;const ic=n=>typeof svgIcon==="function"?svgIcon(n,"ico-h"):"";
+  const o=cmpBuild(),h=(store.get("hist.poe2",[])||[]).map((e,i)=>[e,i]).filter(([e,i])=>i>0&&e.xml);
+  el.innerHTML=`<h2>${ic("scale")}Compare with another build</h2>
+    ${o?cmpHtml(b,o)+`<div class="row"><button class="btn ghost small" id="p2CmpSwap" title="Make the other build this one, and this one the other">Swap</button><button class="btn ghost small" id="p2CmpClr">Clear</button></div>`:`<p class="small muted" style="margin:0">Paste another Path of Building for PoE 2 code, a pobb.in link or a Build Planner file's text, or pick an earlier version, to see the two side by side: damage and defences, the passives only one takes, gear and gems.</p>
+    <textarea id="p2CmpIn" rows="2" placeholder="Path of Building for PoE 2 code or link"></textarea>
+    <div class="row"><button class="btn small" id="p2CmpGo">Compare</button>${h.length?`<select id="p2CmpHist" aria-label="An earlier version"><option value="">or an earlier version…</option>${h.map(([e,i])=>`<option value="${i}">${esc(new Date(e.at).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))} · ${esc(e.asc||"")} ${e.level||""}</option>`).join("")}</select>`:""}<span class="small err" id="p2CmpErr"></span></div>`}`;
+  const go=$("p2CmpGo");if(go)go.onclick=async()=>{const e=$("p2CmpErr");e.textContent="";try{store.set(CMP_KEY,await decodeAny($("p2CmpIn").value));renderCmp(b)}catch(err){e.textContent=err.message||String(err)}};
+  const hs=$("p2CmpHist");if(hs)hs.onchange=()=>{const e=store.get("hist.poe2",[])[+hs.value];if(e&&e.xml){store.set(CMP_KEY,e.xml);renderCmp(b)}};
+  const c=$("p2CmpClr");if(c)c.onclick=()=>{store.set(CMP_KEY,null);renderCmp(b)};
+  const sw=$("p2CmpSwap");if(sw)sw.onclick=()=>{const other=store.get(CMP_KEY,null),mine=xml();if(!other)return;const before=pb();store.set(KEY,other);store.set(CMP_KEY,mine);const p=st();p.stats=null;p.src=null;p.plan=null;save();push();hist2(before,"swapped from compare");render();loadStats()};
+}
+P2.cmpHtml=cmpHtml;
+
 /* ---------- what a patch reset for this build (shown once, until "Got it") ----------
    1.0.0c (Dec 17 2026) cleared every Path Seeker choice and reset trees that used the Greatsword notable's wheel connection. */
 function patchNotes(){
@@ -483,7 +541,7 @@ function renderUpgrades(){
 }
 function render(){
   const root=$("p2Build");if(!root)return;
-  if(!$("p2BuildCard"))root.innerHTML=`<div class="card hl" id="p2BuildCard"></div><div class="grid"><div class="card" id="p2Gear" hidden></div><div class="card" id="p2Skills" hidden></div></div><div class="card" id="p2Dmg" hidden></div><div class="card" id="p2Tree" hidden></div><div class="card" id="p2UpCard"></div><div class="card" id="p2Filter"></div>`;
+  if(!$("p2BuildCard"))root.innerHTML=`<div class="card hl" id="p2BuildCard"></div><div class="grid"><div class="card" id="p2Gear" hidden></div><div class="card" id="p2Skills" hidden></div></div><div class="card" id="p2Dmg" hidden></div><div class="card" id="p2Tree" hidden></div><div class="grid"><div class="card" id="p2Cmp" hidden></div><div class="card" id="p2Hist" hidden></div></div><div class="card" id="p2UpCard"></div><div class="card" id="p2Filter"></div>`;
   renderBuild();renderDetails();renderUpgrades();if(typeof renderFilterBuilder==="function")renderFilterBuilder();
   const p=st();if(xml()&&DESK&&DESK.pobStats&&(!p.stats||Date.now()-(p.stats.at||0)>10*60e3))loadStats();
 }
@@ -700,5 +758,5 @@ function renderGuide(){
   const d=$("g2Dir");if(d)d.onclick=async()=>{const r=await DESK.openFilters2();if(!r||!r.ok)toast("That folder doesn't exist yet: start PoE 2 once and it's created.")};
 }
 P2.renderGuide=renderGuide;
-P2._test={TV2,weaponSets,powerTop,planToPob,pb,treeModel,traits2,waystoneAvoid,W2RULES,CAMP2,ZONE2ACT,campHere,campOverlay,goalBases,summary,apiItemText,weightsFor,importBuild,search,buildFile};
+P2._test={cmpHtml,decodeAny,TV2,weaponSets,powerTop,planToPob,pb,treeModel,traits2,waystoneAvoid,W2RULES,CAMP2,ZONE2ACT,campHere,campOverlay,goalBases,summary,apiItemText,weightsFor,importBuild,search,buildFile};
 })();

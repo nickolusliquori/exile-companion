@@ -143,14 +143,15 @@ function gearHtml(){
   const wsSeg=hasSwap?`<div class="seg wset" role="group" aria-label="Weapon set"><button aria-pressed="${ws===1}" data-ws="1" title="Weapon set I">I</button><button aria-pressed="${ws===2}" data-ws="2" title="Weapon set II (swap)">II</button></div>`:"";
   return `<div class="row" style="justify-content:space-between"><h2>Gear</h2><div class="row" style="gap:8px">${wsSeg}<div class="seg" role="group" aria-label="Gear view"><button aria-pressed="${!doll}" data-gv="list">List</button><button aria-pressed="${doll}" data-gv="doll">Paper doll</button></div></div></div>${Object.keys(m).length||jw.length?(doll?dollH:list):'<p class="muted" style="margin:0">No items in this export.</p>'}`;
 }
-function histHtml(){
-  const slot=B===C&&C!==G?"current":"goal",h=store.get("hist."+slot,[]);
-  const nm=id=>{const t=window.SKILLTREE;const n=t&&t.nodes.find(x=>x[0]===id);return n&&(n[3]==="n"||n[3]==="k")?n[4]:null};
-  if(!window.SKILLTREE&&typeof loadScriptOnce==="function")loadScriptOnce("treedata.js","SKILLTREE").then(()=>{if(INSP.tab==="history")renderInsp()}).catch(()=>{});
-  if(!Array.isArray(h)||!h.length)return `<p class="small muted" style="margin:0">Each time you import or sync your ${slot==="goal"?"goal build":"character"}, what changed shows up here: passives, gear, gems and level. You can go back to any of the last few versions.</p>`;
+function histHtml(slotIn){
+  const slot=slotIn||(B===C&&C!==G?"current":"goal"),h=store.get("hist."+slot,[]),p2=slot==="poe2";
+  const T=()=>p2?window.TREE2:window.SKILLTREE;
+  const nm=id=>{const t=T();const n=t&&t.nodes.find(x=>String(x[0])===String(id));return n&&(n[3]==="n"||n[3]==="k")?n[4]:null};
+  if(!T()&&typeof loadScriptOnce==="function")loadScriptOnce(p2?"tree2data.js":"treedata.js",p2?"TREE2":"SKILLTREE").then(()=>{if(p2){if(window.Poe2&&Poe2.render)Poe2.render()}else if(INSP.tab==="history")renderInsp()}).catch(()=>{});
+  if(!Array.isArray(h)||!h.length)return `<p class="small muted" style="margin:0">Each time you import or sync your ${p2?"PoE 2 build":slot==="goal"?"goal build":"character"}, what changed shows up here: what it did to DPS, life and defences, then passives, gear, gems and level. You can go back to any of the last few versions.</p>`;
   const when=t=>{const d=new Date(t),m=Math.round((Date.now()-t)/60e3);return m<60?`${Math.max(1,m)} min ago`:m<1440?`${Math.round(m/60)} h ago`:d.toLocaleDateString(undefined,{month:"short",day:"numeric"})};
   return `<ol class="hist">${h.map((e,i)=>{const d=e.diff,lines=[];
-    if(d){if(d.level)lines.push(`Level ${d.level[0]} → <b>${d.level[1]}</b>`);
+    if(d){if(d.stats&&d.stats.length)lines.push(statImpactHtml(d.stats));if(d.level)lines.push(`Level ${d.level[0]} → <b>${d.level[1]}</b>`);
       if(d.passAdd.length||d.passRem.length){const named=d.passAdd.map(nm).filter(Boolean);lines.push(`<span class="good">+${d.passAdd.length}</span> / <span class="bad">−${d.passRem.length}</span> passives${named.length?`: ${named.slice(0,4).map(esc).join(", ")}${named.length>4?"…":""}`:""}`)}
       d.gear.slice(0,5).forEach(([s,a,b])=>lines.push(`${esc(s)}: ${b?`<b>${esc(b)}</b>`:"removed"}${a&&b?` <span class="muted">(was ${esc(a)})</span>`:""}`));
       if(d.gemAdd.length)lines.push(`New gems: ${d.gemAdd.slice(0,5).map(esc).join(", ")}`);

@@ -488,7 +488,7 @@ if(matchMedia("(hover:hover)").matches){
 
 /* compact mode */
 /* ---------- look and feel: themes, motion, sounds, busy bar ---------- */
-const THEMES=[["exile","Exile","Deep slate, crisp panels, a cool blue accent"],["minimal","Dark minimal","Near-black, one gold accent, quiet"],["modern","Modern","Neutral charcoal with a blue accent"],["poe","Path of Exile","Gold-trimmed panels like the game"]];
+const THEMES=[["exile","Exile","Deep slate, crisp panels, a cool blue accent"],["contrast","Contrast","Black, white and bright yellow: easy to read at a glance or late at night"],["minimal","Dark minimal","Near-black, one gold accent, quiet"],["modern","Modern","Neutral charcoal with a blue accent"],["poe","Path of Exile","Gold-trimmed panels like the game"]];
 const UI=S.ui||(S.ui={theme:"exile",motion:true,sound:true,vol:0.4,v170:1});
 // 1.70: the new look becomes everyone's starting point once; any theme can still be picked in Settings afterwards
 if(!UI.v170){UI.v170=1;UI.theme="exile";save()}

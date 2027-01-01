@@ -1295,7 +1295,7 @@ try {
   for (const k of ["priceHotkey", "infoHotkey", "wikiHotkey", "cheatHotkey", "stashHotkey"]) assert(new RegExp("\\n\\s*bind\\(cfg\\." + k + "\\b").test(m), k + " still works");
   assert(/wantGameAlert\(\) \{[^}]*overlaysOff\(\)\) return false;/.test(m), "alerts go to Windows notifications instead");
   assert(/<aside id="side">[\s\S]*id="tabs"[\s\S]*<\/aside>/.test(html) && (html.match(/class="navhd"/g) || []).length === 4, "pages in a sidebar under four headings");
-  assert(/\["exile","minimal","modern","poe"\]/.test(html), "the new look is the default");
+  assert(/\["exile",("contrast",)?"minimal","modern","poe"\]/.test(html), "the new look is the default");
   ok("1.70: in-game overlays put away (price check, stash highlight, cheat sheets kept); sidebar layout and new look");
 } catch (e) { fail("1.70 overlays / layout: " + e.message); }
 
@@ -1335,6 +1335,17 @@ try {
   assert(/renderAll\(\)\{if\(window\.exileDesktop&&!window\.EC_SOLO\)/.test(w), "a pop-out doesn't publish to the overlay, Discord or the phone");
   ok("1.73: Panels and pop-out windows");
 } catch (e) { fail("1.73 panels: " + e.message); }
+
+// 1.74: stat impact in the build history, PoE 2 history and compare, saved panel layouts, Contrast theme
+try {
+  const core = fs.readFileSync(path.join(root, "app/js/01-core.js"), "utf8"), p2 = fs.readFileSync(path.join(root, "app/poe2.js"), "utf8"), d = fs.readFileSync(path.join(root, "app/js/11-dock.js"), "utf8"), th = fs.readFileSync(path.join(root, "app/theme.css"), "utf8"), html = fs.readFileSync(path.join(root, "app/index.html"), "utf8");
+  assert(/d\.stats=\(typeof STAT_IMPACT!=="undefined"\?STAT_IMPACT:\[\]\)\.map/.test(core) && /function statImpactHtml\(st\)/.test(core) && /!\(d\.stats&&d\.stats\.length\)/.test(core), "stat impact recorded and shown");
+  assert(/recordHistory\("poe2"/.test(p2) && /histHtml\("poe2"\)/.test(p2), "PoE 2 history");
+  assert(/function cmpHtml\(a,o\)/.test(p2) && /const CMP_KEY="xml\.poe2cmp"/.test(p2), "PoE 2 compare");
+  assert(/function dockMine\(\)/.test(d) && /store\.set\("dockSaved",l\.slice\(0,12\)\)/.test(d), "saved layouts, 12 at most");
+  assert(/html\[data-theme="contrast"\]\{/.test(th) && /\["exile","contrast","minimal","modern","poe"\]/.test(html), "Contrast theme");
+  ok("1.74: stat impact in history, PoE 2 history and compare, saved layouts, Contrast theme");
+} catch (e) { fail("1.74: " + e.message); }
 
 Promise.all(pending).then(() => {
   if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }

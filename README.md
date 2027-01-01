@@ -140,7 +140,7 @@ The campaign route, atlas, crafting and the loot filter editor are PoE 1 only.
 
 ### Settings
 
-General options and your builds, a **hotkey recorder**, **Look and feel** (four themes: **Exile**, the default deep-slate look, plus Dark minimal, Modern and Path of Exile; animations that respect Windows "reduce motion"; minimal sounds with a volume slider; **text size** from 90% to 150% with Ctrl + plus / minus / 0; **higher contrast**; **colorblind-friendly colors** that also apply to the price check; starter mode and the tour), your GGG account, Discord status and notifications, **characters** (several characters, each with its own builds, campaign, atlas, owned gear and map log; switch from the top bar or automatically from the game log), updates, backups (plus automatic daily ones), sync with the web version on your phone, the OBS stream overlay, display options and **Report a problem**.
+General options and your builds, a **hotkey recorder**, **Look and feel** (five themes: **Exile**, the default deep-slate look, plus **Contrast**, Dark minimal, Modern and Path of Exile; animations that respect Windows "reduce motion"; minimal sounds with a volume slider; **text size** from 90% to 150% with Ctrl + plus / minus / 0; **higher contrast**; **colorblind-friendly colors** that also apply to the price check; starter mode and the tour), your GGG account, Discord status and notifications, **characters** (several characters, each with its own builds, campaign, atlas, owned gear and map log; switch from the top bar or automatically from the game log), updates, backups (plus automatic daily ones), sync with the web version on your phone, the OBS stream overlay, display options and **Report a problem**.
 
 - **Desktop tools**, in sections: *In game* (game log, price check, Path of Building numbers, cheat sheets), *Trading* (trade requests, stash highlight, chat scanner, price alerts), *Streaming and phone* (OBS page, phone screen, Twitch) and *News and rules*.
 - **Media:** a YouTube / YouTube Music / Twitch / Kick / SoundCloud **mini player** that stays on top of the game (with click-through, volume and see-through), and **Now playing** controls for whatever plays in Windows (Spotify, Apple Music, Netflix or YouTube in your browser, Stremio…). Netflix, Hulu, Disney+, Apple Music and similar can't play inside the app because they need copy protection (Widevine) it doesn't have.
@@ -210,6 +210,7 @@ Recent releases (every one is in the [changelog](CHANGELOG.md)):
 
 | Version | Highlights |
 |---|---|
+| 1.74 | **Stat impact in the build history**, PoE 2 history and build compare, saved panel layouts, Contrast theme |
 | 1.73 | **Panels:** several pages side by side, dragged and resized like an editor, with ready-made layouts; pop a page out to a second monitor |
 | 1.72 | **PoE 2 weapon sets and passive power** on the Build page tree; price checks compare against both weapon sets and every charm slot |
 | 1.71 | **Open the game's Build Planner files** on the PoE 2 Build page; 1.0.0c data and reset notes |
