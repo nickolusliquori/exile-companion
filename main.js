@@ -2056,14 +2056,13 @@ async function runSmoke() {
       if (/rate-limit/i.test(out)) { const sec = +((out.match(/again in (\d+)s/) || [])[1] || 30); await wait((sec + 3) * 1000); await js(priceWin.webContents, "document.getElementById('again')&&document.getElementById('again').click()"); await readOut(); }
       // 1.75: the price has a range, a confidence and an asking price; a verdict line; the loot filter line; What sets the price
       await wait(1500);
-      let smart = await js(priceWin.webContents, "({listed:/Cheapest listed/.test(document.getElementById('main').innerText),conf:!!document.querySelector('.pill.conf'),ask:/Ask .+ quick/.test(document.getElementById('main').innerText),verdict:(document.querySelector('.verdict')||{}).className||'',flt:(document.querySelector('.flt')||{}).textContent||'',drv:!!document.getElementById('drivers')})");
+      let smart = await js(priceWin.webContents, "({listed:/Cheapest listed/i.test(document.getElementById('main').innerText),conf:!!document.querySelector('.pill.conf'),ask:/Ask .+ quick/i.test(document.getElementById('main').innerText),verdict:(document.querySelector('.verdict')||{}).className||'',flt:(document.querySelector('.flt')||{}).textContent||'',drv:!!document.getElementById('drivers')})");
       if (smart && smart.drv) {
         await js(priceWin.webContents, "document.getElementById('drivers').click()");
         for (let i = 0; i < 50; i++) { await wait(1000); const d = await js(priceWin.webContents, "DRV&&{busy:DRV.busy,rows:DRV.rows.length,errs:DRV.rows.filter(r=>r.err).map(r=>r.err)}"); smart.drvRun = d; if (d && !d.busy) break; }
       }
       const smartOk = !!smart && (!smart.listed || (smart.conf && smart.ask && /verdict (sell|vendor|wear)/.test(smart.verdict))) && /Loot filter/.test(smart.flt) && (!smart.drvRun || smart.drvRun.rows >= 1);
       if (!smartOk) { setGame("poe1", "smoke"); return { ok: false, info: "smarter price check: " + JSON.stringify(smart).slice(0, 400) }; }
-      try { const im = await priceWin.webContents.capturePage(); const b64 = im.toJPEG(85).toString("base64"); for (let i = 0; i * 3000 < b64.length; i++) console.log("IMG price175 " + i + " " + b64.slice(i * 3000, (i + 1) * 3000)); } catch (e) { console.log("capture " + e.message); }   // TEMP
       // currency: the live bulk exchange (ratio, stock, sellers)
       showPrice("Item Class: Stackable Currency\r\nRarity: Currency\r\nOrb of Alchemy\r\n--------\r\nStack Size: 10/20\r\n--------\r\n");
       let bulk = "";
