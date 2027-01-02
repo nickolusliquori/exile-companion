@@ -2,6 +2,21 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.75.0] - 2027-01-02
+
+### Added
+- **A smarter price check.**
+  - Each seller counts once, so one seller with a pile of copies doesn't set the price.
+  - Bait and price-fixing listings (far under every other seller) are left out of the price and struck through in the list.
+  - The price now comes with a range, a confidence level (from how many sellers there are and how close their prices are) and an asking price: *quick* at the cheapest real listing, *patient* at the typical one.
+  - When nothing like a rare is listed even after loosening its mods, the bare base is priced as a floor.
+- **Wear it / Sell it / Vendor it.** One line at the top of the price window for gear. *Wear it* when your Path of Building says it beats what you have (and by how much), *Sell it* when it's worth at least 1 exalted (PoE 2) or 5 chaos (PoE 1), otherwise *Vendor it*.
+- **What sets the price?** A button for rares prices the item again without each of its main mods (up to four). It shows how much the price falls without each, so you can see which mods the value comes from. The searches wait for the trade site's rate limit, and Open on trade site still opens your main search.
+- **Which loot filter rule shows it.** The price window reads your own loot filter (the newest .filter in the game's My Games folder, or the one you pick) and says which rule shows or hides the item, with its colours, size, sound, beam and map icon. Conditions the copied item can't show, such as area level, are named. The filter file is only read, never changed.
+
+### Changed
+- **Electron 45.8.3.**
+
 ## [1.74.0] - 2026-12-31
 
 ### Added

@@ -2054,6 +2054,16 @@ async function runSmoke() {
       await readOut();
       // back-to-back test runs can meet GGG's rate limit: wait as told, then search once more
       if (/rate-limit/i.test(out)) { const sec = +((out.match(/again in (\d+)s/) || [])[1] || 30); await wait((sec + 3) * 1000); await js(priceWin.webContents, "document.getElementById('again')&&document.getElementById('again').click()"); await readOut(); }
+      // 1.75: the price has a range, a confidence and an asking price; a verdict line; the loot filter line; What sets the price
+      await wait(1500);
+      let smart = await js(priceWin.webContents, "({listed:/Cheapest listed/.test(document.getElementById('main').innerText),conf:!!document.querySelector('.pill.conf'),ask:/Ask .+ quick/.test(document.getElementById('main').innerText),verdict:(document.querySelector('.verdict')||{}).className||'',flt:(document.querySelector('.flt')||{}).textContent||'',drv:!!document.getElementById('drivers')})");
+      if (smart && smart.drv) {
+        await js(priceWin.webContents, "document.getElementById('drivers').click()");
+        for (let i = 0; i < 50; i++) { await wait(1000); const d = await js(priceWin.webContents, "DRV&&{busy:DRV.busy,rows:DRV.rows.length,errs:DRV.rows.filter(r=>r.err).map(r=>r.err)}"); smart.drvRun = d; if (d && !d.busy) break; }
+      }
+      const smartOk = !!smart && (!smart.listed || (smart.conf && smart.ask && /verdict (sell|vendor|wear)/.test(smart.verdict))) && /Loot filter/.test(smart.flt) && (!smart.drvRun || smart.drvRun.rows >= 1);
+      if (!smartOk) { setGame("poe1", "smoke"); return { ok: false, info: "smarter price check: " + JSON.stringify(smart).slice(0, 400) }; }
+      try { const im = await priceWin.webContents.capturePage(); const b64 = im.toJPEG(85).toString("base64"); for (let i = 0; i * 3000 < b64.length; i++) console.log("IMG price175 " + i + " " + b64.slice(i * 3000, (i + 1) * 3000)); } catch (e) { console.log("capture " + e.message); }   // TEMP
       // currency: the live bulk exchange (ratio, stock, sellers)
       showPrice("Item Class: Stackable Currency\r\nRarity: Currency\r\nOrb of Alchemy\r\n--------\r\nStack Size: 10/20\r\n--------\r\n");
       let bulk = "";
@@ -2078,7 +2088,7 @@ async function runSmoke() {
       // a brand-new league (launch day) can have nothing listed yet: the search still has to reach PoE 2's trade site
       const fresh = /No listings|No matches/i.test(out) && /PoE2 · League/.test(out);
       const ok2 = fresh || (/Cheapest listed/i.test(out) && / ex\b/.test(out) && /exalted/i.test(out) && /PoE2 · League/.test(out));
-      return { ok: ok2 && back && cfg.game === "poe1", info: `${ui} · overlay: Act 1 route, here at Clearfell${fresh ? " · NOTE: nothing listed yet in this league" : ""} · back to ${cfg.game} · price window: ${out.replace(/\s+/g, " ").slice(-700)} · bulk: ${bulkAuth ? "NOTE: GGG's bulk exchange needs a trade-site sign-in now; the window says so · " : ""}${(bulk.match(/Best ratio[\s\S]{0,40}/) || [""])[0].replace(/\s+/g, " ")}` };
+      return { ok: ok2 && back && cfg.game === "poe1", info: `${ui} · overlay: Act 1 route, here at Clearfell${fresh ? " · NOTE: nothing listed yet in this league" : ""} · back to ${cfg.game} · 1.75: ${JSON.stringify(smart).slice(0, 300)} · price window: ${out.replace(/\s+/g, " ").slice(-700)} · bulk: ${bulkAuth ? "NOTE: GGG's bulk exchange needs a trade-site sign-in now; the window says so · " : ""}${(bulk.match(/Best ratio[\s\S]{0,40}/) || [""])[0].replace(/\s+/g, " ")}` };
     });
     // Windows media controls ("now playing"): must answer; nothing playing is fine
     await run("Windows media bridge answers", async () => {

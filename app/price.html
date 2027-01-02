@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self' file:; img-src data: https://web.poecdn.com; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self' file:; style-src 'unsafe-inline'; font-src 'self' file:; img-src data: https://web.poecdn.com; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Price check</title>
 <style>
 /* bundled fonts (SIL Open Font License, see fonts/OFL-*.txt): Cinzel trimmed to the characters used, Source Sans 3 unmodified */
@@ -50,6 +50,22 @@ th{color:var(--muted);font-weight:600;font-size:10px;text-transform:uppercase}
 .mod span{flex:1}
 .mod.nomatch{opacity:.45}
 .row{display:flex;gap:6px;flex-wrap:wrap}
+.sumrow{gap:10px;flex-wrap:wrap;color:var(--muted);margin:2px 0 4px}
+.pill.conf.high{color:var(--good);border-color:var(--good)}.pill.conf.medium{color:var(--warn);border-color:var(--warn)}.pill.conf.low{color:var(--bad);border-color:var(--bad)}
+tr.bait td{opacity:.45;text-decoration:line-through}
+.flt{border-top:1px solid var(--line);padding-top:5px;margin-top:4px}
+.flt select{max-width:220px}
+.fltsw{display:inline-block;padding:1px 8px;border:2px solid transparent;font-weight:600;font-family:var(--display)}
+.drv{border:1px solid var(--line);border-radius:3px;padding:6px 8px;margin:4px 0;display:grid;gap:4px}
+.drvrow{display:grid;grid-template-columns:minmax(0,1fr) 70px auto;gap:8px;align-items:center;font-size:11.5px}
+.drvrow .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drvrow .bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.drvrow .bar i{display:block;height:100%;background:var(--gold)}
+.drvrow .hi{color:var(--good);font-weight:600}.drvrow .mid{color:var(--warn)}.drvrow .lo{color:var(--muted)}
+.verdict{display:flex;gap:8px;align-items:baseline;padding:7px 10px;border-radius:3px;margin:0 0 6px;border:1px solid var(--line);background:var(--panel)}
+.verdict b{font-size:13px;letter-spacing:.02em;text-transform:uppercase}
+.verdict.wear{border-color:var(--good)}.verdict.wear b{color:var(--good)}
+.verdict.sell{border-color:var(--gold)}.verdict.sell b{color:var(--gold)}
+.verdict.vendor b{color:var(--muted)}
 button.b{font:inherit;color:var(--text);background:var(--panel);border:1px solid #353d50;border-radius:2px;padding:5px 10px;cursor:pointer}
 button.b.p{background:var(--gold);color:#fff;font-weight:700}
 .up{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px;display:grid;gap:4px}
@@ -128,6 +144,7 @@ A();addEventListener("storage",function(e){if(!e.key||e.key==="ec330.state")A()}
 <header id="hdr"><div class="t"><div class="nm" id="nm">Price check</div><div class="base" id="base">Hover an item in game, press Ctrl+C, then Ctrl+D</div></div><button class="pin" id="pin" aria-label="Keep this window open" aria-pressed="false" title="Pin: keep this window open when the mouse moves away">📌</button><button class="x" id="close" aria-label="Close">×</button></header>
 <main id="main"></main>
 <footer id="foot">Esc closes this window</footer>
+<script src="filtermatch.js"></script>
 <script>
 "use strict";
 const D=window.exileDesktop;
@@ -474,6 +491,8 @@ function tradeExtras(query){
 let SR=null,LAST_QUERY=null;
 const MAX_FETCH=50;
 async function tradeWaitMs(url){try{return D&&D.tradeWait?(+await D.tradeWait(url))||0:0}catch(e){return 0}}
+// a side search (the base's floor, what sets the price) mustn't replace the main one behind Open on trade site / Show more
+async function sideSearch(query){const k={id:lastSearchId,SR,Q:LAST_QUERY};try{return await tradeSearch(query)}finally{lastSearchId=k.id;SR=k.SR;LAST_QUERY=k.Q}}
 async function tradeSearch(query){
   const g=GEN;
   if(!STATIC||STATIC_FOR!==API())loadStatic().catch(()=>{});   // currency icons for the prices (GGG's trade data, cached for a day)
@@ -508,11 +527,23 @@ function toListing(x){const L=x.listing||{},a=L.account||{},it=x.item||{};
   return {id:x.id,amount:L.price&&L.price.amount,currency:L.price&&L.price.currency,seller:a.name||"",ign:a.lastCharacterName||"",online:onlineOf(a),indexed:L.indexed,
     ilvl:it.ilvl||null,stack:it.stackSize||null,whisper:L.whisper||"",item:it,mine:!!(ACCOUNT&&a.name===ACCOUNT)}}
 function toChaos(l){const r=rates&&rates[l.currency];return r!=null?l.amount*r:null}
+/* What the listings say an item is worth (1.75). Each seller counts once (their cheapest), so one seller with a pile
+   of copies doesn't set the price. Listings far under what everyone else asks (less than 45% of the middle of the
+   cheapest ten sellers, when there are at least four) are taken as bait or price-fixing and left out, and marked.
+   Confidence: how many sellers are left and how far apart their prices are. */
+const medOf=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
 function summarize(listings){
-  const ch=listings.filter(l=>!l.mine).map(toChaos).filter(v=>v!=null).sort((a,b)=>a-b);
-  if(!ch.length)return null;
-  const top=ch.slice(0,Math.min(5,ch.length));
-  return {min:ch[0],typical:top[Math.floor(top.length/2)]};
+  const rows=listings.filter(l=>!l.mine).map(l=>({l,c:toChaos(l)})).filter(x=>x.c!=null).sort((a,b)=>a.c-b.c);
+  if(!rows.length)return null;
+  const seen=new Set(),per=[];rows.forEach(x=>{const k=x.l.seller||x.l.id;if(!seen.has(k)){seen.add(k);per.push(x)}});
+  const ref=medOf(per.slice(0,10).map(x=>x.c)),bait=new Set();
+  if(per.length>=4&&ref>0)rows.forEach(x=>{if(x.c<ref*0.45)bait.add(x.l.id)});
+  let good=per.filter(x=>!bait.has(x.l.id));if(!good.length){good=per;bait.clear()}
+  const v=good.map(x=>x.c),top=v.slice(0,Math.min(5,v.length));
+  const min=v[0],typical=top[Math.floor(top.length/2)],hi=v[Math.min(v.length-1,Math.max(2,Math.floor(Math.min(10,v.length)*.6)))];
+  const spread=min>0?typical/min:9,n=good.length;
+  const conf=n>=8&&spread<=1.5?"high":n>=4&&spread<=2.5?"medium":"low";
+  return {min,typical,lo:min,hi:Math.max(hi,typical),n,conf,bait:[...bait],quick:min,patient:Math.max(typical,min)};
 }
 /* ---------- bulk exchange (currency and other stackables): who sells how many, at what ratio ---------- */
 let STATIC=null,STATIC_FOR=null,ICON=new Map();
@@ -571,7 +602,41 @@ function sparkSvg(sp){
 const divTxt=c=>rates&&rates.divine?` · ${(c/rates.divine).toFixed(2)} div`:"";
 const ago=t=>{if(!t)return"";const m=Math.round((Date.now()-new Date(t).getTime())/60000);return m<60?m+"m":m<1440?Math.round(m/60)+"h":Math.round(m/1440)+"d"};
 
-let UPG=null,EXTRA="",WIKI="",TREND=null,LAST_STATE=null,PBX=null;
+let UPG=null,EXTRA="",WIKI="",TREND=null,LAST_STATE=null,PBX=null,DRV=null,FILT=null;
+/* ---------- which rule of your loot filter shows this item (1.75; reads the file, never changes it) ----------
+   The newest .filter in the game's My Games folder is taken as yours unless you pick another (remembered per game). */
+const FILT_CACHE=new Map();
+const FILT_KEY=()=>"ec.filterPick."+(P2()?"poe2":"poe1");
+async function loadFilterRule(){
+  if(!D||!D.listFilters||!D.readFilter||!window.FilterMatch)return;
+  const it=item;
+  try{const l=await D.listFilters();const files=(l&&l.files)||[];
+    if(!files.length){FILT={none:true};if(it===item&&LAST_STATE)render(LAST_STATE);return}
+    let pick=null;try{pick=localStorage.getItem(FILT_KEY())}catch(e){}
+    const f=files.find(x=>x.name===pick)||files[0];
+    const ck=f.name+"|"+f.modified;let blocks=FILT_CACHE.get(ck);
+    if(!blocks){const r=await D.readFilter(f.name);if(!r||!r.ok){FILT={err:(r&&r.error)||"Couldn't read it.",files,name:f.name};if(it===item&&LAST_STATE)render(LAST_STATE);return}
+      blocks=FilterMatch.parseFilter(r.data);FILT_CACHE.clear();FILT_CACHE.set(ck,blocks)}
+    if(it!==item)return;
+    const res=FilterMatch.matchItem(blocks,it);
+    FILT={files,name:f.name,res,look:FilterMatch.looks(res)}}
+  catch(e){FILT={err:e.message}}
+  if(it===item&&LAST_STATE)render(LAST_STATE);
+}
+function filterHtml(){
+  if(!FILT)return "";
+  if(FILT.none)return `<div class="flt small muted">Loot filter: no .filter files in your game's My Games folder.</div>`;
+  const pick=FILT.files&&FILT.files.length>1?`<select id="fltPick" class="small" aria-label="Your loot filter">${FILT.files.map(f=>`<option${f.name===FILT.name?" selected":""}>${esc(f.name)}</option>`).join("")}</select>`:`<b>${esc(FILT.name||"")}</b>`;
+  if(FILT.err)return `<div class="flt small">Loot filter ${pick}: <span class="err">${esc(FILT.err)}</span></div>`;
+  const b=FILT.res.block,L=FILT.look,rgb=a=>a&&a.length>=3?`rgba(${+a[0]},${+a[1]},${+a[2]},${a[3]!=null?(+a[3])/255:1})`:null;
+  if(!b)return `<div class="flt small">Loot filter ${pick}: no rule matches it, so it shows with the game's default look.</div>`;
+  const tc=rgb(L.SetTextColor)||"#c8c8c8",bc=rgb(L.SetBorderColor),bg=rgb(L.SetBackgroundColor)||"rgba(0,0,0,.7)";
+  const sw=`<span class="fltsw" style="color:${tc};background:${bg};${bc?`border-color:${bc}`:""};font-size:${Math.max(10,Math.min(16,(+((L.SetFontSize||[])[0])||32)/3))}px">${esc(item.name||item.base)}</span>`;
+  const extra=[L.SetFontSize&&`size ${L.SetFontSize[0]}`,L.PlayAlertSound&&`sound ${L.PlayAlertSound[0]}`,L.CustomAlertSound&&"custom sound",L.MinimapIcon&&`map icon: ${L.MinimapIcon.slice(1).join(" ").toLowerCase()}`,L.PlayEffect&&`${String(L.PlayEffect[0]).toLowerCase()} beam`].filter(Boolean);
+  const tier=(b.note.match(/\$type->(\S+)/)||[])[1],tr=(b.note.match(/\$tier->(\S+)/)||[])[1];
+  return `<div class="flt small">Loot filter ${pick}: <b class="${b.kind==="Hide"?"bad":"good"}">${b.kind==="Hide"?"hidden":b.kind==="Minimal"?"shown small":"shown"}</b> by the rule at line ${b.line}${tier?` <span class="muted">(${esc(tier)}${tr?" · "+esc(tr):""})</span>`:""}${b.kind!=="Hide"?`<div class="row" style="gap:8px;margin-top:3px">${sw}<span class="muted">${esc(extra.join(" · "))}</span></div>`:""}${FILT.res.unsure.length?`<div class="muted">If the ${esc(FILT.res.unsure.map(u=>u.replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase()).join(", "))} fit${FILT.res.unsure.length===1?"s":""}; the copied item doesn't say.</div>`:""}</div>`;
+}
+
 const trendTxt=ch=>ch==null?"":`<span class="trend ${ch>=0?"up":"down"}">${ch>=0?"▲":"▼"} ${Math.abs(ch).toFixed(1)}% in 7 days</span>`;
 const wikiText=s=>String(s||"").replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]+>/g,"").replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g,"$1").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&").replace(/&#39;/g,"'").replace(/&quot;/g,'"').trim();
 async function loadWiki(it){
@@ -675,7 +740,8 @@ function listingsHtml(state){
   const showStack=ls.some(l=>l.stack>1),showIlvl=/^(rare|magic|normal)$/.test(item.rarity);
   const more=SR&&SR.ids.length>SR.fetched&&SR.fetched<MAX_FETCH;
   return `<table class="listings"><thead><tr><th>Price</th><th>≈ ${UNIT_NAME()}</th>${showStack?"<th>Stack</th>":""}${showIlvl?"<th>iLvl</th>":""}<th>Listed</th><th>Seller</th></tr></thead><tbody>${rows.map(({l,i,n})=>{const c=toChaos(l);
-    return `<tr class="lr${l.mine?" mine":""}${OPEN_ROW===i?" open":""}" data-row="${i}" tabindex="0"><td class="pr">${l.item&&l.item.icon&&/^https:\/\/web\.poecdn\.com\//.test(l.item.icon)?`<img class="lico" src="${esc(l.item.icon)}" alt="" loading="lazy">`:""}${esc(l.amount)} ${coin(l.currency)}${n>1?` <span class="pill" title="This seller lists ${n} of these at this price">×${n}</span>`:""}</td><td>${c!=null?cur(c).replace(/c$| ex$/,""):"–"}</td>${showStack?`<td>${l.stack||1}</td>`:""}${showIlvl?`<td>${l.ilvl||"–"}</td>`:""}<td>${ago(l.indexed)}</td><td class="sel">${dot(l.online)}${sellerName(l)}</td></tr>${OPEN_ROW===i?`<tr class="detail"><td colspan="6"><div class="imods">${itemMods(l.item)}</div>${l.whisper?`<button class="b sm" data-wh="${i}">Copy whisper</button>`:""}</td></tr>`:""}`}).join("")}</tbody></table>
+    const bt=state.sum&&state.sum.bait&&state.sum.bait.includes(l.id);
+    return `<tr class="lr${l.mine?" mine":""}${bt?" bait":""}${OPEN_ROW===i?" open":""}" data-row="${i}" tabindex="0"${bt?' title="Priced far under every other seller: probably bait, left out of the price"':""}><td class="pr">${l.item&&l.item.icon&&/^https:\/\/web\.poecdn\.com\//.test(l.item.icon)?`<img class="lico" src="${esc(l.item.icon)}" alt="" loading="lazy">`:""}${esc(l.amount)} ${coin(l.currency)}${n>1?` <span class="pill" title="This seller lists ${n} of these at this price">×${n}</span>`:""}</td><td>${c!=null?cur(c).replace(/c$| ex$/,""):"–"}</td>${showStack?`<td>${l.stack||1}</td>`:""}${showIlvl?`<td>${l.ilvl||"–"}</td>`:""}<td>${ago(l.indexed)}</td><td class="sel">${dot(l.online)}${sellerName(l)}</td></tr>${OPEN_ROW===i?`<tr class="detail"><td colspan="6"><div class="imods">${itemMods(l.item)}</div>${l.whisper?`<button class="b sm" data-wh="${i}">Copy whisper</button>`:""}</td></tr>`:""}`}).join("")}</tbody></table>
     ${more?`<div class="row"><button class="b sm" id="more">Show more (${Math.min(SR.ids.length,MAX_FETCH)-SR.fetched} more)</button></div>`:""}`;
 }
 function bulkHtml(b){
@@ -709,23 +775,31 @@ function render(state){
   LAST_STATE=state;
   const m=$("main");let h="";
   if(EXTRA) h+=EXTRA;
+  h+=verdictHtml(state);
   if(PBX) h+=pobHtml(PBX);
   if(UPG) h+=upgradeHtml(UPG);
   if(state.ninja!=null)h+=`<div class="est"><div class="stat"><div class="k">poe.ninja value</div><div class="v">${cur(state.ninja*(item.stack||1))}</div></div><div class="stat"><div class="k">${item.stack>1?"Each":"In divines"}</div><div class="v">${item.stack>1?cur(state.ninja):(rates&&rates.divine?(state.ninja/rates.divine).toFixed(2):"–")}</div></div></div>`;
   if(TREND!=null||SPARK)h+=`<div class="trendrow">${sparkSvg(SPARK)}${TREND!=null?trendTxt(TREND):""}</div>`;
-  if(state.sum)h+=`<div class="est"><div class="stat"><div class="k">Cheapest listed</div><div class="v">${cur(state.sum.min)}</div></div><div class="stat"><div class="k">Typical (low 5)</div><div class="v">${cur(state.sum.typical)}</div></div></div>`;
+  if(state.sum){const S2=state.sum;h+=`<div class="est"><div class="stat"><div class="k">Cheapest listed</div><div class="v">${cur(S2.min)}</div></div><div class="stat"><div class="k">Typical (low 5)</div><div class="v">${cur(S2.typical)}</div></div></div>`;
+    if(S2.n!=null)h+=`<div class="row small sumrow"><span title="From the cheapest seller to the middle of the cheapest ten">Range ${cur(S2.lo)}–${cur(S2.hi)}</span><span class="pill conf ${S2.conf}" title="${S2.n} seller${S2.n===1?"":"s"}; ${S2.conf==="high"?"close prices, plenty of sellers":S2.conf==="medium"?"a few sellers or spread-out prices":"very few sellers or prices all over the place"}">${S2.conf} confidence</span><span title="Quick: at the cheapest real listing. Patient: at the typical price.">Ask ${cur(S2.quick)} quick · ${cur(S2.patient)} patient</span>${S2.bait.length?`<span class="muted" title="Priced far under every other seller: usually bait or price-fixing">${S2.bait.length} bait listing${S2.bait.length===1?"":"s"} left out</span>`:""}</div>`}
+  if(DRV)h+=driversHtml(DRV);
+  if(state.floor)h+=`<div class="est"><div class="stat"><div class="k">Bare base (floor)</div><div class="v">${cur(state.floor.typical)}</div></div><div class="stat"><div class="k">Bases listed</div><div class="v">${state.floor.total}</div></div></div>`;
   if(state.info)h+=infoHtml();
   if(state.bulk!==undefined||state.exchange)h+=tradeOptsHtml(true);
   else if(F)h+=chipsHtml()+tradeOptsHtml(false);
   if(state.mods)h+=modsHtml(state);
-  if(F&&state.bulk===undefined&&!state.exchange)h+=`<div class="row"><button class="b" id="again">Search again</button>${lastSearchId?`<button class="b" id="open">Open on trade site</button>`:""}${lastSearchId&&LAST_QUERY&&D&&D.watchSearch?`<button class="b" id="watch" title="Get an alert when new listings appear in this search">Watch</button>`:""}</div>`;
+  const canDrv=item.rarity==="rare"&&MODS&&MODS.filter(x=>x.on&&x.id).length>=2&&state.sum&&!DRV;
+  if(F&&state.bulk===undefined&&!state.exchange)h+=`<div class="row"><button class="b" id="again">Search again</button>${canDrv?`<button class="b" id="drivers" title="Price it again without each of its main mods, to see which ones its value comes from (a few extra trade searches, spaced out)">What sets the price?</button>`:""}${lastSearchId?`<button class="b" id="open">Open on trade site</button>`:""}${lastSearchId&&LAST_QUERY&&D&&D.watchSearch?`<button class="b" id="watch" title="Get an alert when new listings appear in this search">Watch</button>`:""}</div>`;
   if(state.status)h+=`<p class="status ${state.statusCls||""}">${esc(state.status)}</p>`;
   if(state.total!=null&&state.listings)h+=`<p class="status" style="margin:0">${state.total} listed${state.sum?divTxt(state.sum.typical):""}${SR&&SR.listings.length?` · showing ${SR.listings.length}`:""}</p>`;
   h+=listingsHtml(state);
   if(state.bulk)h+=bulkHtml(state.bulk);
+  h+=filterHtml();
   if(WIKI)h+=WIKI;
   h+=`<div class="row">${state.exchange||state.bulk!==undefined?`<button class="b sm" id="openEx">Open bulk exchange</button>`:""}<button class="b sm" id="wiki">Wiki</button><button class="b sm" id="poedb">${P2()?"poe2db":"poedb"}</button>${D&&D.toCraft&&!P2()&&/^(rare|magic|normal)$/.test(item.rarity)&&!/Maps|Gem|Currency|Flask|Jewel/i.test(item.cls)?`<button class="b sm" id="craft">Craft lab</button>`:""}</div>`;
   m.innerHTML=h;
+  const dv=$("drivers");if(dv)dv.onclick=()=>priceDrivers(state);
+  const fp=$("fltPick");if(fp)fp.onchange=()=>{try{localStorage.setItem(FILT_KEY(),fp.value)}catch(e){}FILT=null;loadFilterRule()};
   const o=$("open");if(o)o.onclick=()=>D.openExternal(SEARCH_WEB(league,lastSearchId));
   $("wiki").onclick=()=>D.openExternal(wikiUrl(item));
   $("poedb").onclick=()=>D.openExternal((P2()?"https://poe2db.tw/us/search?q=":"https://poedb.tw/us/search?q=")+encodeURIComponent(item.rarity==="unique"||item.rarity==="gem"||item.rarity==="divination card"?item.name:item.base));
@@ -769,6 +843,46 @@ function pobHtml(p){
     <div class="pobrow">${parts.length?parts.join(""):`<span class="muted">No change to your main numbers.</span>`}</div>
     ${s.all.length>1?`<div class="small muted">${s.all.slice(1).map(x=>`${esc(sl(x.slot))}: DPS ${x.dpsPct>=0?"+":""}${x.dpsPct.toFixed(1)}%, EHP ${x.ehpPct>=0?"+":""}${x.ehpPct.toFixed(1)}%`).join(" · ")}</div>`:""}</div>`;
 }
+/* One line on what to do with it (1.75): wear it if your Path of Building says it's better than what you have, sell it
+   if it's worth something, otherwise vendor or salvage it. Only for gear, and only once there's something to go on. */
+const SELL_MIN=()=>P2()&&rates&&rates.exalted?rates.exalted:5;   // 1 exalted in PoE 2, 5 chaos in PoE 1 (prices are kept in chaos)
+function verdictHtml(state){
+  if(!/^(rare|unique|magic)$/.test(item.rarity)||/Currency|Gem|Map|Waystone|Tablet|Fragment|Jewel|Rune|Soul Core|Idol/i.test(item.cls||""))return "";
+  const b=PBX&&!PBX.loading&&PBX.best,val=state.sum?state.sum.typical:state.ninja!=null?state.ninja:null;
+  const wear=b&&(b.dpsPct>=2&&b.ehpPct>-3||b.ehpPct>=4&&b.dpsPct>-2);
+  let cls,head,why;
+  if(wear){cls="wear";head="Wear it";why=`${b.dpsPct>=0?"+":""}${b.dpsPct.toFixed(1)}% DPS, ${b.ehpPct>=0?"+":""}${b.ehpPct.toFixed(1)}% effective HP over your ${esc(String(b.slot).replace(/ Swap$/," (weapon set 2)"))}${val!=null&&val>=SELL_MIN()?`. It also sells for about ${cur(val)}.`:"."}`}
+  else if(val!=null&&val>=SELL_MIN()){cls="sell";head="Sell it";why=`About ${cur(val)}${state.sum&&state.sum.conf==="low"?" (few listings, so price it a little high and see)":""}.${b?" It isn't an upgrade for your build.":""}`}
+  else if(val!=null||state.total===0||state.floor){cls="vendor";head=state.floor?"Probably vendor it":"Vendor it";why=state.floor?`Nothing like it is listed; the bare base goes for ${cur(state.floor.typical)}.`:`Worth under ${cur(SELL_MIN())}${b?", and not an upgrade for your build":""}.`}
+  else return "";
+  return `<div class="verdict ${cls}" role="status"><b>${head}</b> <span>${why}</span></div>`;
+}
+/* ---------- what sets the price (1.75) ----------
+   For up to four of the ticked mods: the same search without that one. If the price falls a lot without it, that mod
+   is what buyers pay for. Searches wait for the trade site's rate limit between them; a newer price check stops them. */
+async function priceDrivers(state){
+  const g=GEN,base=state.sum&&state.sum.typical;if(!MODS||!base)return;
+  const on=MODS.map((x,i)=>({x,i})).filter(o=>o.x.on&&o.x.id).slice(0,4);
+  DRV={busy:true,rows:[],base};render(LAST_STATE);
+  for(const {x,i} of on){
+    if(g!==GEN)return;
+    const w=await tradeWaitMs(SEARCH_API("x"));if(w>20000){DRV.note="The trade site's limit is close, so the rest were skipped.";break}
+    if(w>0){DRV.wait=Math.ceil(w/1000);render(LAST_STATE);await new Promise(r=>setTimeout(r,w+250))}
+    DRV.wait=0;
+    const mods=MODS.map((m,k)=>k===i?{...m,on:false}:m);
+    try{const {groups}=rareGroups(mods);const r=await sideSearch(queryFor(item,F,groups));if(g!==GEN)return;
+      const sm=summarize(r.listings);DRV.rows.push({text:x.text,total:r.total,typical:sm?sm.typical:null})}
+    catch(e){if(e.message===STALE||g!==GEN)return;DRV.rows.push({text:x.text,err:e.message})}
+    render(LAST_STATE);
+  }
+  DRV.busy=false;render(LAST_STATE);
+}
+function driversHtml(d){
+  const rows=[...d.rows].map(r=>({...r,drop:r.typical!=null&&d.base?(d.base-r.typical)/d.base:null})).sort((a,b)=>(b.drop??-9)-(a.drop??-9));
+  return `<div class="drv"><div class="small"><b>What sets the price</b> <span class="muted">(the price without each mod)</span>${d.busy?` <span class="muted">${d.wait?`waiting ${d.wait}s for the trade site…`:"searching…"}</span>`:""}</div>
+    ${rows.map(r=>`<div class="drvrow"><span class="t">${esc(r.text)}</span>${r.err?`<span class="err">${esc(r.err)}</span>`:r.drop==null?`<span class="muted">nothing to compare</span>`:`<span class="bar"><i style="width:${Math.max(2,Math.min(100,Math.round(Math.max(0,r.drop)*100)))}%"></i></span><span class="${r.drop>=.25?"hi":r.drop>=.1?"mid":"lo"}">${r.drop>0?`−${Math.round(r.drop*100)}% without it`:"no difference"}</span>`}</div>`).join("")}
+    ${!d.busy&&rows.length?`<div class="small muted">${rows[0]&&rows[0].drop>=.25?`Most of the value is in <b>${esc(rows[0].text)}</b>.`:"No single mod carries the price; it's the combination."}${d.note?" "+esc(d.note):""}</div>`:""}</div>`;
+}
 function needFor(n){return n<=2?n:Math.max(2,Math.ceil(n*0.6))}
 /* Each price check gets a number. A newer check (the next Ctrl+D) makes older ones stale: they stop sending
    trade requests and never draw over the new item. */
@@ -777,11 +891,8 @@ const STALE="__stale__";
 const renderIf=(g,st)=>{if(g===GEN)render(st)};
 /* ---------- searching ---------- */
 let MODS=null,NINJA_V=null,BASE_NOTE="",BULK_NOTE="";
-async function runSearch(auto){
-  const g=GEN,mods=MODS;
-  const keep={mods,ninja:NINJA_V,unmatched:mods?mods.filter(x=>!x.id&&x.kind!=="implicit").length:0};
-  OPEN_ROW=null;
-  renderIf(g,{...keep,status:"Searching the trade site…"});
+// the trade-site stat groups for a rare's ticked mods (used by the search and by "What sets the price")
+function rareGroups(mods){
   const val=x=>{const v={};if(x.min!=null&&x.min!=="")v.min=+x.min;if(x.max!=null&&x.max!=="")v.max=+x.max;
     // a "reduced" mod is a negative value on the trade site: 10% reduced means at most -8 or so
     if(x.v!=null&&x.v<0&&v.min!=null&&v.max==null){v.max=v.min;delete v.min}return v};
@@ -797,8 +908,17 @@ async function runSearch(auto){
     if(filters.length)groups.push({type:"and",filters});
     if(modFilters.length)groups.push(OPTS.match==="count"&&modFilters.length>1?{type:"count",value:{min:need},filters:modFilters}:{type:"and",filters:modFilters});
   }
+  return {groups,filters,modFilters,need};
+}
+async function runSearch(auto){
+  const g=GEN,mods=MODS;
+  const keep={mods,ninja:NINJA_V,unmatched:mods?mods.filter(x=>!x.id&&x.kind!=="implicit").length:0};
+  OPEN_ROW=null;
+  renderIf(g,{...keep,status:"Searching the trade site…"});
+  let {groups,filters,modFilters,need}=rareGroups(mods);
   const q=queryFor(item,F,groups);
   try{let r;try{r=await tradeSearch(q)}catch(e){
+
       // a magic item's base guessed with its prefix still on: try again without it
       if(item.baseAlt&&q.type&&/base|type|unknown/i.test(e.message||"")){item.base=item.baseAlt;item.baseAlt=null;q.type=item.base;r=await tradeSearch(q)}else throw e}
     let note="";
@@ -812,8 +932,12 @@ async function runSearch(auto){
       if(!r.total&&await room()){tries++;modFilters.forEach(f=>{if(f.value.min!=null)f.value.min=Math.floor(f.value.min*0.8);delete f.value.max});r=await tradeSearch(q);if(r.total)note=(note?note+" ":"")+"Minimums lowered by 20%."}
     }
     if(mods&&!modFilters.length&&!filters.length)note=note||"None of this item's mods could be matched to the trade site, so this searched by base only.";
+    // still nothing like it listed: price the bare base instead, as a floor (one more search, only with room to spare)
+    let floor=null;
+    if(auto&&mods&&!r.total&&g===GEN&&item.rarity==="rare"&&(await tradeWaitMs(SEARCH_API("x")))<1500){
+      try{const fr=await sideSearch(queryFor(item,F,[]));if(fr.total){const fs=summarize(fr.listings);if(fs)floor={typical:fs.typical,total:fr.total}}}catch(e){if(e.message===STALE)throw e}}
     const sum=summarize(r.listings);
-    renderIf(g,{...keep,listings:r.listings,total:r.total,sum,status:r.total?(note||BASE_NOTE):(mods?"No matches. Untick a mod, lower the number to match or a minimum, then search again.":"No listings match. Loosen a filter above and search again."),statusCls:r.total?(note&&mods&&!modFilters.length?"warn":""):"warn"})}
+    renderIf(g,{...keep,listings:r.listings,total:r.total,sum,floor,status:r.total?(note||BASE_NOTE):floor?"Nothing like this is listed, even with looser mods. The bare base's price is the floor; your mods add to it.":(mods?"No matches. Untick a mod, lower the number to match or a minimum, then search again.":"No listings match. Loosen a filter above and search again."),statusCls:r.total?(note&&mods&&!modFilters.length?"warn":""):"warn"})}
   catch(e){if(e.message!==STALE)renderIf(g,{...keep,status:e.message,statusCls:"err"})}
 }
 const searchRare=(mods,auto)=>{MODS=mods;return runSearch(auto)};
@@ -858,7 +982,7 @@ async function check(text){
   setWait(0);
   try{item=parseItem(text)}catch(e){render({status:"This doesn't look like an item. Hover it in game, press Ctrl+C, then Ctrl+D.",statusCls:"err"});return}
   CUR_TEXT=text;CUR_AT=Date.now();
-  rates=null;lastSearchId=null;UPG=null;EXTRA="";WIKI="";TREND=null;LAST_STATE=null;PBX=null;
+  rates=null;lastSearchId=null;UPG=null;EXTRA="";WIKI="";TREND=null;LAST_STATE=null;PBX=null;DRV=null;FILT=null;
   loadWiki(item).catch(()=>{});
   const cls="r-"+(item.rarity==="divination card"?"divination":item.rarity);
   $("nm").className="nm "+cls;$("hdr").className="h-"+(item.rarity==="divination card"?"divination":item.rarity);$("nm").textContent=item.name||"Unknown item";
@@ -869,6 +993,7 @@ async function check(text){
   // map marks, crafting links and the upgrade check run alongside, not in front of, the price
   const side=P2()?mapHtml(item).catch(()=>"").then(h=>{if(!live())return;EXTRA=h;if(LAST_STATE)render(LAST_STATE)}):Promise.all([mapHtml(item).then(h=>h+craftHtml(item)).catch(()=>""),
     (item.rarity==="rare"||item.rarity==="unique"||item.rarity==="magic")?upgradeCheck(item).catch(()=>null):null]).then(([ex,up])=>{if(!live())return;EXTRA=ex;UPG=up;if(LAST_STATE)render(LAST_STATE)});
+  loadFilterRule();
   if(D&&D.pobCompare&&(item.rarity==="rare"||item.rarity==="unique"||item.rarity==="magic")){PBX={loading:true};
     D.pobCompare(text).then(r=>{if(!live())return;PBX=r&&!r.skip&&!r.off?r:null;if(LAST_STATE)render(LAST_STATE)}).catch(()=>{if(live()){PBX=null;if(LAST_STATE)render(LAST_STATE)}})}
   if(!league){const l=await D.detectLeague();if(!live())return;league=l;$("foot").textContent=footLeague()}

@@ -761,8 +761,8 @@ pending.push((async () => {
     const ids = JSON.stringify(search.body);
     assert(/explicit\.stat_328541901/.test(ids) && /explicit\.stat_1671376347/.test(ids), "PoE 2 mod text (with [Tag|Text] markup) matches trade stats: " + ids);
     const html = el("main").innerHTML;
-    // 1 alch = 0.01 div = 4 ex; listings shown in exalted orbs
-    assert(/>4 ex</.test(html) && /≈ exalted/.test(html), "PoE 2 prices shown in exalted orbs: " + html.replace(/<[^>]+>/g, " ").slice(0, 300));
+    // 1 alch = 0.01 div = 4 ex; listings shown in exalted orbs (the three come from one seller, so the price is their cheapest: 2 ex)
+    assert(/>2 ex</.test(html) && /<td>4<\/td>/.test(html) && /≈ exalted/.test(html), "PoE 2 prices shown in exalted orbs: " + html.replace(/<[^>]+>/g, " ").slice(0, 300));
     assert(calls.some((c) => /poe\.ninja\/poe2\//.test(c.url)) && !calls.some((c) => /poe\.ninja\/poe1\//.test(c.url) || /\/api\/trade\//.test(c.url)), "no PoE 1 requests in PoE 2 mode");
     // unique belt: poe.ninja PoE 2 value (2 div = 800 ex)
     onItem({ text: "Item Class: Belts\nRarity: Unique\nThe Gnashing Sash\nWide Belt\n--------\nItem Level: 80\n", league: "Forbidden Rites", game: "poe2" });
@@ -1346,6 +1346,34 @@ try {
   assert(/html\[data-theme="contrast"\]\{/.test(th) && /\["exile","contrast","minimal","modern","poe"\]/.test(html), "Contrast theme");
   ok("1.74: stat impact in history, PoE 2 history and compare, saved layouts, Contrast theme");
 } catch (e) { fail("1.74: " + e.message); }
+
+// 1.75: a smarter price (bait left out, range, confidence, asking price), a verdict, what sets the price, the loot filter rule
+try {
+  const pr = fs.readFileSync(path.join(root, "app/price.html"), "utf8");
+  const src = pr.match(/const medOf=[\s\S]*?\nfunction summarize\(listings\)\{[\s\S]*?\n\}/)[0];
+  const sm = new Function("toChaos", src + "; return summarize;")((l) => l.amount);
+  const L = (seller, amount, id) => ({ seller, amount, id, mine: false });
+  // a lure at 1 among sellers asking 20-30, and one seller listing the same ring five times at 21
+  const ls = [L("lure", 1, "a"), L("s1", 20, "b"), L("s2", 21, "c"), L("s2", 21, "c2"), L("s2", 21, "c3"), L("s3", 22, "d"), L("s4", 24, "e"), L("s5", 25, "f"), L("s6", 26, "g"), L("s7", 28, "h"), L("s8", 30, "i")];
+  const r = sm(ls);
+  assert(r.bait.join() === "a" && r.min === 20 && r.typical === 22 && r.n === 8 && r.conf === "high" && r.quick === 20, "bait left out, each seller once: " + JSON.stringify(r));
+  assert(sm([L("x", 5, "1"), L("y", 50, "2")]).conf === "low" && sm([L("x", 5, "1"), L("y", 50, "2")]).bait.length === 0, "too few sellers: nothing called bait, low confidence");
+  assert(/async function sideSearch\(query\)/.test(pr) && /function priceDrivers\(state\)/.test(pr) && /const r=await sideSearch\(queryFor\(item,F,groups\)\)/.test(pr), "What sets the price uses side searches that keep the main one");
+  assert(/function verdictHtml\(state\)/.test(pr) && /h\+=verdictHtml\(state\)/.test(pr), "the verdict line");
+  assert(/<script src="filtermatch\.js"><\/script>/.test(pr) && /loadFilterRule\(\);/.test(pr), "the loot filter line");
+  const FM = require(path.join(root, "app/filtermatch.js"));
+  const flt = `Show # $type->currency $tier->s\n  BaseType == "Divine Orb"\n  SetFontSize 45\n  SetTextColor 255 0 0 255\n  PlayAlertSound 6 300\n\nHide # $type->currency $tier->low\n  Class == "Stackable Currency"\n  BaseType "Transmutation"\n  AreaLevel >= 65\n\nShow\n  Rarity Rare\n  TwiceCorrupted True\n  SetFontSize 20\n\nShow\n  Class "Rings"\n  Rarity >= Rare\n  ItemLevel >= 82\n  SetBorderColor 0 240 190\n`;
+  const B = FM.parseFilter(flt);
+  const m1 = FM.matchItem(B, { cls: "Stackable Currency", base: "Divine Orb", rarity: "normal" });
+  const m2 = FM.matchItem(B, { cls: "Stackable Currency", base: "Orb of Transmutation", rarity: "normal" });
+  const m3 = FM.matchItem(B, { cls: "Rings", base: "Gold Ring", rarity: "rare", ilvl: 84 });
+  const m4 = FM.matchItem(B, { cls: "Rings", base: "Gold Ring", rarity: "rare", ilvl: 70 });
+  assert(m1.block && m1.block.line === 1 && FM.looks(m1).PlayAlertSound[0] === "6", "a Divine Orb: the first rule, with its sound");
+  assert(m2.block && m2.block.kind === "Hide" && m2.unsure.join() === "AreaLevel", "a Transmutation: hidden, if the area level fits");
+  assert(m3.block && m3.block.line === 17 && FM.looks(m3).SetBorderColor.join() === "0,240,190", "a rare ring: not the twice-corrupted rule; the ring rule");
+  assert(m4.block === null, "a low ring: no rule");
+  ok("1.75: bait left out of prices, confidence and asking price, verdict, what sets the price, the loot filter rule");
+} catch (e) { fail("1.75: " + e.message); }
 
 Promise.all(pending).then(() => {
   if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }

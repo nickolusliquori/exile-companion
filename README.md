@@ -210,6 +210,7 @@ Recent releases (every one is in the [changelog](CHANGELOG.md)):
 
 | Version | Highlights |
 |---|---|
+| 1.75 | **Smarter price check** (bait left out, range, confidence, asking price), Wear it / Sell it verdict, What sets the price, which loot filter rule shows an item |
 | 1.74 | **Stat impact in the build history**, PoE 2 history and build compare, saved panel layouts, Contrast theme |
 | 1.73 | **Panels:** several pages side by side, dragged and resized like an editor, with ready-made layouts; pop a page out to a second monitor |
 | 1.72 | **PoE 2 weapon sets and passive power** on the Build page tree; price checks compare against both weapon sets and every charm slot |
