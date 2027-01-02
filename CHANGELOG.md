@@ -2,6 +2,22 @@
 
 What changed in each release, newest first. Installed copies update themselves; see the [Releases page](https://github.com/nickolusliquori/exile-companion/releases) for the installers. Planned releases are on the [roadmap](README.md#roadmap).
 
+## [1.76.0] - 2027-01-02
+
+### Added
+- **A PoE 2 waystone search built from the game's own mods.** The Trading page's waystone search now lists every mod that can roll on a PoE 2 waystone (1.0.1 data), as prefixes and suffixes.
+  - Mark each one *Avoid* or *Want*, set a minimum tier, minimums for rarity, pack size, waystone chance and magic or rare monsters, and corrupted or not.
+  - The app finds the shortest pieces of text that match only the mods you picked (5 letters at least), so the search fits easily in the game's 250 characters. It shows the count and won't copy a search that's too long.
+  - The weekly data update keeps the mods current.
+- **Copy your last search again: Ctrl+Alt+R.** The last stash search you copied in the app (waystone, map, vendor or Gwennen search) goes back on the clipboard in game, ready for Ctrl+V. It only writes the clipboard, and you can change the key in Settings → Hotkeys.
+
+### Changed
+- README pictures: Panels, the Contrast theme, PoE 2 compare and history, and the waystone search.
+
+### Fixed
+- Text size now reaches the price window (and the overlay) straight away. They used to wait for the shared settings, which could arrive late. This was also the Windows test that failed about one run in three.
+- The PoE 2 Trading page no longer says trade whispers appear in the overlay; they're Windows notifications now.
+
 ## [1.75.0] - 2027-01-02
 
 ### Added

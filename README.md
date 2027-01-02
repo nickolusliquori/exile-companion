@@ -42,6 +42,8 @@ The app **reads** your game log and, only when you press a hotkey, the clipboard
 | <img src="docs/screenshots/campaign.jpg" alt="The campaign route for Act 1 with gem rewards" width="420"><br>**Campaign** route | <img src="docs/screenshots/maps.jpg" alt="Maps: the next atlas step and map mods to avoid" width="420"><br>**Maps** and mods to avoid |
 | <img src="docs/screenshots/craft-lab.jpg" alt="The Craft lab: odds and average cost of each crafting method" width="420"><br>**Craft lab** with real odds | <img src="docs/screenshots/trading.jpg" alt="Trading tools: map search builder and vendor searches" width="420"><br>**Trading** tools |
 | <img src="docs/screenshots/league.jpg" alt="The League page: Threads per map and the Betrayal board" width="420"><br>**League:** Threads and Betrayal | <img src="docs/screenshots/wizard.jpg" alt="The setup wizard asking which game you play" width="420"><br>**Setup** in two minutes |
+| <img src="docs/screenshots/panels.jpg" alt="Panels: the campaign route, the build and the session timer side by side" width="420"><br>**Panels:** several pages side by side | <img src="docs/screenshots/contrast.jpg" alt="The Contrast theme: black, white and bright yellow, with the Build and Maps pages in panels" width="420"><br>**Contrast** theme |
+| <img src="docs/screenshots/p2-compare.jpg" alt="PoE 2: two builds compared side by side, and the build history with what each import did to DPS and life" width="420"><br>**PoE 2** compare and build history | <img src="docs/screenshots/waystone-search.jpg" alt="The PoE 2 waystone search: mods to avoid or want, tier and minimums, built into one short stash search" width="420"><br>**Waystone search** from the game's mods |
 
 ## Contents
 
@@ -210,6 +212,7 @@ Recent releases (every one is in the [changelog](CHANGELOG.md)):
 
 | Version | Highlights |
 |---|---|
+| 1.76 | **PoE 2 waystone search from the game's mods** (avoid / want, tier, minimums); Ctrl+Alt+R copies your last search again; steadier text size |
 | 1.75 | **Smarter price check** (bait left out, range, confidence, asking price), Wear it / Sell it verdict, What sets the price, which loot filter rule shows an item |
 | 1.74 | **Stat impact in the build history**, PoE 2 history and build compare, saved panel layouts, Contrast theme |
 | 1.73 | **Panels:** several pages side by side, dragged and resized like an editor, with ready-made layouts; pop a page out to a second monitor |

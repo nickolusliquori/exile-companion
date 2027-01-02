@@ -187,7 +187,7 @@ async function render(){
     // PoE 2: these tools are built on PoE 1 data (map mods, Gwennen, PoE 1 currency). Show the PoE 2 trade sites and saved searches.
     const lg=encodeURIComponent(S.league||"Standard");
     root.innerHTML=`<div class="card hl"><h2>PoE 2 trading</h2>
-      <p class="small" style="margin:0">Price checks (Ctrl+C then your price key), trade whispers in the overlay and the stash highlight all work in PoE 2 mode. The other tools on this page use PoE 1 data, so they're hidden here.</p>
+      <p class="small" style="margin:0">Price checks (Ctrl+C then your price key), trade whispers (as Windows notifications) and the stash highlight all work in PoE 2 mode. The other tools on this page use PoE 1 data, so they're hidden here.</p>
       <div class="row"><button class="btn primary" data-p2link="https://www.pathofexile.com/trade2/search/poe2/${lg}">Trade site</button><button class="btn" data-p2link="https://www.pathofexile.com/trade2/exchange/poe2/${lg}">Currency exchange</button><button class="btn ghost" data-p2link="https://poe.ninja/poe2/economy">poe.ninja (PoE 2)</button></div></div>
       <div class="card" id="ttWay"></div>
       <div class="card" id="ttSaved"></div>`;
