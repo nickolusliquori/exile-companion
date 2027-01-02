@@ -5,22 +5,22 @@
 const TT={};window.TradeTools=TT;
 const esc2=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MAXLEN=250;   // the game's search box limit
-const copy=t=>{if(DESK&&DESK.copy)DESK.copy(t);else if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});if(typeof toast==="function")toast("Copied. Paste it in game with Ctrl+V.")};
+const copy=t=>{if(DESK&&DESK.setLastSearch)DESK.setLastSearch(t);if(DESK&&DESK.copy)DESK.copy(t);else if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});if(typeof toast==="function")toast("Copied. Paste it in game with Ctrl+V.")};
 
 /* ---------- search strings ---------- */
 const normT=t=>String(t).toLowerCase().replace(/[+-]?\d+(\.\d+)?/g,"#");
 // lines on a map that aren't modifiers but must not be hit by an "avoid" search
 const MAP_LINES=["item quantity: +#%","item rarity: +#%","monster pack size: +#%","more currency: +#%","more maps: +#%","more scarabs: +#%","more threads: +#%","map tier: #","item level: #","quality: +#%","area level: #","travel to this map by using it in a personal map device. maps can only be used once.","corrupted","unidentified","rarity: rare","rarity: magic","rarity: normal","area is influenced by the shaper","area is influenced by the elder","delirium","map"];
 function familyLines(f){return f.v.map(v=>v.split(" / ").map(normT))}
-function candidates(lines){const out=new Set();for(const l of lines)for(let i=0;i<l.length;i++)for(let n=3;n<=16&&i+n<=l.length;n++){const t=l.slice(i,i+n);if(/^[a-z' ]+$/.test(t)&&t.trim()===t)out.add(t)}return out}
+function candidates(lines,minN){const out=new Set();for(const l of lines)for(let i=0;i<l.length;i++)for(let n=minN||3;n<=16&&i+n<=l.length;n++){const t=l.slice(i,i+n);if(/^[a-z' ]+$/.test(t)&&t.trim()===t)out.add(t)}return out}
 // shortest set of fragments that hits every chosen family (any tier) and nothing else on a map
-function avoidTokens(chosen,all){
+function avoidTokens(chosen,all,lines,minN){
   if(!chosen.length)return [];
-  const names=((window.MAPMOD_DATA&&MAPMOD_DATA.names)||[]).map(n=>n.toLowerCase());
-  const others=all.filter(f=>!chosen.includes(f)).flatMap(f=>familyLines(f).flat()).concat(MAP_LINES,names);
+  const names=lines?[]:((window.MAPMOD_DATA&&MAPMOD_DATA.names)||[]).map(n=>n.toLowerCase());
+  const others=all.filter(f=>!chosen.includes(f)).flatMap(f=>familyLines(f).flat()).concat(lines||MAP_LINES,names);
   const covers=f=>t=>familyLines(f).every(lines=>lines.some(l=>l.includes(t)));
   const cand=new Map();
-  chosen.forEach(f=>candidates(familyLines(f).flat()).forEach(t=>{if(cand.has(t))return;if(others.some(o=>o.includes(t)))return;cand.set(t,chosen.filter(g=>covers(g)(t)))}));
+  chosen.forEach(f=>candidates(familyLines(f).flat(),minN).forEach(t=>{if(cand.has(t))return;if(others.some(o=>o.includes(t)))return;cand.set(t,chosen.filter(g=>covers(g)(t)))}));
   const left=new Set(chosen),picked=[];
   while(left.size){
     let best=null,score=-1;
@@ -29,38 +29,58 @@ function avoidTokens(chosen,all){
   }
   return {tokens:picked,missed:[...left]};
 }
-/* ---------- PoE 2 waystone search: highlight the waystones to run in your stash (no input to the game: you paste it) ---------- */
-// [piece of the mod text used in the search, label] — short pieces that only match that mod
-const W2_MODS=[["temporal","Players cursed with Temporal Chains"],["enfeeb","Players cursed with Enfeeble"],["elemental weak","Players cursed with Elemental Weakness"],
-  ["maximum player res","Lower maximum player resistances"],["less recov","Less life and energy shield recovery"],["extra fire","Monsters deal extra fire damage"],
-  ["extra cold","Monsters deal extra cold damage"],["extra light","Monsters deal extra lightning damage"],["extra chaos","Monsters deal extra chaos damage"],
-  ["additional proj","Monsters fire additional projectiles"],["chain","Monster skills chain"],["break armour","Monsters break armour"],
-  ["critical hit ch","Monsters have increased critical hit chance"],["accuracy","Monsters have increased accuracy"],["to poison","Monsters poison on hit"],
-  ["to bleed","Monsters cause bleeding"],["patches of","Burning, chilled or shocked ground"],["reduced flask","Fewer flask charges gained"],
-  ["maximum energy sh","Monsters gain extra energy shield"],["stun buil","Monsters have more stun buildup"]];
-const W2_PROPS=[["rar","Item rarity","rity: \\+"],["pack","Monster pack size","size: \\+"],["way","Waystone drop chance","ance: \\+"]];
+/* ---------- PoE 2 waystone search (1.76): built from the game's waystone mods ----------
+   app/waystone2.js lists every mod family that can roll on a waystone, with each tier's full tooltip text. For the
+   families you tick, the shortest pieces of text are found that hit those families and nothing else on a waystone
+   (other mods, the waystone's own lines), so the search stays well under the game's 250-character limit.
+   Avoid: waystones with any of them are hidden. Want: every family you want has to be on it. */
+// lines on a waystone that aren't modifiers (numbers as #)
+const WAY_LINES=["waystone tier: #","revives available: #","monster pack size: +#%","magic monsters: +#%","rare monsters: +#%","item rarity: +#%",
+  "waystone drop chance: +#%","area level: #","item level: #","item class: waystones","rarity: normal","rarity: magic","rarity: rare","rarity: unique",
+  "corrupted","unidentified","waystone (tier #)","can be used in a map device, allowing you to enter a map.","travel to this map by using it in a map device."];
+const W2_PROPS=[["rar","Item rarity","rity: \\+"],["pack","Monster pack size","size: \\+"],["way","Waystone drop chance","ance: \\+"],["magic","Magic monsters","agic monsters: \\+"],["rare","Rare monsters","are monsters: \\+"]];
+const w2Label=x=>x.replace(/#%/g,"X%").replace(/#/g,"X");
+function waySearch(st){
+  const all=(window.WAYSTONE2&&WAYSTONE2.mods)||[],parts=[],missed=[];
+  const av=all.filter(f=>st.avoid.includes(f.x)),r=avoidTokens(av,all,WAY_LINES,5);
+  const custom=String(st.custom||"").split(",").map(x=>x.trim().toLowerCase().replace(/"/g,"")).filter(Boolean);
+  const avT=[...((r&&r.tokens)||[]),...custom];if(r&&r.missed)missed.push(...r.missed.map(f=>f.x));
+  if(avT.length)parts.push(`"!${avT.join("|")}"`);
+  all.filter(f=>st.want.includes(f.x)).forEach(f=>{const w=avoidTokens([f],all,WAY_LINES,5);if(w&&w.tokens&&w.tokens.length)parts.push(`"${w.tokens.join("|")}"`);else missed.push(f.x)});
+  const t=+st.tier;if(t>1)parts.push(`"tier: ${geq(t)}"`);
+  W2_PROPS.forEach(([k,,re])=>{const n=+st.min[k];if(n>0)parts.push(`"${re}${geq(n)}%"`)});
+  if(st.corrupt==="no")parts.push(`"!corrupted"`);else if(st.corrupt==="yes")parts.push(`"corrupted"`);
+  return {text:parts.join(" "),missed};
+}
 function renderWaystone(){
   const el=document.getElementById("ttWay");if(!el)return;
-  const st=S.waySearch||(S.waySearch={avoid:[],min:{},custom:""});
-  const parts=[];const av=[...st.avoid.map(i=>(W2_MODS[i]||[])[0]).filter(Boolean),...String(st.custom||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean)];
-  if(av.length)parts.push(`"!${av.join("|")}"`);
-  W2_PROPS.forEach(([k,,re])=>{const n=+st.min[k];if(n>0)parts.push(`"${re}${geq(n)}%"`)});
-  const out=parts.join(" ");
+  if(!window.WAYSTONE2){el.innerHTML=`<h2>Waystone search</h2><p class="small muted">Loading the waystone mods…</p>`;loadScriptOnce("waystone2.js","WAYSTONE2").then(renderWaystone).catch(()=>{el.innerHTML=`<h2>Waystone search</h2><p class="small err">Couldn't load the waystone mods.</p>`});return}
+  let st=S.waySearch2;if(!st||!Array.isArray(st.avoid))st=S.waySearch2={avoid:[],want:[],min:{},tier:"",corrupt:"any",custom:""};st.want=st.want||[];st.min=st.min||{};
+  const all=WAYSTONE2.mods,known=new Set(all.map(f=>f.x));st.avoid=st.avoid.filter(x=>known.has(x));st.want=st.want.filter(x=>known.has(x));
+  const res=waySearch(st),out=res.text,over=out.length>MAXLEN;
+  const row=f=>{const a=st.avoid.includes(f.x),w=st.want.includes(f.x);
+    return `<div class="wsrow"><span class="seg" role="group" aria-label="${esc2(w2Label(f.x))}"><button aria-pressed="${a}" data-wsx="${esc2(f.x)}" data-k="avoid" title="Hide waystones with this">Avoid</button><button aria-pressed="${w}" data-wsx="${esc2(f.x)}" data-k="want" title="Only waystones with this">Want</button></span><span class="small${res.missed.includes(f.x)?" err":""}">${esc2(w2Label(f.x))}${res.missed.includes(f.x)?" (no short unique text found: type a word from it below)":""}</span></div>`};
   el.innerHTML=`<h2>Waystone search</h2>
-    <p class="small" style="margin:0">Tick the waystone mods you won't run and set the minimums you want, then paste the search into your stash. Waystones with those mods are hidden; the rest light up.</p>
-    <input id="wsOut" readonly value="${esc2(out)}" placeholder="Nothing selected yet" style="width:100%;font-family:ui-monospace,monospace" aria-label="Stash search">
-    <div class="row"><button class="btn primary small" id="wsCopy"${out?"":" disabled"}>Copy search</button><span class="small muted">${out.length}/250 characters</span><button class="btn ghost small" id="wsClear">Clear</button></div>
-    <div class="row">${W2_PROPS.map(([k,l])=>`<label class="small" style="display:grid;gap:2px">${l} at least<input type="number" min="0" data-wsm="${k}" value="${esc2(st.min[k]??"")}" placeholder="any" style="width:110px"></label>`).join("")}</div>
-    <details open class="small"><summary style="cursor:pointer"><b>Mods to avoid</b> (${st.avoid.length} ticked)</summary>
-      <div style="display:grid;gap:3px;margin-top:6px">${W2_MODS.map(([f,l],i)=>`<label class="row" style="gap:6px"><input type="checkbox" data-wsa="${i}"${st.avoid.includes(i)?" checked":""}> ${esc2(l)}</label>`).join("")}</div></details>
+    <p class="small" style="margin:0">Pick the waystone mods to avoid or want, a minimum tier and minimums, then paste the search into your stash search box (Ctrl+F). Built from PoE 2 ${esc2(WAYSTONE2.v)}'s waystone mods, in the shortest text that matches only those mods.</p>
+    <input id="wsOut" readonly value="${esc2(out)}" placeholder="Nothing picked yet" style="width:100%;font-family:ui-monospace,monospace" aria-label="Stash search">
+    <div class="row"><button class="btn primary small" id="wsCopy"${out&&!over?"":" disabled"}>Copy search</button><span class="small ${over?"err":"muted"}">${out.length}/${MAXLEN} characters${over?": over the game's limit, drop a few":""}</span><button class="btn ghost small" id="wsClear">Clear</button></div>
+    <div class="row" style="gap:10px;flex-wrap:wrap">
+      <label class="small" style="display:grid;gap:2px">Tier at least<input type="number" min="1" max="16" id="wsTier" value="${esc2(st.tier||"")}" placeholder="any" style="width:80px"></label>
+      ${W2_PROPS.map(([k,l])=>`<label class="small" style="display:grid;gap:2px">${l} at least<input type="number" min="0" data-wsm="${k}" value="${esc2(st.min[k]??"")}" placeholder="any" style="width:100px"></label>`).join("")}
+      <label class="small" style="display:grid;gap:2px">Corrupted<select id="wsCor"><option value="any"${st.corrupt==="any"?" selected":""}>Either</option><option value="no"${st.corrupt==="no"?" selected":""}>Not corrupted</option><option value="yes"${st.corrupt==="yes"?" selected":""}>Only corrupted</option></select></label></div>
+    <details open class="small"><summary style="cursor:pointer"><b>Mods</b> (${st.avoid.length} to avoid, ${st.want.length} wanted)</summary>
+      <div class="wsgrid"><div><h3>Prefixes</h3>${all.filter(f=>f.g==="p").map(row).join("")}</div><div><h3>Suffixes</h3>${all.filter(f=>f.g==="s").map(row).join("")}</div></div></details>
     <label class="small" for="wsCustom">More words to avoid (comma-separated, any part of a mod)</label><input id="wsCustom" value="${esc2(st.custom||"")}" placeholder="e.g. reflect, ignite">
-    <p class="small muted" style="margin:0">Mod wording can change with patches (PoE 2 1.0 arrives Dec 11). If a search stops matching, untick it or type a word from the mod instead.</p>`;
+    <p class="small muted" style="margin:0">English game text. If a patch changes the wording, the weekly data update picks it up. ${DESK&&DESK.setLastSearch?`Your last copied search is one key away: <kbd>${esc2(typeof keyName==="function"?keyName((LIVE.cfg&&LIVE.cfg.searchHotkey)||"Ctrl+Alt+R"):"Ctrl+Alt+R")}</kbd> puts it back on the clipboard in game.`:""}</p>`;
   const save2=()=>{save();renderWaystone()};
-  el.querySelectorAll("[data-wsa]").forEach(c=>c.onchange=()=>{const i=+c.dataset.wsa;st.avoid=c.checked?[...new Set([...st.avoid,i])]:st.avoid.filter(x=>x!==i);save2()});
+  el.querySelectorAll("[data-wsx]").forEach(b=>b.onclick=()=>{const x=b.dataset.wsx,k=b.dataset.k,o=k==="avoid"?"want":"avoid";
+    st[k]=st[k].includes(x)?st[k].filter(y=>y!==x):[...st[k],x];st[o]=st[o].filter(y=>y!==x);save2()});
   el.querySelectorAll("[data-wsm]").forEach(c=>c.onchange=()=>{st.min[c.dataset.wsm]=c.value===""?null:Math.max(0,+c.value);save2()});
+  document.getElementById("wsTier").onchange=e=>{st.tier=e.target.value===""?"":Math.max(1,Math.min(16,+e.target.value));save2()};
+  document.getElementById("wsCor").onchange=e=>{st.corrupt=e.target.value;save2()};
   document.getElementById("wsCustom").onchange=e=>{st.custom=e.target.value.slice(0,120);save2()};
-  document.getElementById("wsClear").onclick=()=>{S.waySearch={avoid:[],min:{},custom:""};save2()};
-  document.getElementById("wsCopy").onclick=()=>{if(out.length>250){toast("That search is over the game's 250-character limit. Untick a few mods.");return}if(DESK&&DESK.copy)DESK.copy(out);else navigator.clipboard&&navigator.clipboard.writeText(out);toast("Copied. Paste it into your stash search with Ctrl+V.")};
+  document.getElementById("wsClear").onclick=()=>{S.waySearch2=null;save2()};
+  document.getElementById("wsCopy").onclick=()=>{if(over)return;copy(out)};
 }
 // regex for "a whole number at least n"
 function geq(n){n=Math.max(0,Math.floor(n));if(!n)return "\\d+";const s=String(n),parts=[`\\d{${s.length+1},}`];
@@ -384,5 +404,5 @@ function renderSaved(){
   el.querySelectorAll('[data-fix="openTrade"]').forEach(b=>b.onclick=e=>{e.stopPropagation();go("https://www.pathofexile.com/trade")});
 }
 TT.render=render;TT.startFlipWatch=startFlipWatch;
-TT._test={avoidTokens,geq,buildSearch,noteFor,familyLines,gwennenSearch,gwennenBases,gwennenFragment,bulkGroups,bulkPost};
+TT._test={waySearch,WAY_LINES,avoidTokens,geq,buildSearch,noteFor,familyLines,gwennenSearch,gwennenBases,gwennenFragment,bulkGroups,bulkPost};
 })();

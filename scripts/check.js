@@ -1375,6 +1375,31 @@ try {
   ok("1.75: bait left out of prices, confidence and asking price, verdict, what sets the price, the loot filter rule");
 } catch (e) { fail("1.75: " + e.message); }
 
+// 1.76: the waystone search is built from the game's waystone mods; text size reaches the other windows directly
+try {
+  const sb = { window: {}, S: {}, DESK: null, document: { getElementById: () => null }, console };
+  sb.window = sb; vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(root, "app/waystone2.js"), "utf8"), sb);
+  vm.runInContext(fs.readFileSync(path.join(root, "app/tradetools.js"), "utf8"), sb);
+  const W = sb.WAYSTONE2, T = sb.TradeTools._test;
+  assert(W && W.mods.length >= 25 && W.mods.some((f) => /Temporal Chains/.test(f.x)), "waystone mods from the game data: " + (W && W.mods.length));
+  const all = W.mods, fam = (re) => all.filter((f) => re.test(f.x));
+  const avoid = fam(/Temporal|Enfeeble|maximum Player Res|less Recovery|Extra Fire|Armoured/), want = fam(/Evasive/);
+  const st = { avoid: avoid.map((f) => f.x), want: want.map((f) => f.x), min: { rar: 30 }, tier: 15, corrupt: "no", custom: "" };
+  const r = T.waySearch(st);
+  assert(r.text.length <= 250 && !r.missed.length, "fits the search box: " + r.text);
+  const toks = (r.text.match(/"!([^"]+)"/) || [])[1].split("|");
+  const txt = (f) => f.v.join(" / ").toLowerCase().replace(/[+-]?\d+(\.\d+)?/g, "#");
+  // every piece hits only mods you avoid (never a mod you didn't pick, nor the waystone's own lines), and every avoided mod is hit
+  toks.forEach((t) => { assert(t.length >= 5, "pieces of 5+ letters: " + t); all.forEach((f) => { if (txt(f).includes(t)) assert(st.avoid.includes(f.x), `"${t}" would also hide ${f.x}`); }); assert(!T.WAY_LINES.some((l) => l.includes(t)), `"${t}" is on every waystone`); });
+  avoid.forEach((f) => assert(toks.some((t) => f.v.every((v) => txt({ v: [v] }).includes(t))), "avoided in every tier: " + f.x));
+  assert(/"tier: \(\\d\{3,\}\|\[2-9\]\\d\|1\[5-9\]\)"/.test(r.text) && /"!corrupted"/.test(r.text), "tier 15+ and not corrupted: " + r.text);
+  const m = fs.readFileSync(path.join(root, "main.js"), "utf8"), pr = fs.readFileSync(path.join(root, "app/price.html"), "utf8"), ov = fs.readFileSync(path.join(root, "app/overlay.html"), "utf8");
+  assert(/searchHotkey: "Ctrl\+Alt\+R"/.test(m) && /bind\(cfg\.searchHotkey/.test(m) && /ipcMain\.on\("search:last"/.test(m) && /\.slice\(0, 250\)/.test(m), "the last-search hotkey");
+  assert(/w\.webContents\.send\("ui:scale"/.test(m) && /dd\.onUiScale\(function\(s\)\{window\.__scaleNow=s;A\(\)\}\)/.test(pr) && /dd\.onUiScale/.test(ov), "text size sent to the other windows");
+  ok("1.76: waystone search from the game's mods, last-search hotkey, text size sent directly");
+} catch (e) { fail("1.76: " + e.message); }
+
 Promise.all(pending).then(() => {
   if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
   console.log("\nAll checks passed");

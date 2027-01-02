@@ -84,6 +84,7 @@ const DEFAULTS = {
   pageHotkey: "Ctrl+Shift+P",     // next overlay page
   widgetHotkey: "Ctrl+Shift+Space", // overlay Tools page (stash searches, stopwatch, notes) in click mode
   cheatHotkey: "Ctrl+Shift+H",    // show / cycle / hide cheat sheets
+  searchHotkey: "Ctrl+Alt+R",     // put the last stash search you copied back on the clipboard (1.76)
   pinHotkey: "Ctrl+Shift+B",      // show / hide the browser pinned over the game
   stashHotkey: "Ctrl+Shift+G",    // outline the latest trade's item on the stash grid
   stashBounds: null,              // where the stash grid sits on screen (set by lining it up once)
@@ -124,7 +125,7 @@ const DEFAULTS = {
 };
 const cfgPath = () => path.join(app.getPath("userData"), "config.json");
 let cfg = { ...DEFAULTS };
-function loadCfg() { try { cfg = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(cfgPath(), "utf8")) }; } catch (e) { cfg = { ...DEFAULTS }; } if (SMOKE) cfg.legacyOverlays = true; }
+function loadCfg() { try { cfg = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(cfgPath(), "utf8")) }; } catch (e) { cfg = { ...DEFAULTS }; } if (SMOKE) cfg.legacyOverlays = true; if (typeof cfg.lastSearch === "string") lastSearch = cfg.lastSearch.slice(0, 250); }
 // The in-game overlay panel, HUD widgets, alerts over the game, the pinned browser and the media player are put away
 // (since 1.70): their code stays, but nothing opens them unless config.json has "legacyOverlays": true. The price check,
 // stash highlight and cheat sheets are not affected. The Windows test turns them on so they keep being tested.
@@ -169,6 +170,10 @@ function createMain() {
   externalLinks(mainWin);
   mainWin.on("closed", () => { mainWin = null; app.quit(); });
 }
+
+/* the last stash search copied in the app (1.76), for the search hotkey; kept across restarts, at most 250 characters */
+let lastSearch = "";
+ipcMain.on("search:last", (e, t) => { const s = String(t || "").slice(0, 250); if (!s) return; lastSearch = s; cfg.lastSearch = s; saveCfg(); });
 
 /* ---------------- Panels: a page popped out into its own window (1.73) ----------------
    The same app page with ?solo=<page>: just that page, no sidebar. Saved data is shared with the main window, so
@@ -469,6 +474,8 @@ function registerHotkeys() {
   if (ovl) bind(cfg.widgetHotkey, () => toggleWidgets(), "tools menu");
   if (ovl) bind(cfg.pageHotkey, () => { if (!overlayWin) return; if (!overlayWin.isVisible()) { panelForced = true; toggleOverlay(true); } overlayWin.webContents.send("overlay:page", "next"); }, "overlay page");
   bind(cfg.cheatHotkey, () => cycleCheat(), "cheat sheets");
+  // the last stash search you copied in the app, back on the clipboard: paste it in game with Ctrl+V (writes the clipboard only)
+  bind(cfg.searchHotkey, () => { if (lastSearch) { clipboard.writeText(lastSearch); hint("Search copied again: paste it in the stash with Ctrl+V"); } else hint("Copy a search in the app first (Trading page or Maps)."); }, "last search");
   if (ovl) bind(cfg.pinHotkey, () => togglePin(), "pinned browser");
   bind(cfg.stashHotkey, () => { if (stashWin && stashWin.isVisible() && !stashCal) stashWin.hide(); else sendMain("stash:hotkey", true); }, "stash highlight");
   if (ovl) bind(cfg.mediaHotkey, () => toggleMedia(), "media player");
@@ -1148,7 +1155,7 @@ ipcMain.handle("cfg:set", (e, patch) => {
   const before = { ...cfg };
   if (patch && "league" in patch && patch.league !== cfg.league) patch = { ...patch, leagueFellBack: false }; // the user chose it
   cfg = { ...cfg, ...patch }; saveCfg();
-  if (["priceHotkey", "infoHotkey", "overlayHotkey", "interactHotkey", "copyHotkey", "wikiHotkey", "pageHotkey", "widgetHotkey", "cheatHotkey", "pinHotkey", "mediaHotkey", "mediaPlayHotkey", "mediaClickHotkey", "stashHotkey"].some((k) => before[k] !== cfg[k])) registerHotkeys();
+  if (["priceHotkey", "infoHotkey", "overlayHotkey", "interactHotkey", "copyHotkey", "wikiHotkey", "pageHotkey", "widgetHotkey", "cheatHotkey", "searchHotkey", "pinHotkey", "mediaHotkey", "mediaPlayHotkey", "mediaClickHotkey", "stashHotkey"].some((k) => before[k] !== cfg[k])) registerHotkeys();
   if (mediaWin && before.mediaOpacity !== cfg.mediaOpacity) mediaWin.setOpacity(Math.min(1, Math.max(0.3, +cfg.mediaOpacity || 1)));
   if (before.nowPlaying !== cfg.nowPlaying) { if (cfg.nowPlaying === false) { mediaBridge.stop(); broadcastNow({ off: true }); } else pollNow(); }
   if (pinWin && before.pinOpacity !== cfg.pinOpacity) pinWin.setOpacity(Math.min(1, Math.max(0.4, +cfg.pinOpacity || 1)));
@@ -1752,6 +1759,8 @@ ipcMain.on("ui:scale", (e, s) => {
   const v = (x) => Math.min(200, Math.max(75, Math.round(+x) || 100));
   if (!s || typeof s !== "object") return;
   cfg.uiScale = v(s.main); cfg.overlayScale = v(s.overlay); saveCfg(); sizePrice();
+  // tell the other windows straight away (1.76): reading the shared settings from another window could come back stale
+  for (const w of [overlayWin, priceWin, hudWin, cheatWin, stashWin]) if (w && !w.isDestroyed()) w.webContents.send("ui:scale", { main: cfg.uiScale, overlay: cfg.overlayScale });
 });
 ipcMain.on("overlay:resize", (e, ratio) => {
   const r = +ratio; if (!overlayWin || overlayWin.isDestroyed() || !(r > 0.3 && r < 3)) return;
@@ -1859,6 +1868,12 @@ async function runSmoke() {
       const st = r && r.stats || [], dps = st.find((x) => x[0] === "DPS"), life = st.find((x) => x[0] === "Life");
       const ok = !!(dps && dps[1] === 100000 && dps[2] === 130000 && life && life[2] === 2700 && r.ring && r.ring.length === 1 && r.cmp && r.mine.join() === "Smoke" && /^#ffd400$/i.test(r.th));
       return { ok, info: JSON.stringify(r).slice(0, 400) };
+    });
+    await run("1.76: the last copied stash search is kept for its hotkey", async () => {
+      const q = '"!mum p|tra f" "tier: (\\d{3,}|[2-9]\\d|1[5-9])"';
+      await js(mainWin.webContents, `DESK.setLastSearch(${JSON.stringify(q)})`); await wait(400);
+      const ok = lastSearch === q && cfg.lastSearch === q && globalShortcut.isRegistered(cfg.searchHotkey);
+      return { ok, info: JSON.stringify({ lastSearch, key: cfg.searchHotkey, registered: globalShortcut.isRegistered(cfg.searchHotkey) }) };
     });
     // reading the game log: a stand-in Client.txt in the throwaway profile
     await run("game log: a new zone reaches the app", async () => {

@@ -288,7 +288,7 @@ function renderMaps(){
     <p class="note" style="margin:0">Map mod wording can shift between patches. Test the regex on one map tab first; maps that stay highlighted are safe to run.</p>`;
   document.querySelectorAll("[data-avoid]").forEach(c=>c.onchange=()=>{S.avoidOff[c.dataset.avoid]=!c.checked;save();renderMaps()});
   renderMapMarks();
-  $("copyRegex").onclick=async()=>{try{await navigator.clipboard.writeText(regex);$("copyMsg").textContent="Copied."}catch(e){$("copyMsg").textContent="Copy blocked: select the text and copy it manually."}};
+  $("copyRegex").onclick=async()=>{try{if(DESK&&DESK.setLastSearch)DESK.setLastSearch(regex);await navigator.clipboard.writeText(regex);$("copyMsg").textContent="Copied."}catch(e){$("copyMsg").textContent="Copy blocked: select the text and copy it manually."}};
   $("mapsProgress").innerHTML=`<h2>Atlas progression</h2>
     <ul class="clean">${PROGRESS.map(p=>`<li><label class="check ${S.progress[p.id]?"done":""}"><input type="checkbox" data-prog="${p.id}"${S.progress[p.id]?" checked":""}><div style="flex:1"><div class="t">${esc(p.t)}</div><div class="small muted">${esc(p.tip)}</div>${gateHtml(p)}</div></label></li>`).join("")}</ul>
     <div class="row small"><span class="muted">Loot filters:</span><a href="https://www.filterblade.xyz/" target="_blank" rel="noopener">FilterBlade</a><a href="https://github.com/NeverSinkDev/NeverSink-Filter" target="_blank" rel="noopener">NeverSink's filter</a><span class="muted">· Labyrinth:</span><a href="https://www.poelab.com/" target="_blank" rel="noopener">poelab.com</a></div>

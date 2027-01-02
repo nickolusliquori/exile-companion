@@ -5,6 +5,7 @@
 #   Path of Building Community               -> app/timelessdata.js, app/clusterdata.js (scripts/timeless.py, clusters.py)
 #   Path of Building for PoE 2 tree            -> app/tree2data.js (scripts/tree2.py, the PoE 2 Build page's tree)
 #   RePoE PoE 1 + PoE 2 (repoe-fork)          -> app/itemart.js (item pictures), app/poe2ids.js (scripts/itemart.py, poe2ids.py)
+#   RePoE PoE 2 waystone mods                 -> app/waystone2.js (scripts/waystone2.py, the waystone search builder)
 # Writes data/sources.json with what was used. Files whose data didn't change (only their version label would)
 # are left as they were, so a quiet week produces no diff. Usage: scripts/update-data.sh [work folder]
 set -euo pipefail
@@ -24,7 +25,7 @@ git -C "$W/repoe" sparse-checkout set --no-cone /exported-version.txt /data/mods
 RV="$(tr -d '\r\n ' < "$W/repoe/exported-version.txt")"
 git -C "$W/repoe" sparse-checkout add /data/uniques.json /data/gems_minimal.json
 clone https://github.com/repoe-fork/poe2 "$W/repoe2"
-git -C "$W/repoe2" sparse-checkout set --no-cone /exported-version.txt /data/base_items.json /data/uniques.json /data/skill_gems.json /data/passive_skill_trees/Default.json
+git -C "$W/repoe2" sparse-checkout set --no-cone /exported-version.txt /data/mods.json /data/base_items.json /data/uniques.json /data/skill_gems.json /data/passive_skill_trees/Default.json
 RV2="$(tr -d '\r\n ' < "$W/repoe2/exported-version.txt")"
 
 echo "Fetching Path of Building data"
@@ -39,7 +40,7 @@ git -C "$W/pob2" sparse-checkout set --no-cone "/src/TreeData/$TD2/tree.json" "/
 T2F="$W/pob2/src/TreeData/$TD2/tree.json"; [ -f "$T2F" ] || T2F="$W/pob2/src/TreeData/$TD2/tree.lua"
 
 echo "Regenerating (trees $SV / $AV, RePoE $RV, PoB $PV)"
-FILES="app/treedata.js app/atlasdata.js app/ascdata.js app/classart.js app/craftdata.js app/mapmods.js app/timelessdata.js app/clusterdata.js app/itemart.js app/gemtips.js app/poe2ids.js app/tree2data.js"
+FILES="app/treedata.js app/atlasdata.js app/ascdata.js app/classart.js app/craftdata.js app/mapmods.js app/timelessdata.js app/clusterdata.js app/itemart.js app/gemtips.js app/poe2ids.js app/tree2data.js app/waystone2.js"
 B="$W/before"; mkdir -p "$B"; for f in $FILES; do cp "$f" "$B/$(basename "$f")"; done
 python3 scripts/trees.py "$W/skill" "$W/atlas" "$SV" "$AV"
 python3 scripts/craftdata.py "$W/repoe/data" "$RV"
@@ -50,6 +51,7 @@ python3 scripts/itemart.py "$W/repoe/data" "$W/repoe2/data" "$RV / $RV2"
 python3 scripts/gemtips.py "$W/repoe/data" "$W/repoe2/data" "$RV / $RV2"
 python3 scripts/poe2ids.py "$W/repoe2/data" "$T2F" "$RV2 / $TD2"
 python3 scripts/tree2.py "$T2F" "Path of Building for PoE 2 $TD2"
+python3 scripts/waystone2.py "$W/repoe2/data" "$RV2"
 python3 scripts/keep-if-same.py "$B" $FILES
 
 python3 - "$SV" "$AV" "$RV" "$PV" "$TD" "$RV2" "$TD2" <<'PY'

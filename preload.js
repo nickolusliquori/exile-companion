@@ -125,6 +125,8 @@ contextBridge.exposeInMainWorld("exileDesktop", {
   onMediaClick: on("media:click"),
   setZoom: (f) => { const z = Math.min(2, Math.max(0.75, Number(f) || 1)); webFrame.setZoomFactor(z); return z; },
   uiScale: (s) => ipcRenderer.send("ui:scale", s),
+  onUiScale: (cb) => ipcRenderer.on("ui:scale", (e, s) => cb(s)),
+  setLastSearch: (t) => ipcRenderer.send("search:last", String(t || "")),
   overlayResize: (ratio) => ipcRenderer.send("overlay:resize", ratio),
   stashHighlight: (h) => ipcRenderer.send("stash:highlight", h),
   stashCalibrate: () => ipcRenderer.send("stash:calibrate"),
